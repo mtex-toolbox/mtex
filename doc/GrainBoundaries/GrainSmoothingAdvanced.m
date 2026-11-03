@@ -70,8 +70,9 @@ fprintf(['simplifying at a tolerance of %.2f %s takes the boundary' ...
 % loses 14% of its area over 25 iterations that way, compared with 0.4% when
 % this resampling step is included.
 %
-% <grain2d.refineBoundary.html |refineBoundary|> resamples each chain at
-% equal arc length. It changes only the sampling, not the polygonal shape.
+% <grain2d.refineBoundary.html |refineBoundary|> splits each segment into
+% pieces of about equal length. It changes only the sampling, not the
+% polygonal shape.
 % The smoothing stage then receives evenly spaced degrees of freedom that are
 % no longer tied to the measurement grid.
 
@@ -265,8 +266,8 @@ fprintf('  %+6.2f%% on average, %+6.1f%% for the worst grain\n', ...
 % By default, all junctions remain fixed. The grains that touch and the
 % junction positions therefore stay unchanged. Despite its name,
 % |'moveTriplePoints'| releases every non-outer junction, not only triple
-% points. The outer map boundary remains fixed unless |'moveOuterBoundary'|
-% is also passed.
+% points. The junctions on the outer map boundary and the corners of its
+% convex hull remain fixed unless |'moveOuterBoundary'| is also passed.
 
 iter = [1 5 10 25];
 color = copper(length(iter)+1);

@@ -116,13 +116,21 @@ for s = 1:size(stencil,1)
 end
 diskOffs = unique([diskOffs; comp],'rows');
 
+% the scan footprint, the convex hull of the indexed pixels: beyond it the
+% material counts as present during the erosion, so that the map edge is no
+% boundary the closing erodes from
+inScanP = true(prod(szP),1);
+try %#ok<TRYNC>
+  inScanP = inConvexHull(ij(isIndexed,:), ijmin - padding - 1, szP);
+end
+
 % morphological CLOSING of the indexed set by the disk:
 %   closedP = erode(dilate(isIndexedP)) , erosion done as the complement of the
 %   dilation of the complement (De Morgan). Fills holes/slits narrower than
 %   2*alpha*dxy, preserves wider holes, and is extensive (never drops an
 %   indexed cell). The final "| isIndexedP" is a safety belt against discretisation.
-dilatedP = binaryDilate(isIndexedP, diskOffs, szP);      % 2D binary dilation
-closedP  = ~binaryDilate(~dilatedP, diskOffs, szP);      % 2D binary erosion
+dilatedP = binaryDilate(isIndexedP, diskOffs, szP) | ~inScanP;  % 2D binary dilation
+closedP  = ~binaryDilate(~dilatedP, diskOffs, szP) & inScanP;   % 2D binary erosion
 closedP  = closedP | isIndexedP;
 % imagesc(reshape(dilatedP,szP)), axis equal tight
 % imagesc(reshape(closedP,szP)), axis equal tight
@@ -148,6 +156,17 @@ end
 % (morphological reconstruction of the border marker under the mask ~closedP),
 % here computed as connected components of ~closedP with border-touching label.
 exteriorP = floodFillBorder(~closedP, stencil, szP);   % 2D flood fill
+
+% a hole joined to the outside by a filled notIndexed path of at most 2*alpha
+% steps is part of the outside, and so is that path
+filledP  = closedP & ~isIndexedP;
+nSteps   = 2*ceil(alpha);
+corridor = filledP & geoDist(exteriorP, filledP, stencil, szP, nSteps) + ...
+  geoDist(~closedP & ~exteriorP, filledP, stencil, szP, nSteps) <= nSteps;
+if any(corridor)
+  closedP(corridor) = false;
+  exteriorP = floodFillBorder(~closedP, stencil, szP);
+end
 % imagesc(reshape(exteriorP,szP)), axis equal tight
 
 % guard: material must be strictly inside the padded raster, else the dummy
@@ -271,6 +290,19 @@ m2 = M2(:);
 end
 
 % ===========================================================================
+function d = geoDist(seed, mask, stencil, szP, nSteps)
+% number of stencil steps from seed to every cell of mask, inf beyond nSteps
+d = inf(prod(szP),1);
+reached = seed; front = seed;
+for k = 1:nSteps
+  front = binaryDilate(front, stencil, szP) & mask & ~reached;
+  if ~any(front), break; end
+  d(front) = k;
+  reached = reached | front;
+end
+end
+
+% ===========================================================================
 function cnt = stencilCount(m, offs, szP)
 % number of foreground cells of m (prod(szP) × 1 logical) among the stencil
 % neighbours of every raster cell. Same shifted-slice scheme as binaryDilate,
@@ -341,3 +373,30 @@ hasReal = ~isnan(ID);
 POS = reconstructPos(IJ);
 POS(hasReal,:) = pos(ID(hasReal),:);
 end
+
+
+% -------------------------------------------------------------------------
+function inside = inConvexHull(ij, offset, sz)
+% which cells (i,j) = (row,col) + offset of a raster of size sz lie in the
+% convex hull of the integer points ij: every row meets it in one interval
+
+h = convhull(ij(:,1),ij(:,2));
+a = ij(h(1:end-1),:); b = ij(h(2:end),:);
+rows = cell(size(a,1),1); cols = rows;
+for k = 1:size(a,1)
+  if a(k,1) == b(k,1)
+    rows{k} = [a(k,1); a(k,1)]; cols{k} = [a(k,2); b(k,2)];
+  else
+    rows{k} = (min(a(k,1),b(k,1)):max(a(k,1),b(k,1))).';
+    cols{k} = a(k,2) + (rows{k} - a(k,1)) * (b(k,2)-a(k,2)) / (b(k,1)-a(k,1));
+  end
+end
+r = vertcat(rows{:}) - offset(1); c = vertcat(cols{:});
+lo = accumarray(r, c, [sz(1) 1], @min, inf);
+hi = accumarray(r, c, [sz(1) 1], @max, -inf);
+[iR,jR] = ind2sub(sz,(1:prod(sz)).');
+j = jR + offset(2);
+inside = j >= lo(iR) - 1e-9 & j <= hi(iR) + 1e-9;
+
+end
+

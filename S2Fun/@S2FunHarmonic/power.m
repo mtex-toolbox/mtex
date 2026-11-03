@@ -1,8 +1,19 @@
 function sF = power(sF1,sF2,varargin)
+% pointwise power of a spherical function
 %
 % Syntax
-%   sF = sF1.^a
-%   sF = power(sF1,a,'bandwidth',bw)
+%
+%   sF = sF1.^a     % the function to the power a
+%   sF = a.^sF1     % a to the power of the function
+%   sF = sF1.^sF2   % pointwise power of two functions
+%   sF = power(sF1,a,'bandwidth',bw)  % with a given bandwidth
+%
+% Input
+%  sF1, sF2 - @S2FunHarmonic
+%  a        - double
+%
+% Output
+%  sF - @S2FunHarmonic
 %
 
 if isnumeric(sF1)

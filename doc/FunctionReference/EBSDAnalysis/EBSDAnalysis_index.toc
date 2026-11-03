@@ -1,6 +1,4 @@
 EBSD_index              EBSD
-EBSDsquare_index        EBSDsquare
-EBSDhex_index           EBSDhex
 EBSD3_index             EBSD3
 grain2d_index           grain2d 
 grainBoundary_index     grainBoundary 
@@ -8,3 +6,14 @@ grain3d_index           grain3d
 grain3Boundary_index    grain3Boundary
 triplePointList_index   triplePointList
 parentGrainReconstructor_index parentGrainReconstructor
+trueEbsd_index          trueEbsd
+mapImage_index mapImage
+neper_index neper
+phaseList_index phaseList
+shape2d_index shape2d
+simulateEBSD_index simulateEBSD
+import_wizard_index import_wizard
+grainBoundaryCriteria_index Grain boundary criteria
+EBSDFilters_index EBSD filters
+boundaryFilters_index Boundary filters
+latticeHelpers_index Lattice and grid helpers

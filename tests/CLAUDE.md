@@ -107,6 +107,8 @@ budget, trim from outside these first.
 | kernel halfwidth | `core/check_kernelHalfwidth` |
 | ODF gradients | `core/check_odfGrad` |
 | axis distribution, and the `minAngle`/`maxAngle` window | `core/check_axisDistribution` |
+| `volume`, `fibreVolume` — the region as the union of the symmetric copies of the ball or the tube; `fibre/angle` with both symmetries; the reuse of an `equispacedSO3Grid` about another center | `core/check_volume`, every case in `slow/check_volumeFull` (both through `lib/checkVolumeCases`) |
+| `fibre/angle`, `fibre/symmetrise`, `fibre/multiplicity` — the fibre as every pair of images of h and r under the point groups, the improper elements included | `core/check_fibreSymmetry` |
 | `optimalSample` on SO(3) and on S2 — that the L-BFGS memory is used, weights on the simplex | `core/check_optimalSample` |
 | Clebsch–Gordan coefficients | `core/check_clebschGordan` |
 | Wigner D, and the `'kernel'` option against the harmonic transform | `core/check_WignerD` |
@@ -114,7 +116,8 @@ budget, trim from outside these first.
 | S2 kernel normalization | `core/check_S2KernelNormalization` |
 | `S1Fun` arithmetic | `core/check_S1Fun` |
 | `S1Fun/plot` options | `plotting/check_S1FunPlot` |
-| MLS subsampling | `slow/check_MLSSubsample` |
+| MLS functions (`S2FunMLS`, `SO3FunMLS`, their base `MLSFun`): every evaluation mode, construction routes, the variable-size local solver | `core/check_MLSFun` |
+| MLS subsampling, on S2 and on SO(3) with crystal symmetry | `slow/check_MLSSubsample` |
 | `radon` options | `core/check_radonOptions` |
 | RBF approximation, every route into it | `slow/check_SO3FunRBFApproximation` |
 | **pole figure import**, the text formats under `data/PoleFigure` | `core/check_poleFigureImport` |

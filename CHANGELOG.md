@@ -16,6 +16,102 @@ port).
 
 ### Spherical and Orientation Functions
 
+- `volume(odf,c,r)` at a radius where `equispacedSO3Grid` builds the full region
+  (above pi/2/multiplicityZ) returned the ball about the previous center: the grid cache
+  compared frames, resolution and radius but not the center, so for the centers of
+  `calcComponents` all but the first got the first one's value (cube with specimen
+  symmetry mmm at 45 degree, after the vertex of the region: 0.8841 for 0.5998). The
+  cache is keyed by the center too
+- `volume` of a function with grain exchange failed with "Requested 24x39229x4608x24
+  (775.8GB) array": it compared every grid point with every symmetric copy of the
+  antipodal center through the symmetry reduced `angle`, which reduces once more. It
+  takes the reduced angle to the center
+- `fibreVolume(odf,h,r,radius)` left out the specimen copies of r and capped the result
+  at 1: the beta fibre of the OrientationFibre page with specimen symmetry mmm held 7.26
+  percent within 5 degree for 34.3 in the union of its tubes, which a uniform texture
+  alone fills to 22.8 percent. The tube about h||r is integrated over the cap about r
+  and the turns about h, every point divided among the tubes of the symmetric pairs
+  (h',r') that hold it; the pairs fall into classes under the rotations of the
+  function, one tube integrated per class: (h,r) and (-h,r) where -h is no rotated copy
+  of h, and the mirror images of h in a group like mm2 (pymtex #7)
+- the fibre h||r is that of every pair of an image of h under the crystal point group
+  and of r under the specimen point group, the improper elements included, as
+  `symmetrise(h)` and `fibreVolume` take them; `fibre/angle` with crystal symmetry
+  alone or with both left out the improper elements of the specimen group (432 with
+  mmm: the orientation turning h onto -r 17.75 degree off the fibre, inside its tube).
+  It takes the closest pair of both orbits, from the chord, in one loop for every case
+- `symmetrise(f,'unique')` of a fibre failed with "Index exceeds the number of array
+  elements" for a general h in a Laue group, and `multiplicity(f)` with it:
+  `vector3d/symmetrise` added -v to the images of the rotations but its third output
+  indexed the rotations only. The third output holds -s for those. `fibre/symmetrise`
+  applied an improper element to the orientations; it turns an improper image into a
+  rotation (-s followed by a half turn about an axis normal to s*h), so that an arc
+  keeps its length, and counts (h,r) and (-h,-r) as one fibre: 48 for (124)||z in
+  m-3m, 192 with specimen symmetry mmm
+- `fibre/angle` of a list of orientations with crystal and specimen symmetry returned
+  one angle for all, the least over every symmetric copy of every orientation: the
+  minimum ran over the flattened list. It runs over the copies of each orientation
+- `radon` of an `SO3FunCBF` took the specimen direction as given: `vector3d(0.3,0.5,0.8)`,
+  of length 0.99, gave pole densities up to 27 for a fibre density of mean 1. It is
+  normalised, as the crystal direction already was
+- `S2FunMLS` and `SO3FunMLS` were the same algorithm written twice, and a fix reached
+  one of them at a time. Both derive from `tools/math_tools/@MLSFun` now and supply
+  their domain through hidden hooks: dimension, basis, local coordinates, grids.
+  Differences without a domain reason are aligned: `S2FunMLS` gains the value
+  shortcuts of `SO3FunMLS` (`.*`, `./`, `max` of two functions on the same nodes act
+  on the node values, `max(F)` is the largest node value, `sum(F,d)` sums a vector
+  valued function), the baseline amplification of `SO3FunMLS` honours `antipodal`,
+  `compute_delta` targets `nn` neighbours on both, and `guess_nn` probes an
+  equispaced grid on both. `info.geometryScore`, a diagnostic no solver read, and
+  the unused `reg_auxgrid` are gone
+- `SO3FunMLS` with `'centered',false` and an odd degree returned wrong values: max
+  error 2.56 for a smooth function on 1500 random nodes, 8.0e-3 centered. The sign of
+  a unit quaternion entered the odd basis, and it is fixed only relative to a center.
+  An odd degree switches to centered coordinates on both classes now
+- a range search whose neighbourhood sizes differ by more than a factor two crashed
+  in `solve_lsq_book_varsize` ("left and right sides have a different number of
+  elements") whenever a size group held one neighbourhood, since `repelem` of a
+  scalar returns a row
+- an antipodal `S2FunMLS` searched its nodes, not their antipodes: `vector3d/find`
+  doubled the points to [v;-v] but kept the KD tree of v. For nodes on the upper
+  hemisphere a center on the lower one got neighbours 0.77 to 0.90 rad away instead of
+  0.075. The tree is built on [v;-v] for antipodal nodes, and `find` uses a stored
+  tree only when it holds exactly the points searched
+- `'subsample'` on SO(3) chose its subsets among neighbours that were not projected
+  next to their center, so a crystal symmetry scrambled them: error 0.71 against
+  0.016 without subsampling for 432, and 0.036 now
+- `S2FunMLS.approximate(@(v) ...)` failed reading a symmetry of the handle, and
+  `[S2FunMLS; S2FunHandle]` failed because `S2FunHandle` had no `cat`. `S2FunMLS`
+  carries no symmetry any more, its frame is the one of the nodes; the options
+  `'symmetry'`, `'cs'`, `'s'`, `'ss'` are gone there. `SO3FunMLS` takes symmetries
+  positionally like the other `SO3Fun` constructors, `'cs'` and `'ss'` alias
+  `'SRight'` and `'SLeft'`, and they are applied to the nodes before the Voronoi
+  volumes and the duplicate check
+- `max` of two `SO3FunMLS` on the same nodes failed with an unassigned output
+- an antipodal `SO3FunMLS`, i.e. a misorientation function with grain exchange
+  symmetry, gave wrong values for every symmetry, relative errors 0.11, 0.17 and 0.049
+  for 1/1, 222/222 and 432/432 where the same data without the flag gives 0.032,
+  1.5e-3 and 2.4e-5. The projection of a neighbour next to its center knows no
+  inversion, and the fold of the specimen symmetry left the flag on unequal symmetries.
+  `eval` adds the inverted nodes as nodes of their own now, as `orientation/find`
+  already does for its search: 0.012, 1.2e-3 and 1.8e-5
+- `orientation/find` with two symmetries asks for k times the number of symmetric copies
+  as candidates, and held them for all queries at once: an antipodal 432/432
+  `SO3FunMLS` of 1500 nodes at degree 4 exceeded 12 GB and was ended by the
+  out-of-memory killer. The k nearest are found in batches of about 2 GB now, which
+  share one KD tree; that case peaks at 2.4 GB, and the plain 432/432 construction
+  keeps its time. A single query point with a symmetry failed ("logical indices contain
+  a true value outside of the array bounds") and works now
+- MLS evaluation builds its local systems only from the KNN candidates that carry a
+  positive weight at some center of a batch. With the smooth support radius about a
+  third of the fetched candidates lie outside every support. Default options, 50000
+  points on S2: 2.99 to 2.55 s, 10000 on SO(3): 2.43 to 2.03 s, values equal to 2e-14.
+  The batches hold about 2 GB
+- an MLS function of degree 0 with range search returned 0 at a center without a node
+  within `delta`. Such a center takes a minimal KNN neighborhood now and the
+  `rangeTooFew` warning is issued, as at higher degrees
+- the MLS option `'distance'` is gone. It was stored and never passed to the
+  neighbor search, which ranks by angle
 - `S2Fun.unimodal` indexed its coefficients by n^2+n+1 where the degree n was meant,
   giving mean 0.1629 and 9.72 at the centre for 1 and 97.85; and it rotated by
   `rotation.map(v,Z)` where `map(Z,v)` is meant, so a bump about (1,0,1) peaked at
@@ -86,8 +182,36 @@ port).
   reference; `ori .* tangentVector` errored. The result is converted to `vector3d`, as
   a `Miller` is
 
+- `dislocationSystem(sS)` took one third of a hexagonal slip direction as the Burgers
+  vector, but `Miller(1,1,-2,0,cs,'uvtw')` has length a already: titanium came out
+  with 0.983 A for <a> and 1.844 A for <c+a>, where 2.95 A and 5.532 A are meant. The
+  slip direction is taken as it is, so the dislocation tensor is three times as
+  large and a density fitted with it a third
+
+- the default line energy of a `dislocationSystem` is |b|^2 for an edge and 0.7 |b|^2
+  for a screw dislocation, the isotropic line energy with Poisson ratio 0.3 and the
+  common factors set to one. It was 2 and 1 for systems built from slip systems and 1
+  for `dislocationSystem(b,l)`, which ignored the Burgers vector, so <c+a> cost the
+  same as <a> in a hexagonal metal (discussion #2602, PR #2623). `calcGND` with
+  default energies returns other values: the edge to screw ratio went from 2 to 1.43,
+  and the scalar carries |b|^2. An explicit `u` is used as before
+
 ### Interfaces
 
+- an `h5oina` that keeps its diffraction patterns (`Data/Processed Patterns`, LZF
+  compressed, filter 32000) imported without a single property: the additions reader
+  called `h5read` on every data set of the group and one `try/catch` dropped them all.
+  `collectDataSets` now leaves a data set with more values than the map has pixels
+  unread
+- Oxford maps were aligned with their Euler angles by 180 degree about z, which puts
+  Z1 into the specimen. With the map drawn x east, y south, the AZtec guide has X1 west,
+  Y1 south and Z1 out of the surface for the usual scan, i.e. 180 degree about y. The
+  `scanRotation` formatter of `loadEBSD_h5` now returns `Rx(180) * Rz(angle)`, and
+  `loadEBSD_ctf`, `loadEBSD_crc` and `exportEBSD_ctf` assume the angle pi. Every Oxford
+  import turns by 180 degree about x: IPF maps are unchanged, pole figures mirror at x.
+  In the 13 local `h5oina` files that store them, the gradients of `Pattern Center X`
+  and `Detector Distance` point along -X1 and +Y1 of the new frame, for angle pi and 0
+  alike (discussion #2636). Z1 out of the surface is not verified on a known crystal
 - `loadHelper` guessed the unit of Euler columns (radians unless an angle exceeded 15)
   and ignored `'radians'`; they are degrees unless `'radians'` is given, as the vector
   columns were. `'passive'` was inverted by the loader and again by
@@ -154,6 +278,34 @@ port).
 - `grain3Boundary/calcGBND` at a misorientation weighted a face by `psi.eval(cos(omega))`;
   an `SO3Kernel` takes `cos(omega/2)`, as the planar `calcGBND` passes it. The Sigma 3
   GBCD of SmallIN100 peaks at 16.3 instead of 19.1
+- `loadGrains_Dream3d` and `loadEBSD_dream3d` read fixed paths, `FaceData`,
+  `CellFeatureData` and `CellData` under `/DataStructure/DataContainer`, and so failed
+  on the output of the current DREAM3D-NX pipelines, which write `Face Data`, `Cell
+  Feature Data` and `Cell Data` (#2633), and on every DREAM.3D 6 file. Both locate their
+  data by data set name through `interfaces/tools/dream3dDatasets.m` and read the grid
+  from the `_SIMPL_GEOMETRY` data sets of DREAM.3D 6 as well as from the attributes of
+  DREAM3D-NX. Voxel orientations come from `Quats` where there are no `EulerAngles`.
+  Checked on eight files of the simplnx `Data_Archive` release; the two files that
+  loaded before give identical grains and voxels
+- The DREAM.3D loaders named every phase `unknown` on the default cell, and a hexagonal or
+  trigonal phase took the default `X||a*`. `interfaces/tools/dream3dCrystalSymmetry.m` now
+  reads `MaterialName` and `LatticeConstants` beside `CrystalStructures` (SmallIN100:
+  `Nickel`, a = 3.52; the Zircaloy slab of zenodo 3785085: `Zirc-alloy4` and `Zr`), puts
+  the a axis of a hexagonal or trigonal cell along x, as DREAM.3D does, and gives phases
+  of one name a letter each through `ensureCSArray`. The alignment is read off DREAM.3D's
+  own IPF colours: on the Zircaloy slab the voxels it colours green, the corner its key
+  labels <2-1-10>, lie 6.6 degrees from <2-1-10> with `X||a` and 28.4 with `X||a*`
+- `grain3d.load` on a DREAM.3D file without a surface mesh raised "The file does not
+  contain any grain information". It returns `calcGrains(ebsd,'grainId')` of the voxel
+  data
+- `grain3d.load` failed on the surface meshes of DREAM3D-NX 7.4 (simplnx 1.7) with
+  "Expected DATASETNAME to be a non-missing string scalar": the triangle geometry names
+  its arrays `Shared Vertex List` and `Shared Faces List` there, not `SharedVertexList`
+  and `SharedTriList`. Both spellings are read; checked on the Small IN100 pipelines
+  01-07 of that release, 788 grains (#2633)
+- `EBSD3(pos,rot,phaseId,CSList,prop)` failed with "Too many input arguments": the
+  `EBSD` constructor passes the grid options to `updateUnitCell`, and the override in
+  `@EBSD3` took the unit cell only. The override is gone (#2638)
 
 ### Documentation
 

@@ -1,11 +1,38 @@
 function [ebsd] = loadEBSD_h5(fname, varargin)
-
-% How it is working:
-%   - You load your file of hdf5 format
-%   - The program will try to find groups with certain codes like EBSD --> if there is no such data an error is thrown
-%   - One can modify the search codes
-%   - The data will be extracted using an algorithm fitted to the data
-%   - There are helper functions to convert data and build the EBSD object
+% read EBSD data from the HDF5 files of the vendors
+%
+% Description
+%
+% The reader works as follows:
+%
+%  * the file is matched against the configurations in interfaces/hdf5_config,
+%  by the manufacturer stated in the file or by the option 'type'
+%  * the configuration names the groups holding the EBSD data; an error is
+%  thrown if there is no such data
+%  * the data are extracted as the configuration says and converted into an
+%  @EBSD map
+%
+% Every per pixel data set the config does not read itself becomes a
+% property of the map. For an Oxford file that includes the EDS element
+% maps stored next to the EBSD data set, e.g. plot(ebsd,
+% ebsd.Fe_WindowIntegral_Ka1) - the element comes first and the subgroup
+% they are sorted into is part of the property name, since a quantified
+% map holds a "Fe Ka1" both as a window integral and as a peak area. The
+% EDS header - beam voltage, detector geometry, channel width - comes along
+% as ebsd.opt.eds.header.
+%
+% Syntax
+%
+%   ebsd = EBSD.load(fname)                          % the map of an HDF5 file
+%   ebsd = EBSD.load(fname,'dataSet',2)              % the second data set of the file
+%   ebsd = EBSD.load(fname,'dataSet','OIM Map 2')    % the data set of this name
+%   ebsd = EBSD.load(fname,'headerOnly')             % the phases and the data sets only
+%
+% Input
+%  fname - file name
+%
+% Output
+%  ebsd - @EBSD
 %
 % Options
 %  dataSet    - which data set to import from a file that holds several
@@ -18,18 +45,15 @@ function [ebsd] = loadEBSD_h5(fname, varargin)
 %               "Data Processing" - both are offered as data sets and the
 %               cleaned up one is imported unless the other one is asked
 %               for, EBSD.load(fname,'dataSet','EBSD')
+%  type       - the configuration to use, by one of its manufacturer keys,
+%               e.g. 'Oxford_EBSD', instead of detecting it
+%  debug      - report the steps of the import
+%
+% Flags
 %  headerOnly - return only phase/header metadata, skip reading the
 %               (potentially large) per-pixel position/rotation/phase
 %               data and any other top-level category (e.g. electron
 %               images). Also lists the data sets the file contains.
-%
-% Every per pixel data set the config does not read itself becomes a
-% property of the map. For an Oxford file that includes the EDS element
-% maps stored next to the EBSD data set, e.g. plot(ebsd,
-% ebsd.WindowIntegral_FeKa1) - the subgroup they are sorted into is part
-% of the property name, since a quantified map holds a "Fe Ka1" both as a
-% window integral and as a peak area. The EDS header - beam voltage,
-% detector geometry, channel width - comes along as ebsd.opt.eds.header.
 
 % Selecting right config and load------------------------------------------
 
@@ -183,7 +207,7 @@ try
 
   if ~headerOnly && isfield(Conf, 'additions')
     if Conf.additions.type == "auto"
-      [prop_data, propPaths] = readAdditions(info_struct, Conf, length(data.ebsd));
+      [prop_data, propPaths] = readAdditions(info_struct, Conf, data.ebsd.opt.nRows);
     else
       warning("Still to do when additions is not auto...")
     end
@@ -195,7 +219,13 @@ end
 
 % Building output data-----------------------------------------------------
 
-data.ebsd.prop = prop_data;
+data.ebsd.prop = structfun(@(p) p(data.ebsd.id), prop_data, 'UniformOutput', false);
+% the rows left out for having no position, if any
+if ~headerOnly
+  unplaced = data.ebsd.opt.nRows - numel(data.ebsd.id);
+  data.ebsd.opt = rmfield(data.ebsd.opt, 'nRows');
+  if unplaced > 0, data.ebsd.opt.unplaced = unplaced; end
+end
 
 fields = fieldnames(data);
 for i = 1:length(fields)
@@ -245,9 +275,15 @@ if check_option(varargin,{'setting','EulerCorrection'}) || ...
   ebsd = applyEulerCorrectionTable(ebsd,ext,varargin{:});
 end
 
-% a file does not change how the session plots, but a convention the caller passed does
+% a file does not change how the session plots, but a convention the caller
+% passed does - and it is the map's own, whose frame states one
 pC = getClass(varargin,'plottingConvention');
 if ~isempty(pC), plottingConvention.default(pC); end
+if ~isempty(pC) && ~isempty(ebsd.frame)
+  fr = copy(ebsd.frame);
+  fr.how2plot = pC;
+  ebsd.frame = fr;
+end
 
 end
 
@@ -602,6 +638,12 @@ function out = ebsd_default(raw_data)
       'Make sure you have a position, rotation, phase and field!'])
   end
 
+  % a phase without a name takes it from its master pattern file - EMSphInx
+  % leaves MaterialName empty, the master pattern says what was indexed
+  if isfield(raw_data, 'master_files')
+    nameByMasterFile(raw_data.cs, raw_data.master_files)
+  end
+
   % with phase_zeroBased every value is known, so hand phaseId / phaseMap over
   phases = raw_data.phase;
   phaseMapOpt = {};
@@ -630,8 +672,12 @@ function out = ebsd_default(raw_data)
     unitCellHint = {'unitCellHint', raw_data.unitCell};
   end
 
-  ebsd = EBSD(raw_data.position, raw_data.rotation, phases, raw_data.cs, prop, ...
+  % EDAX writes the position -1111111 for a pixel it did not measure
+  id = find(raw_data.position.x ~= -1111111 & raw_data.position.y ~= -1111111);
+  ebsd = EBSD(raw_data.position(id), raw_data.rotation(id), phases(id), raw_data.cs, prop, ...
     unitCellHint{:}, phaseMapOpt{:});
+  ebsd.id = id;
+  ebsd.opt.nRows = numel(phases);
 
   % a pixel without an orientation is not indexed
   notIndexedId = find(~[ebsd.CSList.isIndexed],1);
@@ -657,6 +703,19 @@ function out = ebsd_default(raw_data)
 
 end
 
+function nameByMasterFile(cs, files)
+% name the unnamed phases after their master pattern files, e.g.
+% 'Fe(alpha-iron)[A2]{20kV}.sht' -> 'Fe(alpha-iron)' - phaseItem is a
+% handle class, so the phases are named in place
+files = cellstr(string(files));
+if ~iscell(cs), cs = num2cell(cs); end
+for k = 1:min(numel(cs), numel(files))
+  if isa(cs{k}, 'crystalSymmetry') && isempty(cs{k}.mineral) && ~isempty(files{k})
+    cs{k}.mineral = regexprep(files{k}, {'^.*[\\/]', '\.[^.]*$', '[\[{].*$'}, '');
+  end
+end
+end
+
 function out = image_data_default(raw_data)
 
   % a vendor stores whichever detectors were recorded, so one group is enough
@@ -673,7 +732,7 @@ function out = image_data_default(raw_data)
 
   function dst = copy_reshaped(src, dst, x, y)
     for n = fieldnames(src)'
-      dst.(n{1}) = double(permute(reshape(src.(n{1})(:),[x,y]),[2 1]));
+      dst.(n{1}) = permute(reshape(src.(n{1})(:),[x,y]),[2 1]);
     end
   end
 
@@ -690,11 +749,12 @@ function out = image_data_images(raw_data)
 % images EDAX keeps next to the EBSD data. Unlike image_data_default
 % these are already two dimensional and need no reshaping - only the
 % transpose from HDF5's column major layout to MTEX's row major images.
+% An image keeps the integer type it is stored in.
 
   out = struct;
 
   for n = fieldnames(raw_data)'
-    img = double(raw_data.(n{1}));
+    img = raw_data.(n{1});
     if ~isvector(img), img = img.'; end
     out.(n{1}) = img;
   end
@@ -737,29 +797,22 @@ function out = map_correction_default(raw_data)
 end
 
 function out = map_correction_scanRotation(raw_data)
-% A single angle about the surface normal.
+% A single angle about the surface normal, on top of the flip about x.
 %
 % Oxford's "Scanning Rotation Angle" - the angle between the specimen tilt
-% axis and the scanning tilt axis - is the turn between the frame the map
-% is written in and the frame the Euler angles refer to, the long known
-% AZtec "map in beam view, orientations in camera view" mismatch. Unlike
-% the .ctf and .crc interfaces, which have to assume 180 degree, the value
-% is stated in the file.
+% axis and the scanning tilt axis - less the "Tilt Axis" - 0 for a tilt
+% about x, pi/2 for one about y - is the in plane turn between the map and
+% the frame CS1 the Euler angles refer to. The flip about x is there for
+% every angle: the map runs y down, so its z points into the surface while
+% Z1 points out of it. The .ctf and .crc interfaces have to assume the turn
+% to be 180 degree, here it is stated in the file.
 
-  try
-    format = determineformate(raw_data);
-  catch ME
-    error("map_correction_scanRotation: " + ME.message);
-  end
+  omega = double(raw_data.angle(1)) - double(raw_data.tiltAxis(1));
 
-  data = double(raw_data);
-  data = data(1);
+  % the format states NaN for "unknown", which is taken as no turn
+  if isnan(omega), omega = 0; end
 
-  % the format states NaN for "unknown" - correcting by a guess is exactly
-  % what the stated value is there to avoid, so leave the data alone
-  if isnan(data), data = 0; end
-
-  out = rotation.byAxisAngle(zvector, data*format);
+  out = rotation.byAxisAngle(xvector,pi) * rotation.byAxisAngle(zvector,omega);
 
 end
 
@@ -1758,7 +1811,7 @@ for g = 1:numel(groups)
   item.group = gConf;
 
   opt = struct("root", "/", "optional", optional, "name", "prop", ...
-    "level", 1, "multiple", false, "recursive", true);
+    "level", 1, "multiple", false, "recursive", true, "maxNumel", nPixel);
 
   new_data = fetch_from_group(info_struct, item, opt);
 
@@ -1851,7 +1904,7 @@ function paths = walkDataSetPaths(group, group_path, prefix, prop_data, paths)
 if isfield(group,'Datasets')
   for i = 1:numel(group.Datasets)
     raw = char(string(group.Datasets(i).Name));
-    fn = [prefix validFieldName(clean_string(string(raw)))];
+    fn = dataSetFieldName(prefix, raw);
     if isfield(prop_data,fn)
       paths.(fn) = join_path(group_path, raw);
     end
@@ -2048,9 +2101,13 @@ function raw_data = fetch_from_group(info_struct, config_item, options)
 % group, prefixing the field names with the subgroup name. Only the
 % additions auto-discovery asks for this - a header group has subgroups of
 % its own (Phases, Stage Position) that are read by their own config entry.
+% options.maxNumel leaves larger data sets unread, it asks for that too -
+% the diffraction patterns stored next to the map are not a property of it.
   raw_data = struct();
 
   recursive = isfield(options,'recursive') && options.recursive;
+  maxNumel = inf;
+  if isfield(options,'maxNumel'), maxNumel = options.maxNumel; end
 
   group_path = get_hdf5_path(info_struct, config_item.group, ...
     "root", options.root, ...
@@ -2078,13 +2135,13 @@ function raw_data = fetch_from_group(info_struct, config_item, options)
     print_debug(label, pathLabel, options.level);
 
     raw_data{k} = collectDataSets(info_struct.Filename, group, ...
-      char(group_path{k}), '', struct(), recursive);
+      char(group_path{k}), '', struct(), recursive, maxNumel);
   end
 
   if ~options.multiple, raw_data = raw_data{1}; end
 end
 
-function s = collectDataSets(fname, group, group_path, prefix, s, recursive)
+function s = collectDataSets(fname, group, group_path, prefix, s, recursive, maxNumel)
 % Read every data set of a group into a struct, optionally descending into
 % its subgroups. An Oxford EDS map sorts its data sets by what was computed
 % from a spectrum - one "Co Ka1" under "Window Integral" and, once the map
@@ -2093,8 +2150,9 @@ function s = collectDataSets(fname, group, group_path, prefix, s, recursive)
 
   if isfield(group,'Datasets')
     for i = 1:numel(group.Datasets)
+      if prod(group.Datasets(i).Dataspace.Size) > maxNumel, continue; end
       raw_name  = string(group.Datasets(i).Name);
-      cleanName = [prefix validFieldName(clean_string(raw_name))];
+      cleanName = dataSetFieldName(prefix, raw_name);
       s.(cleanName) = h5read(fname, string(group_path) + "/" + raw_name);
     end
   end
@@ -2104,9 +2162,24 @@ function s = collectDataSets(fname, group, group_path, prefix, s, recursive)
   for k = 1:numel(group.Groups)
     sub = char(group.Groups(k).Name);
     s = collectDataSets(fname, group.Groups(k), sub, ...
-      [prefix subGroupPrefix(sub)], s, recursive);
+      [prefix subGroupPrefix(sub)], s, recursive, maxNumel);
   end
 
+end
+
+function name = dataSetFieldName(prefix, raw_name)
+% The field a data set becomes: its cleaned name behind the names of the
+% subgroups it is sorted into. A data set of a subgroup that starts with a
+% chemical element - the "Co Ka1" of an EDS map - puts the element first,
+% Co_WindowIntegral_Ka1, C_PeakArea_Kseries, Ca_Composition_Wt, since the
+% element is what one looks for and what tab completion starts with.
+  raw = strtrim(char(raw_name));
+  tok = regexp(raw, '^([A-Z][a-z]?)\s+(\S.*)$', 'tokens', 'once');
+  if isempty(prefix) || isempty(tok)
+    name = [prefix validFieldName(clean_string(string(raw)))];
+  else
+    name = [tok{1} '_' prefix validFieldName(clean_string(string(tok{2})))];
+  end
 end
 
 function name = validFieldName(name)
