@@ -113,9 +113,11 @@ sz = [2*ceil(numel(ind1)/2),NN,2*ceil(numel(ind3)/2)];
 
 % a real valued function takes the real nfft of its orders l >= 0, with the
 % dimensions reversed so that l comes last and k at its centered position -
-% unless nfftmex predates real plans
+% if rnfftmex is available
 useR = isReal && ~direct && nfftReal;
+nfftFun = @nfftmex;
 if useR
+  nfftFun = @rnfftmex;
   kr = k1(ind1(1))/rZ(1) + (0:numel(ind1)-1);
   Nk = 2*max(-kr(1),kr(end)+1);
   lr = find(k3(ind3) >= 0);
@@ -144,16 +146,17 @@ if isempty(plan)
   elseif useR
     nR = [Nk,NN,2*szR(1)];
     fftw_size = fftLength(sigma*nR);
-    plan = nfftmex('init_guru',{3,nR(1),nR(2),nR(3),M,fftw_size(1),fftw_size(2),fftw_size(3),m,nfft_flags+2^14,fftw_flags});
+    % out of place, as FFTW's threaded in-place c2r is up to 20x slower for some lengths
+    plan = rnfftmex('init_guru',{3,nR(1),nR(2),nR(3),M,fftw_size(1),fftw_size(2),fftw_size(3),m,nfft_flags+2^9,fftw_flags});
   else
     plan = nfftmex('init_guru',{3,sz(3),sz(2),sz(1),M,fftw_size(3),fftw_size(2),fftw_size(1),m,nfft_flags,fftw_flags});
   end
 
   % set rotations as nodes in plan
-  nfftmex('set_x',plan,abg);
+  nfftFun('set_x',plan,abg);
 
   % node-dependent precomputation
-  nfftmex('precompute_psi',plan);
+  nfftFun('precompute_psi',plan);
 
 end
 
@@ -175,29 +178,32 @@ for k = 1:length(SO3F)
   % the Fourier coefficients straight on the nfft lattice
   g = foldedWignerTrafo(SO3F.fhat(:,k),N,isReal,rZ);
   if useR
-    gR = zeros(szR);
-    gR(:,:,kr(1)+Nk/2+(1:numel(ind1))) = permute(g(1:numel(ind1),:,lr),[3 2 1]);
+    % rnfft weights the order l = 0 once and the others twice, its last order
+    % stays 0
+    gR = zeros(szR + [1 0 0]);
+    gR(1:szR(1),:,kr(1)+Nk/2+(1:numel(ind1))) = permute(g(1:numel(ind1),:,lr),[3 2 1]);
+    gR(1,:,:) = 2*gR(1,:,:);
     g = gR;
   end
 
   % set Fourier coefficients
-  nfftmex('set_f_hat',plan,g(:));
+  nfftFun('set_f_hat',plan,g(:));
 
   if direct
     % direct Fourier transform
-    nfftmex('trafo_direct',plan);
+    nfftFun('trafo_direct',plan);
   else
     % Fast Fourier transform
-    nfftmex('trafo',plan);
+    nfftFun('trafo',plan);
   end
 
   % get function values from plan, using (**) if SO3F is real valued
   if useR
-    f(:,k) = nfftmex('get_f',plan);
+    f(:,k) = nfftFun('get_f',plan);
   elseif isReal
-    f(:,k) = 2*real(shift .* nfftmex('get_f',plan));
+    f(:,k) = 2*real(shift .* nfftFun('get_f',plan));
   else
-    f(:,k) = shift .* nfftmex('get_f',plan);
+    f(:,k) = shift .* nfftFun('get_f',plan);
   end
 end
 if realF, f = real(f); end
@@ -207,7 +213,7 @@ if realF, f = real(f); end
 if check_option(varargin,'keepPlan')
   keepPlanNFFT = plan;
 else
-  nfftmex('finalize',plan);
+  nfftFun('finalize',plan);
 end
 
 % restore the non finite nodes

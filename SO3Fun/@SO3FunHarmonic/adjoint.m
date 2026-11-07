@@ -227,6 +227,7 @@ if folded
 end
 % TODO: Probably use limit 1e-5 because this is precision m of nfft
 isReal = isreal(values) || isalmostreal(values,'precision',10,'norm',1);
+nfftFun = @nfftmex;
 if useNFFT
 
   % for real values the Wigner transform reads only the orders k <= 1 of the
@@ -248,6 +249,7 @@ if useNFFT
   % k = -1 at -j, -l. The third dimension goes to its centered position.
   useR = realN && nfftReal;
   if useR
+    nfftFun = @rnfftmex;
     kr = -floor((N+1)/rZ(1));
     lr = (-(N+1)+ind3(1)-1)/rZ(2) + (0:numel(ind3)-1);
     Nl = 2*max(-lr(1),lr(end)+1);
@@ -275,16 +277,17 @@ if isempty(plan) && useNFFT
   % initialize nfft plan
   if useR
     fftw_size = fftLength(sigma*nR);
-    plan = nfftmex('init_guru',{3,nR(1),nR(2),nR(3),length(rot),fftw_size(1),fftw_size(2),fftw_size(3),m,nfft_flags+2^14,fftw_flags});
+    % out of place, as FFTW's threaded in-place c2r is up to 20x slower for some lengths
+    plan = rnfftmex('init_guru',{3,nR(1),nR(2),nR(3),length(rot),fftw_size(1),fftw_size(2),fftw_size(3),m,nfft_flags+2^9,fftw_flags});
   else
     plan = nfftmex('init_guru',{3,szN(3),szN(2),szN(1),length(rot),fftw_size(3),fftw_size(2),fftw_size(1),m,nfft_flags,fftw_flags});
   end
 
   % set rotations as nodes in plan
-  nfftmex('set_x',plan,nodes);
+  nfftFun('set_x',plan,nodes);
 
   % node-dependent precomputation
-  nfftmex('precompute_psi',plan);
+  nfftFun('precompute_psi',plan);
 
 end
 
@@ -365,9 +368,11 @@ fhat = zeros(deg2dim(N+1),len);
 pC = progressCounter(len,varargin{:});
 for i=1:len
   if useNFFT && useR
-    nfftmex('set_f', plan, double(W(:) .* values(:,i)));
-    nfftmex('adjoint', plan);
-    h = reshape(nfftmex('get_f_hat', plan),nR(3)/2,NN,Nl);
+    rnfftmex('set_f', plan, double(W(:) .* values(:,i)));
+    rnfftmex('adjoint', plan);
+    % rnfft weights the order 0 once and the others twice, its last order is not needed
+    h = reshape(rnfftmex('get_f_hat', plan),nR(3)/2+1,NN,Nl);
+    h = [h(1,:,:); h(2:end-1,:,:)/2];
     g = zeros(szN);
     g(1-kr:-1:1,:,1:numel(ind3)) = h(:,:,lr(1)+Nl/2+(1:numel(ind3)));
     if rZ(1) == 1
@@ -392,7 +397,7 @@ end
 if check_option(varargin,'keepPlan')
   keepPlanNFFT = plan;
 elseif ~isempty(plan)
-  nfftmex('finalize', plan);
+  nfftFun('finalize', plan);
 end
 
 % ------------------- (4) Construct SO3FunHarmonic ------------------------

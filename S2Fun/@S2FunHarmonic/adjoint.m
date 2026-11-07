@@ -118,9 +118,11 @@ else
   plan = [];
 end
 
-% real values take the real nfft, which gives the orders k2 >= 0, if nfftmex
-% has real plans
+% real values take the real nfft, which gives the orders k2 >= 0, if rnfftmex
+% is available
 realN = isreal(y) && isreal(W) && ~check_option(varargin,{'createPlan','keepPlan'}) && nfftReal;
+nfftFun = @nfftmex;
+if realN, nfftFun = @rnfftmex; end
 
 % initialize nfft plan
 if isempty(plan) && ~(isa(v,'quadratureS2Grid') && strcmp(v.scheme,'ClenshawCurtis')) && ~check_option(varargin,'directComputation')
@@ -139,15 +141,18 @@ if isempty(plan) && ~(isa(v,'quadratureS2Grid') && strcmp(v.scheme,'ClenshawCurt
     sigma = get_option(varargin,'oversampling',2);
     fftw_size = fftLength(sigma*NN);
   % initialize nfft plan
-  plan = nfftmex('init_guru',{2,NN,NN,length(v),fftw_size,fftw_size,m,nfft_flags+realN*2^14,fftw_flags});
+  % real plans out of place, as FFTW's threaded in-place c2r is up to 20x slower for some lengths
+  plan = nfftFun('init_guru',{2,NN,NN,length(v),fftw_size,fftw_size,m,nfft_flags+realN*2^9,fftw_flags});
 
-  % set vector3d as nodes in plan, a non finite one as 0 with value 0
+  % set vector3d as nodes in plan, a non finite one as 0 with value 0; a real
+  % plan takes rho first, as its threads split the first dimension and theta
+  % fills only half of it
   [tr,isBadNode] = nfftNodesmex(double(v.x),double(v.y),double(v.z));
   y(isBadNode,:) = 0;
-  nfftmex('set_x',plan,tr);
+  nfftFun('set_x',plan,tr([1+realN,2-realN],:));
 
   % node-dependent precomputation
-  nfftmex('precompute_psi',plan);
+  nfftFun('precompute_psi',plan);
 
   if check_option(varargin,'createPlan')
     keepPlanNFFT = plan;
@@ -177,14 +182,16 @@ else
 
   ghat = zeros(2*N+1,2*N+1,len);
   for m=1:len
-    nfftmex('set_f', plan, double(W(:) .* y(:,m)));
-    nfftmex('adjoint', plan);
-    % adjoint Fourier transform, of real values k2 >= 0 and k2 < 0 conjugated at -k1
+    nfftFun('set_f', plan, double(W(:) .* y(:,m)));
+    nfftFun('adjoint', plan);
+    % adjoint Fourier transform, of real values the orders >= 0 of theta, the
+    % others conjugated, where rnfft weights order 0 once and the others twice
     if realN
-      h = reshape(nfftmex('get_f_hat', plan),N+1,2*N+2);
-      ghat(:,:,m) = [conj(h(N+1:-1:2,end:-1:2));h(:,2:end)];
+      h = reshape(nfftFun('get_f_hat', plan),N+2,2*N+2);
+      h = [h(1,:); h(2:N+1,:)/2];
+      ghat(:,:,m) = [conj(h(N+1:-1:2,end:-1:2));h(:,2:end)].';
     else
-      h = reshape(nfftmex('get_f_hat', plan),2*N+2,2*N+2);
+      h = reshape(nfftFun('get_f_hat', plan),2*N+2,2*N+2);
       ghat(:,:,m) = h(2:end,2:end);
     end
   end
@@ -231,7 +238,7 @@ end
 if check_option(varargin,'keepPlan')
   keepPlanNFFT = plan;
 elseif ~isempty(plan)
-  nfftmex('finalize', plan);
+  nfftFun('finalize', plan);
 end
 
 % ------------------- (4) Construct S2FunHarmonic ------------------------

@@ -87,10 +87,12 @@ end
 % for later functions has to take complex ones
 realF = sF.isReal;
 isReal = realF && ~check_option(varargin,{'createPlan','keepPlan'});
-% a real valued function takes the real nfft of its orders k2 >= 0, if nfftmex
-% has real plans
+% a real valued function takes the real nfft of its orders k2 >= 0, if rnfftmex
+% is available
 direct = check_option(varargin,'direct');
 realN = isReal && ~direct && nfftReal;
+nfftFun = @nfftmex;
+if realN, nfftFun = @rnfftmex; end
 
 if isempty(plan)
 
@@ -117,14 +119,15 @@ if isempty(plan)
   if direct
     plan = nfftmex('init_2d',N1,N2,M);
   else
-    plan = nfftmex('init_guru',{2,N1,N2,M,fftw_size1,fftw_size2,m,nfft_flags+realN*2^14,fftw_flags});
+    % real plans out of place, as FFTW's threaded in-place c2r is up to 20x slower for some lengths
+    plan = nfftFun('init_guru',{2,N1,N2,M,fftw_size1,fftw_size2,m,nfft_flags+realN*2^9,fftw_flags});
   end
   
   % set rotations as nodes in plan
-  nfftmex('set_x',plan,tr);
+  nfftFun('set_x',plan,tr);
 
   % node-dependent precomputation
-  nfftmex('precompute_psi',plan);
+  nfftFun('precompute_psi',plan);
 
 end
 
@@ -149,27 +152,28 @@ for k = 1:length(sF)
 
   % coefficient transform
   ghat = sphericalHarmonicTrafo(sF.subSet(k),flags,'bandwidth',N); % ghat ist genau gleich
-  % the orders k2 >= 0 of a real valued function, the first row is k2 = -1 for even N
-  if realN, ghat = ghat(1+mod(N+1,2):end,:); end
+  % the orders k2 >= 0 of a real valued function, the first row is k2 = -1 for
+  % even N, and rnfft weights k2 = 0 once, the others twice and its last order 0
+  if realN, ghat = [2*ghat(1+mod(N+1,2),:); ghat(2+mod(N+1,2):end,:); zeros(1,size(ghat,2))]; end
   % set Fourier coefficients
-  nfftmex('set_f_hat',plan,double(ghat(:)));
+  nfftFun('set_f_hat',plan,double(ghat(:)));
 
   if direct
     % direct Fourier transform
-    nfftmex('trafo_direct',plan);
+    nfftFun('trafo_direct',plan);
   else
     % Fast Fourier transform
-    nfftmex('trafo',plan);
+    nfftFun('trafo',plan);
   end
 
   % get function values from plan
   if realN
-    f(:,k) = nfftmex('get_f',plan);
+    f(:,k) = nfftFun('get_f',plan);
   elseif isReal
     % use (**) and shift summation in 2nd index
-    f(:,k) = 2*real(shift .* nfftmex('get_f',plan));
+    f(:,k) = 2*real(shift .* nfftFun('get_f',plan));
   else
-    f(:,k) = nfftmex('get_f',plan);
+    f(:,k) = nfftFun('get_f',plan);
   end
 end
 if realF, f = real(f); end
@@ -179,7 +183,7 @@ if realF, f = real(f); end
 if check_option(varargin,'keepPlan')
   keepPlanNFFT = plan;
 else
-  nfftmex('finalize',plan);
+  nfftFun('finalize',plan);
 end
 
 % restore the non finite nodes
