@@ -33,18 +33,10 @@ plot(ebsd,'micronbar','off')
 %% The default reconstruction
 %
 % We reconstruct the grains with a threshold angle of 15 degree and leave
-% the treatment of the |notIndexed| regions at its defaults. The grains
-% cover the map except for the regions that belong to no grain. We print
-% the share of the map area these regions take.
-
-mapArea = length(ebsd) * polyarea(ebsd.unitCell.x,ebsd.unitCell.y);
-outside = @(grains) 100 * (1 - sum(grains.area) / mapArea);
+% the treatment of the |notIndexed| regions at its defaults. We darken the
+% |notIndexed| grains.
 
 grains = calcGrains(ebsd,'angle',15*degree,'minPixel',5);
-
-fprintf('%d grains, %d notIndexed, %.1f%% of the map outside all grains\n', ...
-  length(grains), length(grains('notIndexed')), outside(grains))
-
 grains = smoothBoundary(grains);
 
 plot(ebsd,'micronbar','off')
@@ -77,10 +69,10 @@ hold off
 % |calcGrains| saw. We plot the kinds in colour over the indexed pixels in
 % light grey.
 
-[kinds,parts] = classifyNotIndexed(ebsd,'angle',15*degree,'minPixel',5);
+kinds = classifyNotIndexed(ebsd,'angle',15*degree,'minPixel',5);
 
 names = ["pore" "pocket" "crack" "void" "speck"];
-color = [0.2 0.4 1; 1 0.6 0; 1 0 0; 0 0 0; 0.55 0.55 0.55];
+color = [0 0.2 0.8; 0.6 0.2 0.8; 1 0 0; 0 0 0; 0.55 0.55 0.55];
 
 plot(ebsd('indexed'),'FaceColor',[0.9 0.9 0.9],'micronbar','off')
 legend off
@@ -93,9 +85,45 @@ hold off
 %%
 % The whole crack is one red band, from its mouth at the bottom edge to the
 % top edge. The round pores inside the large grains are blue, the pockets
-% between the grains are orange and the regions cut by the map edge are
+% between the grains are purple and the regions cut by the map edge are
 % black. The grey specks are everywhere; they make up more than half of all
 % |notIndexed| pixels.
+
+%% The kinds up close
+%
+% We zoom in on one example of each kind, with the phases around it and the
+% boundaries of the default reconstruction.
+
+centre = [9720 16440; 22440 2700; 840 16200; 6400 14600; 15300 3800; 19140 8580];
+label = ["pore" "pocket" "void" "crack, wide" "crack, narrow" "pore"];
+
+newMtexFigure('layout',[2,3])
+for j = 1:6
+  if j > 1, nextAxis, end
+  region = [centre(j,:)-1800 3600 3600];
+  in = inpolygon(ebsd,region);
+  ebsdSub = ebsd(in);
+  kindsSub = kinds(in);
+  plot(ebsdSub,'micronbar','off')
+  hold on
+  for k = 1:5
+    plot(ebsdSub(kindsSub == names(k)),'FaceColor',color(k,:))
+  end
+  plot(grains.boundary,'linewidth',1.5)
+  hold off
+  legend off
+  xlim(region(1)+[0 region(3)]), ylim(region(2)+[0 region(4)])
+  mtexTitle(char(label(j)))
+end
+
+%%
+% Each kind is told apart by what surrounds it. A pore is a compact hole
+% with a single grain all around it, so no boundary touches it. A pocket
+% lies between several grains, and their boundaries end on its rim. A void
+% is cut by the edge of the map. A crack is long and thin and runs between
+% the grains, whether it is wide or only a few pixels across. The grey
+% specks are small enough for the closing with |alpha| to fill them. The
+% exact rules are given at the end of this page.
 %
 % Each kind is closed with a radius of its own, in pixels. A region
 % narrower than twice its radius is filled, a wider one keeps its core.
@@ -110,31 +138,6 @@ hold off
 % never closed, not even where it is narrower than |2*alpha|.
 % * Voids are never closed.
 
-%% The regions in numbers
-%
-% The second output of |classifyNotIndexed| is a table with one row for
-% every region that the closing with |alpha| leaves open. We list the
-% largest.
-
-parts = sortrows(parts,'area','descend');
-parts(1:10,:)
-
-%%
-% The column |area| counts the pixels of a region and |feret| is its longest
-% diameter in the unit of the map. Their ratio |elong| is the squared Feret
-% diameter divided by the area in square pixel spacings, so it is about 1.3
-% for a disk and grows with the length of a thin region. |border| says
-% whether the region touches the edge of the map. |gap| and |rim| count the
-% notIndexed and the indexed pixels around the region. |share| is the
-% largest fraction of the rim that the criterion joins into one grain.
-%
-% The largest region is the lower part of the crack, more than 12 mm long.
-% The crack takes several rows, since the closing with |alpha| cuts it
-% where it is narrow. Every pocket has a |share| well below 0.85, so no single
-% grain holds its rim. The table is the place to choose a closing radius:
-% the equivalent-circle radius of a region of |n| pixels, |sqrt(n/pi)|, is
-% an upper bound on the radius needed to fill it.
-
 %% Closing the pockets
 %
 % Often the pockets are not of interest, and we want a map of grains without
@@ -142,10 +145,6 @@ parts(1:10,:)
 % |'alphaPocket'| to 10, which fills every pocket narrower than 20 pixels.
 
 grainsP = calcGrains(ebsd,'angle',15*degree,'minPixel',5,'alphaPocket',10);
-
-fprintf('%d grains, %d notIndexed, %.1f%% of the map outside all grains\n', ...
-  length(grainsP), length(grainsP('notIndexed')), outside(grainsP))
-
 grainsP = smoothBoundary(grainsP);
 
 plot(ebsd,'micronbar','off')
@@ -219,10 +218,6 @@ xlim(region(1)+[0 region(3)]), ylim(region(2)+[0 region(4)])
 
 grainsC = calcGrains(ebsd,'angle',15*degree,'minPixel',5, ...
   'alphaPocket',10,'alphaCrack',15);
-
-fprintf('%d grains, %d notIndexed, %.1f%% of the map outside all grains\n', ...
-  length(grainsC), length(grainsC('notIndexed')), outside(grainsC))
-
 grainsC = smoothBoundary(grainsC);
 
 %%
@@ -272,13 +267,33 @@ hold off
 
 grainsD = calcGrains(ebsd,'angle',15*degree,'minPixel',5, ...
   'alphaPocket',10,'delaunay');
+grainsD = smoothBoundary(grainsD);
 
-fprintf('raster closing: %d grains, alpha complex: %d grains\n', ...
-  length(grainsP), length(grainsD))
+region = [27060 12480 4800 4800];
+ebsdSub = ebsd(inpolygon(ebsd,region));
+
+g = {grainsP, grainsD};
+label = ["raster closing" "alpha complex"];
+
+newMtexFigure('layout',[1,2])
+for j = 1:2
+  if j > 1, nextAxis, end
+  plot(ebsdSub,'micronbar','off')
+  hold on
+  plot(g{j}.boundary,'linewidth',1.5)
+  plot(g{j}('notIndexed'),'FaceColor','black','FaceAlpha',0.35)
+  hold off
+  legend off
+  xlim(region(1)+[0 region(3)]), ylim(region(2)+[0 region(4)])
+  mtexTitle(char(label(j)))
+end
 
 %%
 % The two constructions differ only for regions about as wide as twice the
-% radius, so the grain counts differ by a few grains.
+% radius. This pocket is one of them: the raster closing leaves its core
+% open as a |notIndexed| grain, while the alpha complex fills it. Most of
+% the filled pocket goes to the grain that holds the largest part of its
+% rim.
 
 %% Missing measurements
 %
@@ -305,7 +320,9 @@ fprintf('raster closing: %d grains, alpha complex: %d grains\n', ...
 % criterion that |calcGrains| uses to join pixels into grains. Every other
 % region is a pocket. Finally, whatever lies between two pieces of a crack,
 % joined to both by |notIndexed| pixels, counts as part of the crack, so
-% that a crack stays whole where it widens and where it narrows.
+% that a crack stays whole where it widens and where it narrows. The second
+% output of |classifyNotIndexed| is a table of these measures, one row per
+% region.
 %
 % A closing can cut a region apart, and a piece it leaves open may then be
 % of another kind. The kinds are therefore decided again on the regions left

@@ -46,16 +46,10 @@ ebsd = ebsd(inpolygon(ebsd,[5 2 10 5]*10^3));
 % this distinction visible.
 %
 % Normally <EBSD.calcGrains.html |calcGrains|> constructs a criterion from its
-% options. It also accepts a criterion object directly. These calls perform
-% the same reconstruction, so their summaries would only repeat one another.
+% options. It also accepts a criterion object directly, so this call is
+% the same as |calcGrains(ebsd,'angle',10*degree,'minPixel',5)|.
 
-[grainsUniform,ebsdUniform] = ...
-  calcGrains(ebsd,'angle',10*degree,'minPixel',5);
-[grainsFromObject,ebsdFromObject] = ...
-  calcGrains(ebsd,gbcAngle(10*degree),'minPixel',5);
-
-fprintf('Option and criterion object give identical grain ids: %d\n',...
-  isequal(ebsdUniform.grainId,ebsdFromObject.grainId));
+grainsUniform = calcGrains(ebsd,gbcAngle(10*degree),'minPixel',5);
 
 %%
 % MTEX supplies <gbcAngle.html |gbcAngle|>, <gbcSoft.html |gbcSoft|>,
@@ -87,13 +81,23 @@ threshold = {10*degree, ...  % notIndexed, never used
 
 grainsPhase = calcGrains(ebsd,'angle',threshold,'minPixel',5);
 
-fprintf('Forsterite grains: uniform 10 degree = %d; phase-dependent = %d\n',...
-  length(grainsUniform('Forsterite')),length(grainsPhase('Forsterite')));
+newMtexFigure('layout',[2,1])
+plot(ebsd,'micronbar','off'), legend off
+hold on
+plot(smoothBoundary(grainsUniform).boundary,'linewidth',1)
+hold off
+mtexTitle('10 degree for every phase')
+nextAxis
+plot(ebsd,'micronbar','off'), legend off
+hold on
+plot(smoothBoundary(grainsPhase).boundary,'linewidth',1)
+hold off
+mtexTitle('5 degree for forsterite')
 
 %%
-% The printed counts show that the lower forsterite threshold splits that
-% phase more finely. The other phases use exactly the same criterion as in
-% the uniform reconstruction and are unchanged.
+% The lower threshold adds boundaries inside the blue forsterite grains and
+% splits them more finely. The other phases use exactly the same criterion
+% as in the uniform reconstruction and are unchanged.
 %
 % An entry may itself be a pair |[highAngle lowAngle]|. The first angle
 % separates grains; the second records internal boundaries. See
@@ -109,28 +113,24 @@ fprintf('Forsterite grains: uniform 10 degree = %d; phase-dependent = %d\n',...
 % parameters are the centre angle and transition width. Connectivity then
 % decreases gradually across the band.
 
-grainsSoft = calcGrains(ebsd,gbcSoft([10 2]*degree),'minPixel',5);
-grainsHard14 = calcGrains(ebsd,'angle',14*degree,'minPixel',5);
+grainsSoft = smoothBoundary(calcGrains(ebsd,gbcSoft([10 2]*degree),'minPixel',5));
 
-softPhaseCounts = accumarray(grainsSoft.phaseId,1,...
-  [length(ebsd.CSList),1]);
-hardPhaseCounts = accumarray(grainsHard14.phaseId,1,...
-  [length(ebsd.CSList),1]);
-
-fprintf('Soft [10 2] and hard 14 degree phase counts agree: %d\n',...
-  isequal(softPhaseCounts,hardPhaseCounts));
-fprintf('Soft-criterion boundary segments inside grains: %d\n',...
-  length(grainsSoft.innerBoundary));
+plot(ebsd,'micronbar','off'), legend off
+hold on
+plot(grainsSoft.boundary,'linewidth',1)
+plot(grainsSoft.innerBoundary,'linewidth',2,'lineColor','red')
+hold off
 
 %%
 % On its own, the soft criterion still forms grains from positive graph
 % connections. The error function reaches numerical zero only after its
 % transition has saturated, so this example merely raises the effective
-% splitting angle. Its phase counts match a hard 14 degree threshold.
+% splitting angle. It returns as many grains of each phase as a hard
+% 14 degree threshold.
 %
 % The fractional values still record the transition band. A pair past the
 % centre can have a boundary drawn while remaining connected inside its
-% grain. Those weights become useful when
+% grain; these are the red segments ending inside a grain. Those weights become useful when
 % <GrainReconstructionMCL.html Markovian Clustering> replaces connected
 % components with a weighted graph clustering.
 
@@ -158,9 +158,6 @@ grainsC = calcGrains(fo,...
   gbcCustom(cAxis,10*degree,'antipodal'),'minPixel',5);
 grainsA = calcGrains(fo,'angle',10*degree,'minPixel',5);
 
-fprintf('Full-orientation grains: %d; c-axis grains: %d\n',...
-  length(grainsA),length(grainsC));
-
 %%
 % The flag |'antipodal'| is passed to <vector3d.angle.html |angle|>. It makes
 % the c-axis an axis rather than a direction. Without it, opposite senses of
@@ -180,9 +177,9 @@ plot(grainsC.boundary,'linewidth',1,'lineColor','red')
 hold off
 
 %%
-% Only a few black segments remain on this specimen. The printed counts show
-% that 59 full-orientation grains become 58 c-axis grains. Such mergers would
-% be more common in a material with a strong fibre texture.
+% Only a few black segments remain on this specimen, so the c-axis joins
+% hardly any grains. Such mergers would be more common in a material with a
+% strong fibre texture.
 
 %% Writing your own criterion
 %

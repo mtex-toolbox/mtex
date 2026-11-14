@@ -48,7 +48,6 @@ ebsd = ebsd('Iron fcc');
 ebsd = ebsd(inpolygon(ebsd,[40 30 80 60]));
 
 grainsHard = calcGrains(ebsd,'angle',10*degree,'minPixel',10);
-fprintf('hard threshold: %d grains\n',length(grainsHard));
 grainsHard = smoothBoundary(grainsHard);
 
 plot(ebsd,'ipfz')
@@ -64,7 +63,6 @@ title('Hard threshold')
 
 grainsHardMCL = calcGrains(ebsd,'mcl',[1.2 4],...
   'angle',10*degree,'minPixel',10);
-fprintf('hard threshold + MCL: %d grains\n',length(grainsHardMCL));
 grainsHardMCL = smoothBoundary(grainsHardMCL);
 
 hold on
@@ -82,7 +80,6 @@ title('Hard threshold + MCL')
 % option |'soft'| takes the pair |[angle width]|.
 
 grainsSoft = calcGrains(ebsd,'soft',[1 0.5]*degree,'minPixel',10);
-fprintf('soft threshold: %d grains\n',length(grainsSoft));
 grainsSoft = smoothBoundary(grainsSoft);
 
 hold on
@@ -99,7 +96,6 @@ title('Soft threshold without MCL')
 
 grainsSoftMCL = calcGrains(ebsd,'mcl',[1.2 4],...
   'soft',[1 0.5]*degree,'minPixel',10);
-fprintf('soft threshold + MCL: %d grains\n',length(grainsSoftMCL));
 grainsSoftMCL = smoothBoundary(grainsSoftMCL);
 
 plot(ebsd,'ipfz')
@@ -122,19 +118,24 @@ title('Soft threshold + MCL')
 % how sharply the walk is forced onto its likely paths. A larger value
 % generally breaks the graph into more and smaller clusters.
 
-for p = [1.1 1.4 1.8]
-
-  grains = calcGrains(ebsd,'mcl',[p 4],...
+p = [1.1 1.4 1.8];
+newMtexFigure('layout',[1,3])
+for k = 1:3
+  if k > 1, nextAxis, end
+  grains = calcGrains(ebsd,'mcl',[p(k) 4],...
     'soft',[1 0.5]*degree,'minPixel',10);
-  fprintf('inflation %.1f: %d grains\n',p,length(grains));
-
+  plot(ebsd,'ipfz','micronbar','off')
+  hold on
+  plot(smoothBoundary(grains).boundary,'lineWidth',2)
+  hold off
+  mtexTitle(['p = ' num2str(p(k))])
 end
 
 %%
-% The count rises from 45 grains at |p = 1.1| to 52 at |p = 1.8|. This is a
-% parameter check, not a target supplied to MCL. Inspect the boundaries as
-% well as the count, because a finer partition is not automatically a more
-% physical one.
+% A larger power splits a few more small grains off, mostly in the lower
+% middle of the map, while the large grains keep their boundaries. Judge
+% the boundaries rather than the number of grains, because a finer
+% partition is not automatically a more physical one.
 %
 % The second parameter limits the number of MCL iterations and defaults to
 % 4. Raising it changes the result very little and costs a great deal. The

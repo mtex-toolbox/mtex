@@ -30,6 +30,8 @@ function [kinds,parts] = classifyNotIndexed(ebsd,varargin)
 % Options
 %  alpha - the closing radius in pixels (default 3.1), with every option
 %          calcGrains takes, since the rim test uses its criterion
+%  minPixel - the grains below it are culled first, as calcGrains culls
+%          them, which takes a reconstruction
 %
 % The kinds are decided in this order: a part with Feret^2 / area >= 5
 % whose boundary runs along grains for at least half of its length is a
@@ -40,6 +42,9 @@ function [kinds,parts] = classifyNotIndexed(ebsd,varargin)
 %
 % See also
 % EBSD/calcGrains GrainReconstructionCracks
+
+% the map calcGrains decomposes, with the grains below minPixel culled
+if check_option(varargin,'minPixel'), [~,ebsd] = calcGrains(ebsd,varargin{:}); end
 
 % an indexed pixel without rotation is notIndexed, as in calcGrains
 ebsd.phaseId(isnan(ebsd.rotations) & ebsd.isIndexed) = 1;

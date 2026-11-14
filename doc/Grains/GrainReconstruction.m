@@ -1,21 +1,22 @@
 %% Grain Reconstruction
 %
 %%
-% A *grain* is a phase-homogeneous, spatially connected region of EBSD pixels
-% produced by segmentation. A phase change between neighbouring pixels is
-% always a grain boundary. Within one phase, the usual segmentation rule asks
-% whether the orientations differ by more than a chosen angle. The command
-% that applies these rules is <EBSD.calcGrains.html |calcGrains|>.
+% A *grain* is a phase-homogeneous, spatially connected region of EBSD
+% pixels produced by segmentation. A phase change between neighbouring
+% pixels is always a grain boundary. Within one phase, the usual
+% segmentation rule asks whether the orientations differ by more than a
+% chosen angle. The command that applies these rules is
+% <EBSD.calcGrains.html |calcGrains|>.
 %
-% This page assumes that you can select and plot an
-% <EBSDAnalysis.html EBSD map>. If the angle between two orientations is new
-% to you, first see <MisorientationTheory.html Misorientation Theory>.
+% This page assumes that you can select and plot an <EBSDAnalysis.html EBSD
+% map>. If the angle between two orientations is new to you, first see
+% <MisorientationTheory.html Misorientation Theory>.
 %
 % Three settings shape the result. They are the boundary misorientation
 % angle, the treatment of measurements that could not be indexed, and the
-% minimum number of pixels returned as a grain.
-% They are segmentation choices, not properties measured independently from
-% the specimen. We take them one at a time on a map that exercises all three.
+% minimum number of pixels returned as a grain. They are segmentation
+% choices, not properties measured independently from the specimen. We take
+% them one at a time on a map that exercises all three.
 
 % import the data
 plottingConvention.default('y↑→x');
@@ -44,23 +45,49 @@ grains = calcGrains(ebsd,'angle',10*degree)
 %%
 % Each grain is one entry of the list, with its own phase, mean orientation,
 % size and shape. The boundaries are stored separately in
-% |grains.boundary|, which we plot on top of the map.
-
-plot(ebsd,'micronbar','off')
-hold on
-plot(grains.boundary,'linewidth',1.5)
-hold off
-
-%%
+% |grains.boundary|.
+%
 % MTEX first partitions the measured surface into one spatial cell per
 % measurement. Neighbouring cells are then connected or separated by the
 % segmentation rule, and connected cells are collected into grains. On this
-% regular grid, the cell edges lie between measurement points. The plotted
-% boundaries therefore follow the grid in steps rather than passing through
-% the points.
+% regular grid, the cell edges lie between measurement points. The
+% boundaries therefore follow the grid in steps, the *staircase effect*.
+% This is a property of the reconstruction, not of the material, and it
+% biases measurements such as boundary length and direction. The command
+% <grain2d.smoothBoundary.html |smoothBoundary|> removes the steps without
+% moving a boundary across the centre of a pixel next to it. We compare the
+% two on a part of the map.
+
+region = [5 2 2 1.5]*10^3;
+ebsdSub = ebsd(inpolygon(ebsd,region));
+
+newMtexFigure('layout',[1,2])
+plot(ebsdSub,'micronbar','off'), legend off
+hold on
+plot(grains.boundary,'linewidth',1.5)
+hold off
+xlim(region(1)+[0 region(3)]), ylim(region(2)+[0 region(4)])
+mtexTitle('as reconstructed')
+
+grains = smoothBoundary(grains);
+
+nextAxis
+plot(ebsdSub,'micronbar','off'), legend off
+hold on
+plot(grains.boundary,'linewidth',1.5)
+hold off
+xlim(region(1)+[0 region(3)]), ylim(region(2)+[0 region(4)])
+mtexTitle('smoothed')
+
+%%
+% On the left every boundary runs along the pixel edges. On the right the
+% steps are gone, while the course of each boundary remains. There is
+% rarely a reason to keep the staircase, so every reconstruction on this
+% page is smoothed. How far to smooth and which filter to use are the
+% subject of <GrainSmoothing.html Grain Boundary Smoothing>.
 %
-% Although a fifth of the map is notIndexed, no grain is notIndexed: the
-% notIndexed regions have been absorbed by the grains around them. The
+% Although a fifth of the map is notIndexed, the white pixels on the right
+% lie inside the grains: the grains around them have absorbed them. The
 % section on |'alpha'| below explains this default behaviour.
 
 %% The threshold angle
@@ -69,21 +96,26 @@ hold off
 % measurements of the same phase are separated by a boundary. Its default is
 % 15 degrees. Values between 10 and 15 degrees are long-standing conventions,
 % not measurements; see the discussion in <Grains.html the chapter opener>.
-%
-% On a recrystallised map like this one the exact value hardly matters.
+% We reconstruct the whole map with four thresholds.
 
-for threshold = [2 5 10 15]*degree
-  g = calcGrains(ebsd,'angle',threshold);
-  fprintf('%2d degree threshold: %3d indexed grains\n',...
-    round(threshold./degree),length(g('indexed')));
+threshold = [2 5 10 15];
+newMtexFigure('layout',[2,2])
+for k = 1:4
+  if k > 1, nextAxis, end
+  g = smoothBoundary(calcGrains(ebsd,'angle',threshold(k)*degree));
+  plot(ebsd,'micronbar','off'), legend off
+  hold on
+  plot(g.boundary,'linewidth',1)
+  hold off
+  mtexTitle(['$' num2str(threshold(k)) '^{\circ}$'])
 end
 
 %%
-% Between 5 and 15 degrees the printed count changes by less than one tenth.
-% It rises sharply only at 2 degrees. Neighbouring measurements on this map
-% are usually either far below all these thresholds or far above them.
-% Few ambiguous pairs lie in between. This is a property of the material,
-% not of the algorithm. It does not hold in heavily deformed material, see
+% The four maps are almost the same. Only at 2 degrees do a few more
+% boundaries appear, around small groups of pixels. Neighbouring
+% measurements on this map are usually either far below all these
+% thresholds or far above them. This is a property of the material, not of
+% the algorithm. It does not hold in heavily deformed material, see
 % <GrainReconstructionAdvanced.html Grain Boundary Criteria>.
 
 %% Measurements that were not indexed
@@ -104,62 +136,40 @@ end
 % cases. Its value is a radius in multiples of the pixel spacing. A
 % notIndexed area narrower than about |2*alpha| pixel spacings is absorbed by
 % the surrounding grains, while a wider area survives. The default is
-% |alpha = 3.1|.
+% |alpha = 3.1|. We darken the notIndexed grains.
 
-for alpha = [0 1 3.1 6]
-  g = calcGrains(ebsd,'angle',10*degree,'alpha',alpha);
-  fprintf('alpha = %3.1f: %4d grains, %4d of them notIndexed\n',...
-    alpha,length(g),length(g('notIndexed')));
+alpha = [0 1 3.1];
+newMtexFigure('layout',[1,3])
+for k = 1:3
+  if k > 1, nextAxis, end
+  g = smoothBoundary(calcGrains(ebsd,'angle',10*degree,'alpha',alpha(k)));
+  plot(ebsdSub,'micronbar','off'), legend off
+  hold on
+  plot(g.boundary,'linewidth',1.5)
+  plot(g('notIndexed'),'FaceColor','black','FaceAlpha',0.35)
+  hold off
+  xlim(region(1)+[0 region(3)]), ylim(region(2)+[0 region(4)])
+  mtexTitle(['alpha = ' num2str(alpha(k))])
 end
 
 %%
-% With |alpha = 0| nothing between the grains is absorbed. The notIndexed
-% pixels there contribute three hundred grains of their own, half as many
-% again as the indexed grains found with the default. Their seams also
-% divide regions that should be single indexed grains, so the indexed count
-% rises from 192 to 336. A closing radius of one pixel removes almost all of
-% them, and the default removes the rest.
-%
-% Not every wide region is treated alike. A notIndexed region inside a
-% single grain is a pore and belongs to that grain whatever |alpha| is, such
-% as the long white bar right of centre. A crack between grains stays open
-% whatever |alpha| is, and the grains stop at its walls. How |calcGrains|
-% tells pores, pockets and cracks apart, and how each kind is closed with a
-% radius of its own, is the subject of
-% <GrainReconstructionCracks.html Cracks, Pores and Pockets>.
-%
-% The effect is easiest to see when the two extremes are drawn on the same
-% part of the map.
-
-region = [5 2 2 1.5]*10^3;
-ebsdSub = ebsd(inpolygon(ebsd,region));
-
-grainsSharp = calcGrains(ebsd,'angle',10*degree,'alpha',0);
-
-newMtexFigure('layout',[1,2])
-
-plot(ebsdSub,'micronbar','off')
-hold on
-plot(grainsSharp.boundary,'linewidth',1.5)
-hold off
-xlim(region(1)+[0 region(3)]), ylim(region(2)+[0 region(4)])
-
-nextAxis
-plot(ebsdSub,'micronbar','off')
-hold on
-plot(grains.boundary,'linewidth',1.5)
-hold off
-xlim(region(1)+[0 region(3)]), ylim(region(2)+[0 region(4)])
-
-%%
-% On the left, at |alpha = 0|, the white pixels between the grains are fenced
-% off and white seams cut the blue forsterite into pieces. On the right, at
-% the default, the same white measurements remain visible and remain
+% At |alpha = 0| nothing is absorbed. The white pixels between the grains
+% are fenced off as dark notIndexed grains, and white seams cut the blue
+% forsterite into pieces. A closing radius of one pixel removes almost all
+% of them, and the default removes the rest. The white measurements remain
 % notIndexed, but they no longer separate the surrounding grains. Where a
 % boundary between two grains crosses absorbed pixels, it runs straight
 % between the measured pixels on either side. The isolated orange pixels
 % keep boundaries on both sides because they are indexed diopside. The
 % |'minPixel'| option below deals with such small indexed grains.
+%
+% Not every wide region is treated alike. A notIndexed region inside a
+% single grain is a pore and belongs to that grain whatever |alpha| is, such
+% as the long white bar right of centre of the whole map. A crack between
+% grains stays open whatever |alpha| is, and the grains stop at its walls.
+% How |calcGrains| tells pores, pockets and cracks apart, and how each kind
+% is closed with a radius of its own, is the subject of
+% <GrainReconstructionCracks.html Cracks, Pores and Pockets>.
 
 %% Small indexed grains
 %
@@ -170,88 +180,65 @@ xlim(region(1)+[0 region(3)]), ylim(region(2)+[0 region(4)])
 % choosing a cutoff. The option |'minPixel'| removes an indexed grain below
 % the cutoff from the returned list. It marks that grain's measurements
 % notIndexed, and the closing with |'alpha'| then shares them out between
-% the grains around them, as any other small notIndexed region.
+% the grains around them, as any other small notIndexed region. We plot the
+% grains themselves, coloured by phase.
 
-for minPixel = [1 5 10]
-  g = calcGrains(ebsd,'angle',10*degree,'minPixel',minPixel);
-  fprintf('minPixel = %2d: %3d indexed grains, holding %4.1f%% of the indexed pixels\n',...
-    minPixel,length(g('indexed')),100*sum(g('indexed').numPixel)/nnz(ebsd.isIndexed));
+minPixel = [1 5];
+newMtexFigure('layout',[1,2])
+for k = 1:2
+  if k > 1, nextAxis, end
+  g = smoothBoundary(calcGrains(ebsd,'angle',10*degree,'minPixel',minPixel(k)));
+  plot(g,'micronbar','off'), legend off
+  hold on
+  plot(g.boundary,'linewidth',1.5)
+  hold off
+  xlim(region(1)+[0 region(3)]), ylim(region(2)+[0 region(4)])
+  mtexTitle(['minPixel = ' num2str(minPixel(k))])
 end
 
 %%
-% More than half of the indexed grains contain fewer than five pixels. Yet
-% together they hold only about one indexed measurement in one hundred.
-% Removing them changes count-based grain statistics greatly. It scarcely
-% changes the large-scale microstructure visible in the map. For a
-% quantitative study, report the cutoff and test nearby values.
-
-%% Pixels that touch at a corner
+% With |minPixel = 5| the one-pixel grains are gone, and the grains around
+% them have closed over their positions. More than half of the indexed
+% grains on this map contain fewer than five pixels, yet together they hold
+% only about one indexed measurement in one hundred. Removing them changes
+% count-based grain statistics greatly, but scarcely the microstructure
+% visible in the map. For a quantitative study, report the cutoff and test
+% nearby values.
 %
-% On a square grid four pixels meet at every interior corner. Two pixels
-% that touch only at such a corner share no boundary segment, so a criterion
-% on neighbouring pixels never compares them. Where both diagonal pairs of a
-% corner are separated from each other, four boundary segments meet there,
-% a *quadruple point*.
+% Removing small grains can change the kind of a notIndexed region. At the
+% right end of the long white bar, one-pixel grains separate it from a white
+% area where three grains meet. With |minPixel = 5| the two join into one
+% region that borders three grains. That region is a pocket and remains a
+% notIndexed grain, while the bar alone is a pore and is filled.
 %
-% By default |calcGrains| compares the diagonal pairs as well. Where a pair
-% passes the criterion and its two pixels lie in different grains, it joins
-% them, so the two grains merge along a narrow neck. The option
-% |'removeQuadruplePoints',false| keeps every four-way contact.
-
-g = calcGrains(ebsd,'angle',10*degree,'removeQuadruplePoints',false);
-fprintf('four-way contacts kept: %3d indexed grains\n',length(g('indexed')));
-g = calcGrains(ebsd,'angle',10*degree);
-fprintf('diagonal pairs joined:  %3d indexed grains\n',length(g('indexed')));
-
-%%
-% Joining the diagonal pairs removes about one grain in twelve on this map.
-% These grains were pieces of a larger grain cut apart at single corners.
-% <QuadruplePoints.html Quadruple Points> shows the construction on a small
-% example.
-
-%% Smoothing the boundaries
-%
-% Because the boundaries run between measurement points, they follow the
-% measurement grid in steps - the staircase effect. This is a property of
-% the reconstruction, not of the material. It biases measurements such as
-% boundary length and direction. The command
-% <grain2d.smoothBoundary.html |smoothBoundary|> first smooths the staircase,
-% never moving the boundary across the centre of a pixel next to it, and then
-% merges the straightened segments. An optional second argument sets the
-% number of smoothing steps.
-
-grains = calcGrains(ebsd,'angle',10*degree,'minPixel',5);
-grains = smoothBoundary(grains);
-
-plot(ebsd,'micronbar','off')
-hold on
-plot(grains.boundary,'linewidth',1.5)
-hold off
-
-%%
-% The steps are gone while the larger-scale course of each boundary remains.
-% Smoothing is still a measurement choice rather than recovered sub-pixel
-% truth, and the default filter can shrink grains. How far to smooth and
-% which filter to use are the subject of
-% <GrainSmoothing.html Grain Boundary Smoothing>.
+% Two pixels that touch only at a corner share no boundary segment. By
+% default |calcGrains| compares such diagonal pairs as well and joins them
+% when they pass the criterion. <QuadruplePoints.html Quadruple Points>
+% explains why, and what the option |'removeQuadruplePoints',false|
+% changes.
 
 %% Keeping map and grains together
 %
 % |calcGrains| returns a second output: the map with one per-pixel property
 % added. The |grainId| property records which grain contains each
 % measurement. Almost every map-to-grain operation in this chapter needs it.
-% It is therefore worth requesting from the start.
+% It is therefore worth requesting from the start. Here we select the
+% measurements inside the largest grain and plot their orientations.
 
 [grains, ebsd] = calcGrains(ebsd,'angle',10*degree,'minPixel',5);
+grains = smoothBoundary(grains);
 
-% the measurements inside the largest grain
-[~,id] = max(grains.numPixel);
-ebsd(grains(id))
+[~,id] = max(grains.area);
+plot(ebsd(grains(id)),ebsd(grains(id)).orientations,'micronbar','off')
+hold on
+plot(grains(id).boundary,'linewidth',2)
+hold off
 
 %%
-% The displayed summary belongs to the measurements in the largest grain.
-% The grain object in |ebsd(grains(id))| supplies its stored grain id. That id
-% need not equal its position in a shortened or reordered grain list.
+% The colours vary little, as they should inside one grain, and the white
+% gaps are the notIndexed pixels the grain has absorbed. The grain object in
+% |ebsd(grains(id))| supplies its stored grain id. That id need not equal
+% its position in a shortened or reordered grain list.
 % <SelectingGrains.html Selecting Grains> develops this distinction.
 %
 % A notIndexed pixel that lies entirely inside one grain receives the id and
