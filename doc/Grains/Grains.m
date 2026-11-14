@@ -97,7 +97,10 @@ hold off
 %
 % Begin with <GrainReconstruction.html Reconstruction>. It explains the
 % segmentation angle, |notIndexed| measurements, and the minimum grain size.
-% These choices shape every quantity computed afterwards.
+% These choices shape every quantity computed afterwards. If the map has
+% cracks, pores or larger unindexed pockets, continue with
+% <GrainReconstructionCracks.html Cracks, Pores and Pockets>, which closes
+% each kind of region with a radius of its own.
 %
 % Continue with <GrainSpatialPlots.html Plot> and
 % <SelectingGrains.html Select>. The second page distinguishes persistent
@@ -125,7 +128,7 @@ hold off
 % that page in the next chapter before returning.
 %
 % For segmentation that a single hard angle cannot describe, continue with
-% <GrainReconstructionAdvanced.html Advanced Reconstruction> and then
+% <GrainReconstructionAdvanced.html Boundary Criteria> and then
 % <GrainReconstructionMCL.html Markovian Clustering>. The latter requires the
 % weighted criteria introduced by the former.
 %
@@ -149,8 +152,10 @@ hold off
 % Deformed material makes the choice especially visible. A bent lattice can
 % accumulate orientation change gradually, so one angle may keep it whole
 % while another splits it into several grains. The literature supports more
-% than one useful grain definition, which is why Advanced Reconstruction and
-% Markovian Clustering offer different answers rather than a universal fix.
+% than one useful grain definition, which is why
+% <GrainReconstructionAdvanced.html Boundary Criteria> and
+% <GrainReconstructionMCL.html Markovian Clustering> offer different answers
+% rather than a universal fix.
 %
 %% What a two-dimensional boundary leaves unknown
 %

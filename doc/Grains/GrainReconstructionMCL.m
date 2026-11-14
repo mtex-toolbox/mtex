@@ -3,7 +3,7 @@
 %%
 % This page builds on the three reconstruction steps introduced in
 % <GrainReconstruction.html Grain Reconstruction> and the weighted criteria
-% from <GrainReconstructionAdvanced.html Advanced Grain Reconstruction>.
+% from <GrainReconstructionAdvanced.html Grain Boundary Criteria>.
 % A pixel graph has one node for each EBSD measurement and an edge between
 % neighbouring spatial cells. The edge weight measures how strongly the
 % criterion connects the two measurements.
@@ -38,7 +38,8 @@
 %
 % We demonstrate the distinction on the deformed austenite in the |EMSphinx|
 % data set. This is the same region used for the threshold and
-% <gbcFMC.gbcFMC.html |gbcFMC|> comparison on the basic reconstruction page.
+% <gbcFMC.gbcFMC.html |gbcFMC|> comparison in
+% <GrainReconstructionAdvanced.html Grain Boundary Criteria>.
 
 plottingConvention.default('y↓→x');
 mtexdata EMSphinx silent

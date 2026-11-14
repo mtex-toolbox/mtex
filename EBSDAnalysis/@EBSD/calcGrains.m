@@ -70,8 +70,7 @@ function [grains,ebsd] = calcGrains(ebsd,varargin)
 %  delaunay - use a true circumradius-based alpha-complex (exact, not a
 %             raster approximation) instead of the default morphological
 %             closing to partition the spatial domain - see
-%             alphaComplexMask. Useful for large alpha, where the
-%             default's disk structuring element gets slow.
+%             alphaComplexMask. Slower than the default closing.
 %
 % References
 %

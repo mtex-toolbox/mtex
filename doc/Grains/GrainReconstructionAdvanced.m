@@ -1,13 +1,10 @@
-%% Advanced Grain Reconstruction
+%% Grain Boundary Criteria
 %
 %%
-% <GrainReconstruction.html Grain Reconstruction> introduced the threshold
-% angle, |'alpha'|, and |'minPixel'|. This page shows how to replace parts of
-% the reconstruction rather than tune those three settings.
-%
-% A *grain* is a phase-homogeneous, spatially connected region of EBSD pixels
-% produced by segmentation. This page assumes that definition and the basic
-% reconstruction workflow. If misorientation is new to you, first see
+% <GrainReconstruction.html Grain Reconstruction> separates two neighbouring
+% pixels of one phase when their misorientation exceeds a threshold angle.
+% This page shows how to replace that rule rather than tune its angle. If
+% misorientation is new to you, first see
 % <MisorientationTheory.html Misorientation Theory>.
 %
 % It helps to separate |calcGrains| into three operations:
@@ -16,13 +13,16 @@
 % # assign a connectivity to each pair of neighbouring cells
 % # collect connected cells into grains
 %
-% The first sections replace the second operation. The later sections compare
-% two spatial decompositions used by the first. Denoising orientations and
-% filling missing orientations are separate preprocessing decisions; see
-% <EBSDDenoising.html Denoising Orientation Maps> and
-% <EBSDFilling.html Fill Missing Data in Orientation Maps>.
+% This page replaces the second operation. The first, which also decides
+% how |notIndexed| regions are closed, is the subject of
+% <GrainReconstructionCracks.html Cracks, Pores and Pockets>.
+% <GrainReconstructionMCL.html Markovian Clustering> replaces the third.
+% Denoising orientations and filling missing orientations are separate
+% preprocessing decisions; see <EBSDDenoising.html Denoising Orientation
+% Maps> and <EBSDFilling.html Fill Missing Data in Orientation Maps>.
 %
-% We use the same subregion of the forsterite data set as the basic page.
+% We use the same subregion of the forsterite data set as
+% <GrainReconstruction.html Grain Reconstruction>.
 
 plottingConvention.default('y↑→x');
 mtexdata forsterite silent
@@ -61,10 +61,9 @@ fprintf('Option and criterion object give identical grain ids: %d\n',...
 % MTEX supplies <gbcAngle.html |gbcAngle|>, <gbcSoft.html |gbcSoft|>,
 % <gbcCustom.html |gbcCustom|>, <gbcVariants.html |gbcVariants|>, and
 % <gbcFMC.gbcFMC.html |gbcFMC|>. The default is |gbcAngle|.
-% The <GrainReconstruction.html basic page> uses |gbcFMC| for deformed
-% microstructures. The criterion |gbcVariants| separates variant ids during
-% <MaParentGrainReconstruction.html parent grain reconstruction>. The three
-% remaining alternatives are developed here.
+% The criterion |gbcVariants| separates variant ids during
+% <MaParentGrainReconstruction.html parent grain reconstruction>. The other
+% alternatives are developed here.
 
 %% Phase-dependent thresholds
 %
@@ -230,111 +229,125 @@ hold off
 % this hook automatically. Precompute that information before constructing
 % the criterion, or call an overloaded |prepare| explicitly.
 
-%% The spatial decomposition
+%% Grain reconstruction in heavily deformed microstructures
 %
-% The option |'alpha'| changes the first reconstruction operation: the
-% spatial support from which cells are built. By default, MTEX closes the
-% indexed region with a raster disk whose radius is |alpha| pixel spacings.
-% A |notIndexed| region narrower than |2*alpha| is crossed by surrounding
-% cells; a wider region remains a separate |notIndexed| grain. The default
-% is |alpha = 3.1|.
+% The threshold angle rests on one assumption: that a misorientation between
+% two neighbouring pixels means the same thing everywhere on the map. A
+% single threshold should then separate "inside a grain" from "across a grain
+% boundary". In a heavily deformed material that assumption fails from both
+% sides. Inside a grain the lattice is bent. Small neighbour-to-neighbour
+% changes can accumulate to tens of degrees across it. Between two grains,
+% the misorientation may be below any threshold one would call high angle.
 %
-% The work of raster closing grows with the area of the disk. The flag
-% |'delaunay'| instead computes a Delaunay triangulation of the indexed
-% pixels. A triangle is included when its circumradius is at most |alpha|
-% pixel spacings. This is an exact alpha complex rather than a raster
-% approximation, and its cost changes little as |'alpha'| grows. Raster
-% closing is faster near the default; the Delaunay route is intended for
-% maps with gaps wide enough to require a large value.
+% We use an austenitic steel deformed in situ. It was indexed by spherical
+% pattern matching rather than by the Hough transform. Its orientation noise
+% is about 0.1 degree. This is roughly one order of magnitude below that of a
+% typical Hough-indexed map, so the deformation substructure is resolved.
 
-tic
-grainsRaster = calcGrains(ebsd,'angle',10*degree,...
-  'minPixel',5,'alpha',60);
-toc
+plottingConvention.default('y↓→x');
+mtexdata EMSphinx silent
 
-tic
-grainsDelaunay = calcGrains(ebsd,'angle',10*degree,...
-  'minPixel',5,'alpha',60,'delaunay');
-toc
+% the deformed austenite
+ebsd = ebsd('Iron fcc');
+
+plot(ebsd,'ipfz')
 
 %%
-% The elapsed times are machine-dependent; their contrast is the result to
-% notice. The two decompositions also need not agree pixel for pixel at the
-% same value because closing radius and circumradius are different geometric
-% quantities.
+% The colour gradients within the elongated grains show the bent lattice. We
+% zoom into a smaller region to see what a threshold makes of it.
 
-%% Diagnose the |notIndexed| regions first
-%
-% Choosing one |'alpha'| for a whole map need not be guesswork.
-% |calcGrains| returns connected |notIndexed| areas as grains, so their size
-% and shape can be inspected with the tools from
-% <ShapeParameters.html Shape Parameters>. Setting |alpha = 0| closes
-% nothing between the grains, and |'alphaPore',0| keeps the holes inside
-% single grains as well, so every |notIndexed| area stays where it is
-% instead of being absorbed into its neighbours.
+region = [40 30 80 60];
+ebsd = ebsd(inpolygon(ebsd,region));
 
-[grainsOpen,ebsdOpen] = calcGrains(ebsd,'angle',10*degree,'alpha',0, ...
-  'alphaPore',0);
-notIndexedGrains = grainsOpen('notIndexed')
+plot(ebsd,'ipfz')
 
 %%
-% Pixel counts give a first scale estimate. The equivalent-circle radius of
-% a region with |n| pixels is |sqrt(n/pi)| pixel spacings.
+% At the usual 10 degree threshold, the reconstruction misses every boundary
+% below that angle. The figure shows several such low-angle boundaries with
+% no black line on them.
 
-numPixel = notIndexedGrains.numPixel;
-sizeSummary = table(median(numPixel),quantile(numPixel,0.99),...
-  max(numPixel),sqrt(max(numPixel)/pi),...
-  'VariableNames',{'medianPixels','p99Pixels','maxPixels',...
-  'maxEquivalentRadiusPixels'})
+grains = smoothBoundary(calcGrains(ebsd,'angle',10*degree,'minPixel',10));
 
-%%
-% The table shows that most areas are isolated failed measurements, while a
-% few are regions in their own right. The largest contains 377 pixels and
-% has an equivalent-circle radius of about 11.0 pixels. This radius suggests
-% the scale to inspect; it does not predict the closing value by itself.
-% Closing responds to the narrowest width and therefore also to shape.
-%
-% The ratio below is a quick size-and-compactness diagnostic. It is high for
-% large, compact blobs and low for small or ragged areas. It is not a
-% scale-free compactness measure because the numerator grows with area and
-% the denominator counts boundary segments. Use
-% <grain2d.shapeFactor.html |shapeFactor|> when shape must be compared apart
-% from size.
-
-plot(notIndexedGrains,...
-  log(notIndexedGrains.numPixel ./ notIndexedGrains.boundarySize))
-mtexColorbar('title','log(pixels / boundary segments)')
+plot(ebsd,'ipfz')
+hold on
+plot(grains.boundary,'linewidth',1.5)
+hold off
 
 %%
-% High colours identify the larger, more compact holes that can justify
-% preservation. Low colours mark isolated pixels and ragged indexing
-% failures that a closing may reasonably absorb. The map is a diagnostic,
-% not an automatic choice of |'alpha'|.
-%
-% A |notIndexed| pixel and an absent grid position have different
-% experimental meanings. The first is a real measurement whose pattern
-% could not be indexed; the second has no retained measurement. The spatial
-% decomposition treats both as positions without an indexed orientation, so
-% |'alpha'| acts on both. Deleting measurements therefore creates a gap for
-% segmentation; it does not assign orientations there. To reconstruct
-% orientations, see <EBSDFilling.html Fill Missing Data in Orientation Maps>.
+% Lowering the threshold does not solve the problem. Before it reaches all
+% the boundary angles of interest, it cuts through the bent lattice inside
+% grains. The dense black lines in the next figure follow contours of the
+% smooth orientation field rather than physical grain boundaries.
 
-%% Choosing the next step
+grains = smoothBoundary(calcGrains(ebsd,'angle',0.5*degree,'minPixel',10));
+
+plot(ebsd,'ipfz')
+hold on
+plot(grains.boundary,'linewidth',1.5)
+hold off
+
+%% Fast multiscale clustering
 %
-% Use a custom criterion when the physical separator is another per-pixel
-% quantity. Use the spatial options when the uncertainty is where the map has
-% support. In either case, repeat the reconstruction over defensible nearby
+% The way out is to stop asking about pixel pairs in isolation. Fast
+% multiscale clustering, <gbcFMC.gbcFMC.html |gbcFMC|>, builds a hierarchy of
+% progressively coarser pixel aggregates. It fits the lattice gradient within
+% each aggregate. It then compares the residual misorientation between
+% aggregates with their internal orientation spread. A 1 degree step between
+% two uniform aggregates can therefore be a boundary. A comparable step
+% explained by bending within one grain is not. FMC has no threshold angle.
+%
+% The option |'fmc'| selects this criterion. Its value is |cmaha|. This
+% controls how sharply an unexpected residual misorientation suppresses the
+% coupling between two aggregates. Larger values return more grains.
+
+grains = calcGrains(ebsd,'fmc',0.5,'minPixel',10);
+grains = smoothBoundary(grains);
+
+plot(ebsd,'ipfz')
+hold on
+plot(grains.boundary,'linewidth',1.5)
+hold off
+
+%%
+% The low-angle boundaries missed by the 10 degree threshold now appear,
+% without the dense spurious contours produced by the 0.5 degree threshold.
+%
+% Raising |cmaha| resolves more of the substructure within those grains,
+% including the dislocation cells that carry the deformation.
+
+grains = calcGrains(ebsd,'fmc',1.5,'minPixel',10);
+grains = smoothBoundary(grains);
+
+plot(ebsd,'ipfz')
+hold on
+plot(grains.boundary,'linewidth',1.5)
+hold off
+
+%%
+% Finally, we apply the same reconstruction to the full map. Unlike a local
+% threshold criterion, FMC clusters the entire map at once rather than one
+% pixel pair at a time, which is why this takes a few seconds. The
+% |'verbose'| flag prints how far the hierarchy coarsened and the scales
+% from which the final grains were read.
+
+mtexdata EMSphinx silent
+ebsd = ebsd('Iron fcc');
+
+grains = calcGrains(ebsd,'fmc',1.5,'minPixel',10,'verbose');
+grains = smoothBoundary(grains);
+
+plot(ebsd,'ipfz')
+hold on
+plot(grains.boundary)
+hold off
+
+%% Choosing a criterion
+%
+% Use a phase-dependent threshold when the phases deform differently, a
+% custom criterion when the physical separator is another per-pixel
+% quantity, and fast multiscale clustering when the lattice bends inside the
+% grains. In every case, repeat the reconstruction over defensible nearby
 % settings before treating a grain count or size distribution as measured.
-%
-% Maps whose |notIndexed| regions are cracks and pores are treated in
-% <GrainReconstructionCracks.html Cracks and Pores>.
-% Continue with <GrainReconstructionMCL.html Markovian Clustering> when
-% fractional criterion weights should influence the grouping itself. The
-% resulting boundaries and their internal boundaries are developed in
-% <GrainBoundaries.html Grain Boundaries> and
-% <SubGrainBoundaries.html Subgrain Boundaries>. Standards for reporting
-% EBSD grain size are listed on the
-% <GrainReconstruction.html basic reconstruction page>.
 
 %% References
 %
@@ -343,15 +356,27 @@ mtexColorbar('title','log(pixels / boundary segments)')
 % and 3d EBSD Data---Specification of the MTEX Algorithm>,
 % _Ultramicroscopy_ 111 (2011), 1720--1733. This paper derives the Voronoi
 % reconstruction used by |calcGrains|.
-% * H. Edelsbrunner, D. G. Kirkpatrick, and R. Seidel,
-% <https://doi.org/10.1109/TIT.1983.1056714 On the Shape of a Set of Points
-% in the Plane>, _IEEE Transactions on Information Theory_ 29 (1983),
-% 551--559. This paper introduces planar alpha shapes.
-% * P. Soille,
-% <https://doi.org/10.1007/978-3-662-05088-0 _Morphological Image Analysis:
-% Principles and Applications_>, 2nd ed., Springer, 2003. The chapters on
-% dilation, erosion, opening, and closing provide the image-processing basis
-% for the raster decomposition.
+% * C. McMahon, B. Soe, A. Loeb, A. Vemulkar, M. Ferry, and L. Bassman,
+% <https://doi.org/10.1016/j.ultramic.2013.04.009 Boundary identification in
+% EBSD data with a generalization of fast multiscale clustering>,
+% _Ultramicroscopy_ 133 (2013), 16--25. This paper introduces the criterion
+% behind |gbcFMC|.
+% * R. Hielscher, F. Bartel, and T. B. Britton,
+% <https://doi.org/10.1016/j.ultramic.2019.112836 Gazing at crystal balls:
+% Electron backscatter diffraction pattern analysis and cross correlation on
+% the sphere>, _Ultramicroscopy_ 207 (2019), 112836. This paper describes
+% the spherical indexing of the deformed steel map. For a direct precision
+% comparison with Hough indexing, see G. Sparks et al., _Ultramicroscopy_
+% 222 (2021), 113187,
+% <https://doi.org/10.1016/j.ultramic.2020.113187 doi:10.1016/j.ultramic.2020.113187>.
+
+%% Next
+%
+% <GrainReconstructionMCL.html Markovian Clustering> continues on the same
+% steel region and lets the fractional criterion weights influence the
+% grouping itself. The boundaries and the internal boundaries a criterion
+% draws are developed in <GrainBoundaries.html Grain Boundaries> and
+% <SubGrainBoundaries.html Subgrain Boundaries>.
 
 %#ok<*NASGU>
 %#ok<*ASGLU>
