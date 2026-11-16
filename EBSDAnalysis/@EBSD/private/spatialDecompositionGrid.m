@@ -150,6 +150,7 @@ kindsOnly = check_option(varargin,'kindsOnly');
 if any(alphaK ~= alpha) || kindsOnly
   ebsdP = zeros(prod(szP),1); ebsdP(ij2slotP(ij)) = 1:size(ij,1);
   gbc = grainBoundaryCriterion.byOptions(varargin{:});
+  if isprop(gbc,'verbose'), gbc.verbose = false; end  % the rim test reports nothing
   K = zeros(prod(szP),1); parts = []; closed0 = [];
   while ~isequal(closedP,closed0)
     closed0 = closedP;

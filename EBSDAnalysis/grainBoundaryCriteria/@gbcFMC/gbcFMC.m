@@ -205,7 +205,8 @@ methods (Access = protected)
       pair = phase(i) == p & phase(j) == p;
       if ~any(pair), continue; end
 
-      isP = phase == p;
+      % the hierarchy spans only the pixels the pairs reach, the others are never coupled
+      isP = false(size(phase)); isP([i(pair); j(pair)]) = true;
 
       % pixel id -> position within this phase
       loc = zeros(length(ebsd),1);
