@@ -351,8 +351,9 @@ end
 %% Next
 %
 % <GrainReconstructionAdvanced.html Grain Boundary Criteria> replaces the
-% threshold angle that decides which pixels join, for example in heavily
-% deformed material. <GrainMerge.html Merging Grains> explains merging
+% threshold angle that decides which pixels join, and
+% <GrainReconstructionDeformed.html Grain Reconstruction in Deformed
+% Microstructures> applies it to heavily deformed material. <GrainMerge.html Merging Grains> explains merging
 % grains by other criteria, such as a twin relationship, and how an
 % inclusion is merged into the grain around it.
 % <GrainSmoothing.html Grain Boundary Smoothing> compares the smoothing

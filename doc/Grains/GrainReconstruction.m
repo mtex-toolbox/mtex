@@ -268,11 +268,14 @@ hold off
 %
 % <GrainReconstructionCracks.html Cracks, Pores and Pockets> develops the
 % treatment of notIndexed regions: their kinds, a closing radius for each
-% kind and the boundaries through the filled regions. A single threshold
-% angle fails in heavily deformed material, where the lattice bends inside
-% the grains. <GrainReconstructionAdvanced.html Grain Boundary Criteria>
-% replaces it by fast multiscale clustering, by phase-dependent or soft
-% thresholds, by another per-pixel property or by a criterion of your own.
+% kind and the boundaries through the filled regions.
+% <GrainReconstructionAdvanced.html Grain Boundary Criteria> replaces the
+% threshold by phase-dependent or soft thresholds, by another per-pixel
+% property or by a criterion of your own. A single threshold angle fails in
+% heavily deformed material, where the lattice bends inside the grains;
+% <GrainReconstructionDeformed.html Grain Reconstruction in Deformed
+% Microstructures> closes the subgrain boundaries it leaves open and uses
+% fast multiscale clustering.
 % <GrainReconstructionMCL.html Markovian Clustering> groups the pixels by
 % clustering the weighted pixel graph instead of taking its connected
 % components.

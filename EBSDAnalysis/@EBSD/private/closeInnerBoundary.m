@@ -1,0 +1,159 @@
+function [A_Db,I_DG] = closeInnerBoundary(V,F,I_FD,A_Db,I_DG,ebsd,fMin)
+% close the inner boundaries that stop inside a grain
+%
+% An inner boundary that ends inside a grain is continued along the cell
+% edges by the cheapest path to another boundary, where an edge is the
+% cheaper the shorter it is and the larger its misorientation. The parts of
+% a grain separated this way remain separate grains if at least the share
+% fMin of their common boundary is inner boundary.
+%
+% Input
+%  V, F  - vertices and faces of the decomposition
+%  I_FD  - incidence matrix faces x cells
+%  A_Db  - adjacency matrix of the cells with a boundary in between
+%  I_DG  - incidence matrix cells x grains
+%  fMin  - least share of inner boundary in the boundary between two grains
+%
+% Output
+%  A_Db, I_DG - with the closed boundaries and the grains they separate
+
+maxGap  = 6;    % largest cost of a path, in edges without misorientation
+minLoop = 20;   % a path returns to its own boundary only this many edges away
+cMin    = 0.2;  % least cost of an edge, relative to one without misorientation
+
+nV = size(V,1); nD = size(I_DG,1);
+grainId = full(I_DG * (1:size(I_DG,2)).');
+phaseId = ebsd.phaseId(:);
+
+% the two cells of every face, the second is 0 at the outer boundary
+[d,f] = find(I_FD.');
+c = zeros(size(I_FD,1),2);
+c(sub2ind(size(c),f,1 + [false; f(2:end) == f(1:end-1)])) = d;
+
+% faces within an indexed grain are either inner boundary or free
+g = zeros(size(c)); g(c > 0) = grainId(c(c > 0));
+ph = zeros(size(c,1),1); ph(c(:,1) > 0) = phaseId(c(c(:,1) > 0,1));
+inGrain = c(:,2) > 0 & g(:,1) == g(:,2) & g(:,1) > 0 & ph > 1;
+isWall = false(size(inGrain));
+k = find(inGrain);
+isWall(k) = full(A_Db(sub2ind([nD nD],c(k,1),c(k,2))));
+isFree = inGrain & ~isWall;
+isBnd  = isWall | (c(:,1) > 0 & g(:,1) ~= g(:,2));
+
+% misorientation angle relative to the smallest one of an inner boundary of the phase
+rel = zeros(size(inGrain));
+rot = ebsd.rotations;
+for p = ebsd.indexedPhasesId
+  k = find(inGrain & ph == p);
+  if ~any(isWall(k)), continue; end
+  cs = ebsd.CSList(p);
+  om = angle(orientation(rot(c(k,1)),cs),orientation(rot(c(k,2)),cs));
+  rel(k) = om ./ max(min(om(isWall(k))),eps);
+end
+
+len  = vecnorm(V(F(:,1),:) - V(F(:,2),:),2,2);
+cost = len ./ median(len(inGrain)) .* max(1 - rel,cMin);
+
+deg  = accumarray(reshape(F(isBnd,:),[],1),1,[nV 1]);
+ends = find(deg == 1);
+if isempty(ends), return; end
+nE = numel(ends);
+
+% the cheapest paths from all ends at once: states (end, vertex) with their
+% cost, relaxed along the free faces until nothing improves
+k = find(isFree);
+src = [F(k,1);F(k,2)]; dst = [F(k,2);F(k,1)]; fid = [k;k];
+[src,o] = sort(src); dst = dst(o); fid = fid(o);
+ptr = cumsum([1;accumarray(src,1,[nV 1])]);
+
+key = (1:nE).' + (ends-1) * nE;     % state: end and vertex, as index into ends x vertices
+dist = zeros(nE,1); via = zeros(nE,1); prev = zeros(nE,1);
+state = sparse(1:nE,ends,1:nE,nE,nV);
+front = (1:nE).';
+while ~isempty(front)
+  v = ceil(key(front) / nE);
+  n = ptr(v+1) - ptr(v);
+  rep = reshape(repelem((1:numel(front)).',n),[],1);
+  e = ptr(v(rep)) + (1:numel(rep)).' - reshape(repelem(cumsum([0;n(1:end-1)]),n),[],1) - 1;
+  nKey  = key(front(rep)) + (dst(e) - v(rep)) * nE;
+  nDist = dist(front(rep)) + cost(fid(e));
+  ok = nDist <= maxGap;
+  if ~any(ok), break; end
+  nKey = nKey(ok); nDist = nDist(ok); nVia = fid(e(ok)); nPrev = front(rep(ok));
+
+  % the best new state per key, kept where it beats the known one
+  [~,o] = sortrows([nKey nDist]);
+  o = o([true; diff(nKey(o)) > 0]);
+  nKey = nKey(o); nDist = nDist(o); nVia = nVia(o); nPrev = nPrev(o);
+  pos = reshape(full(state(nKey)),[],1);
+  known = pos > 0;
+  better = known; better(known) = nDist(known) < dist(pos(known)) - 1e-12;
+  dist(pos(better)) = nDist(better); via(pos(better)) = nVia(better); prev(pos(better)) = nPrev(better);
+  new = find(~known); pos(new) = numel(key) + (1:numel(new)).';
+  [se,sv] = ind2sub([nE nV],nKey(new));
+  state = state + sparse(se,sv,pos(new),nE,nV);
+  key = [key; nKey(new)]; dist = [dist; nDist(new)]; %#ok<AGROW>
+  via = [via; nVia(new)]; prev = [prev; nPrev(new)]; %#ok<AGROW>
+
+  % a path stops at the first boundary it meets
+  front = pos(better | ~known);
+  front = front(deg(ceil(key(front) / nE)) == 0);
+end
+
+% targets: boundary vertices that are not the own boundary close by
+A = sparse(F(isBnd,1),F(isBnd,2),1,nV,nV); A = A + A.';
+R = sparse(1:nE,ends,1,nE,nV);
+for it = 1:minLoop, R = spones(R + R*A); end
+t = find(deg(ceil(key / nE)) > 0 & ~reshape(full(R(key)),[],1));
+
+% the cheapest target of every end, and the faces on the path to it
+e = mod(key(t)-1,nE) + 1;
+[~,o] = sortrows([e dist(t)]);
+t = t(o([true; diff(e(o)) > 0]));
+isClosed = false(size(inGrain));
+while ~isempty(t)
+  isClosed(via(t)) = true;
+  t = prev(t); t = t(via(t) > 0);
+end
+
+% the parts of the grains the closed boundaries separate
+k = isFree & ~isClosed;
+part = conncomp(graph(c(k,1),c(k,2),[],nD)).';
+
+% parts are joined again across a boundary of too little inner boundary,
+% the boundary of the smallest share first, mutually best parts and those
+% that chose one of them at a time
+k = find(isWall | isClosed);
+root = (1:nD).';
+while true
+  ab = sort(root(part(c(k,:))),2);
+  k = k(ab(:,1) ~= ab(:,2)); ab = ab(ab(:,1) ~= ab(:,2),:);
+  [u,~,iu] = unique(ab,'rows');
+  L = accumarray(iu,len(k)); f = accumarray(iu,len(k) .* isWall(k)) ./ L;
+  [~,o] = sortrows([f -L]); o = o(f(o) < fMin);
+  if isempty(o), break; end
+
+  % the best boundary of every part
+  reg = reshape(u(o,:).',[],1); oth = reshape(fliplr(u(o,:)).',[],1);
+  [reg,first] = unique(reg,'stable');
+  best = zeros(nD,1); best(reg) = oth(first);
+  mutual = false(nD,1); mutual(reg) = best(best(reg)) == reg;
+  join = reg(mutual(reg) | mutual(best(reg)));
+  tgt = best(join); tgt(mutual(join)) = min(join(mutual(join)),tgt(mutual(join)));
+  tgt(~mutual(join)) = min(tgt(~mutual(join)),best(tgt(~mutual(join))));
+  m = (1:nD).'; m(join) = tgt;
+  root = m(root);
+end
+
+% the new grains: the parts of the indexed grains, every other grain as it is
+[~,~,newId] = unique([grainId root(part) .* (phaseId > 1 & grainId > 0)],'rows');
+has = grainId > 0;
+[~,~,newId(has)] = unique(newId(has));
+I_DG = sparse(find(has),newId(has),1,nD,max(newId(has)));
+
+% the closed faces between two grains are boundary
+k = find(isClosed);
+k = k(root(part(c(k,1))) ~= root(part(c(k,2))));
+A_Db = A_Db | sparse([c(k,1);c(k,2)],[c(k,2);c(k,1)],true,nD,nD);
+
+end

@@ -128,9 +128,10 @@ hold off
 % that page in the next chapter before returning.
 %
 % For segmentation that a single hard angle cannot describe, continue with
-% <GrainReconstructionAdvanced.html Boundary Criteria> and then
-% <GrainReconstructionMCL.html Markovian Clustering>. The latter requires the
-% weighted criteria introduced by the former.
+% <GrainReconstructionAdvanced.html Boundary Criteria>,
+% <GrainReconstructionDeformed.html Deformed Microstructures> and then
+% <GrainReconstructionMCL.html Markovian Clustering>. The last requires the
+% weighted criteria introduced by the first.
 %
 % Finish with <GrainExport.html Export>. It explains which parts of a grain
 % object survive each exchange format. <NeperInterface.html Neper Interface>
@@ -153,7 +154,7 @@ hold off
 % accumulate orientation change gradually, so one angle may keep it whole
 % while another splits it into several grains. The literature supports more
 % than one useful grain definition, which is why
-% <GrainReconstructionAdvanced.html Boundary Criteria> and
+% <GrainReconstructionDeformed.html Deformed Microstructures> and
 % <GrainReconstructionMCL.html Markovian Clustering> offer different answers
 % rather than a universal fix.
 %

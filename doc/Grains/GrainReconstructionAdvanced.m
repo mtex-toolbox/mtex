@@ -56,8 +56,10 @@ grainsUniform = calcGrains(ebsd,gbcAngle(10*degree),'minPixel',5);
 % <gbcCustom.html |gbcCustom|>, <gbcVariants.html |gbcVariants|>, and
 % <gbcFMC.gbcFMC.html |gbcFMC|>. The default is |gbcAngle|.
 % The criterion |gbcVariants| separates variant ids during
-% <MaParentGrainReconstruction.html parent grain reconstruction>. The other
-% alternatives are developed here.
+% <MaParentGrainReconstruction.html parent grain reconstruction>, and
+% |gbcFMC| is the subject of <GrainReconstructionDeformed.html Grain
+% Reconstruction in Deformed Microstructures>. The other alternatives are
+% developed here.
 
 %% Phase-dependent thresholds
 %
@@ -226,125 +228,15 @@ hold off
 % this hook automatically. Precompute that information before constructing
 % the criterion, or call an overloaded |prepare| explicitly.
 
-%% Grain reconstruction in heavily deformed microstructures
-%
-% The threshold angle rests on one assumption: that a misorientation between
-% two neighbouring pixels means the same thing everywhere on the map. A
-% single threshold should then separate "inside a grain" from "across a grain
-% boundary". In a heavily deformed material that assumption fails from both
-% sides. Inside a grain the lattice is bent. Small neighbour-to-neighbour
-% changes can accumulate to tens of degrees across it. Between two grains,
-% the misorientation may be below any threshold one would call high angle.
-%
-% We use an austenitic steel deformed in situ. It was indexed by spherical
-% pattern matching rather than by the Hough transform. Its orientation noise
-% is about 0.1 degree. This is roughly one order of magnitude below that of a
-% typical Hough-indexed map, so the deformation substructure is resolved.
-
-plottingConvention.default('y↓→x');
-mtexdata EMSphinx silent
-
-% the deformed austenite
-ebsd = ebsd('Iron fcc');
-
-plot(ebsd,'ipfz')
-
-%%
-% The colour gradients within the elongated grains show the bent lattice. We
-% zoom into a smaller region to see what a threshold makes of it.
-
-region = [40 30 80 60];
-ebsd = ebsd(inpolygon(ebsd,region));
-
-plot(ebsd,'ipfz')
-
-%%
-% At the usual 10 degree threshold, the reconstruction misses every boundary
-% below that angle. The figure shows several such low-angle boundaries with
-% no black line on them.
-
-grains = smoothBoundary(calcGrains(ebsd,'angle',10*degree,'minPixel',10));
-
-plot(ebsd,'ipfz')
-hold on
-plot(grains.boundary,'linewidth',1.5)
-hold off
-
-%%
-% Lowering the threshold does not solve the problem. Before it reaches all
-% the boundary angles of interest, it cuts through the bent lattice inside
-% grains. The dense black lines in the next figure follow contours of the
-% smooth orientation field rather than physical grain boundaries.
-
-grains = smoothBoundary(calcGrains(ebsd,'angle',0.5*degree,'minPixel',10));
-
-plot(ebsd,'ipfz')
-hold on
-plot(grains.boundary,'linewidth',1.5)
-hold off
-
-%% Fast multiscale clustering
-%
-% The way out is to stop asking about pixel pairs in isolation. Fast
-% multiscale clustering, <gbcFMC.gbcFMC.html |gbcFMC|>, builds a hierarchy of
-% progressively coarser pixel aggregates. It fits the lattice gradient within
-% each aggregate. It then compares the residual misorientation between
-% aggregates with their internal orientation spread. A 1 degree step between
-% two uniform aggregates can therefore be a boundary. A comparable step
-% explained by bending within one grain is not. FMC has no threshold angle.
-%
-% The option |'fmc'| selects this criterion. Its value is |cmaha|. This
-% controls how sharply an unexpected residual misorientation suppresses the
-% coupling between two aggregates. Larger values return more grains.
-
-grains = calcGrains(ebsd,'fmc',0.5,'minPixel',10);
-grains = smoothBoundary(grains);
-
-plot(ebsd,'ipfz')
-hold on
-plot(grains.boundary,'linewidth',1.5)
-hold off
-
-%%
-% The low-angle boundaries missed by the 10 degree threshold now appear,
-% without the dense spurious contours produced by the 0.5 degree threshold.
-%
-% Raising |cmaha| resolves more of the substructure within those grains,
-% including the dislocation cells that carry the deformation.
-
-grains = calcGrains(ebsd,'fmc',1.5,'minPixel',10);
-grains = smoothBoundary(grains);
-
-plot(ebsd,'ipfz')
-hold on
-plot(grains.boundary,'linewidth',1.5)
-hold off
-
-%%
-% Finally, we apply the same reconstruction to the full map. Unlike a local
-% threshold criterion, FMC clusters the entire map at once rather than one
-% pixel pair at a time, which is why this takes a few seconds. The
-% |'verbose'| flag prints how far the hierarchy coarsened and the scales
-% from which the final grains were read.
-
-mtexdata EMSphinx silent
-ebsd = ebsd('Iron fcc');
-
-grains = calcGrains(ebsd,'fmc',1.5,'minPixel',10,'verbose');
-grains = smoothBoundary(grains);
-
-plot(ebsd,'ipfz')
-hold on
-plot(grains.boundary)
-hold off
-
 %% Choosing a criterion
 %
 % Use a phase-dependent threshold when the phases deform differently, a
 % custom criterion when the physical separator is another per-pixel
 % quantity, and fast multiscale clustering when the lattice bends inside the
-% grains. In every case, repeat the reconstruction over defensible nearby
-% settings before treating a grain count or size distribution as measured.
+% grains, as in <GrainReconstructionDeformed.html Grain Reconstruction in
+% Deformed Microstructures>. In every case, repeat the reconstruction over
+% defensible nearby settings before treating a grain count or size
+% distribution as measured.
 
 %% References
 %
@@ -358,21 +250,15 @@ hold off
 % EBSD data with a generalization of fast multiscale clustering>,
 % _Ultramicroscopy_ 133 (2013), 16--25. This paper introduces the criterion
 % behind |gbcFMC|.
-% * R. Hielscher, F. Bartel, and T. B. Britton,
-% <https://doi.org/10.1016/j.ultramic.2019.112836 Gazing at crystal balls:
-% Electron backscatter diffraction pattern analysis and cross correlation on
-% the sphere>, _Ultramicroscopy_ 207 (2019), 112836. This paper describes
-% the spherical indexing of the deformed steel map. For a direct precision
-% comparison with Hough indexing, see G. Sparks et al., _Ultramicroscopy_
-% 222 (2021), 113187,
-% <https://doi.org/10.1016/j.ultramic.2020.113187 doi:10.1016/j.ultramic.2020.113187>.
 
 %% Next
 %
-% <GrainReconstructionMCL.html Markovian Clustering> continues on the same
-% steel region and lets the fractional criterion weights influence the
-% grouping itself. The boundaries and the internal boundaries a criterion
-% draws are developed in <GrainBoundaries.html Grain Boundaries> and
+% <GrainReconstructionDeformed.html Grain Reconstruction in Deformed
+% Microstructures> applies the threshold and fast multiscale clustering to a
+% heavily deformed steel. <GrainReconstructionMCL.html Markovian Clustering>
+% lets the fractional weights of a soft criterion influence the grouping
+% itself. The boundaries and the internal boundaries a criterion draws are
+% developed in <GrainBoundaries.html Grain Boundaries> and
 % <SubGrainBoundaries.html Subgrain Boundaries>.
 
 %#ok<*NASGU>

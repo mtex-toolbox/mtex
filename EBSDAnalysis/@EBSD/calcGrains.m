@@ -23,6 +23,9 @@ function [grains,ebsd] = calcGrains(ebsd,varargin)
 %   % keep the pores as notIndexed grains instead of filling them
 %   grains = calcGrains(ebsd,'alphaPore',0)
 %
+%   % split grains that are connected through a gap in a subgrain boundary
+%   grains = calcGrains(ebsd,'angle',1.5*degree,'closeInnerBoundary')
+%
 %   % Markovian clustering algorithm
 %   p = 1.5;    % inflation power (default = 1.4)
 %   maxIt = 10; % number of iterations (default = 4)
@@ -57,6 +60,12 @@ function [grains,ebsd] = calcGrains(ebsd,varargin)
 %             two grains along the neck between them, else the pair the
 %             criterion connects best; a vertex where neither diagonal passes
 %             the criterion stays a quadruple point; false keeps them all
+%  closeInnerBoundary - continue every inner boundary that stops inside a
+%             grain along the cell edges to the next boundary, by the path
+%             that is short and of large misorientation. The value is the
+%             least share of inner boundary in the boundary between the two
+%             grains this separates (default 0.5); below it they stay one
+%             grain
 %  soft     - [angle delta] soft threshold instead of a hard one
 %  fmc       - fast multiscale clustering method
 %  mcl       - Markovian clustering algorithm
@@ -126,6 +135,12 @@ while true
   [A_Db,I_DG] = gbc.segment(ebsd,Dl,Dr,varargin{:});
   % A_db - neighboring cells with (inner) grain boundary
   % I_DG - incidence matrix cells to grains
+
+  % inner boundaries that stop inside a grain are closed
+  if check_option(varargin,'closeInnerBoundary')
+    [A_Db,I_DG] = closeInnerBoundary(V,F,I_FD,A_Db,I_DG,ebsd, ...
+      get_option(varargin,'closeInnerBoundary',0.5,'double'));
+  end
 
   if ~enforceMinPixel, break; end
 end

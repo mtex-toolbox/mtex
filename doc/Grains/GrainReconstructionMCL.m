@@ -39,7 +39,8 @@
 % We demonstrate the distinction on the deformed austenite in the |EMSphinx|
 % data set. This is the same region used for the threshold and
 % <gbcFMC.gbcFMC.html |gbcFMC|> comparison in
-% <GrainReconstructionAdvanced.html Grain Boundary Criteria>.
+% <GrainReconstructionDeformed.html Grain Reconstruction in Deformed
+% Microstructures>.
 
 plottingConvention.default('y↓→x');
 mtexdata EMSphinx silent
