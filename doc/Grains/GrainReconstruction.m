@@ -238,7 +238,10 @@ hold off
 %%
 % The gaps inside the grain are closed. The white pixels left along its
 % edge are cut by the boundary and belong to no grain, so they stay
-% notIndexed. <EBSD.smooth.html |smooth|> fills the same
+% notIndexed. The bright pixels at the narrow neck on the lower right are
+% filled ones. The two parts of the grain the neck joins differ by about
+% nine degrees, and each filled pixel takes the orientation of the part
+% nearer to it. <EBSD.smooth.html |smooth|> fills the same
 % pixels while it denoises the measured ones. <EBSDFilling.html Fill
 % Missing Data in Orientation Maps> compares the two.
 

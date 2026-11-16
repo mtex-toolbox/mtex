@@ -290,10 +290,11 @@ end
 
 %%
 % The two constructions differ only for regions about as wide as twice the
-% radius. This pocket is one of them: the raster closing leaves its core
-% open as a |notIndexed| grain, while the alpha complex fills it. Most of
-% the filled pocket goes to the grain that holds the largest part of its
-% rim.
+% radius. This pocket is one of them. The raster closing leaves its core
+% open as a |notIndexed| grain. The alpha complex, whose radius is 2.2
+% pixels by default, keeps a narrow passage from the pocket to the void at
+% the bottom edge open. The pocket then belongs to the void and lies
+% outside all grains.
 
 %% Missing measurements
 %
