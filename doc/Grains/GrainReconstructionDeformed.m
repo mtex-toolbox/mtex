@@ -84,7 +84,7 @@ hold off
 % the possible paths it takes the short one with large misorientation. The
 % parts of a grain cut apart this way become grains of their own when at
 % least half of the boundary between them is inner boundary, the rest being
-% the closing.
+% the closing, and when each of them has at least |minPixel| pixels.
 
 grains = smoothBoundary(calcGrains(ebsd,'angle',1.5*degree,'minPixel',10, ...
   'closeInnerBoundary'));
@@ -96,10 +96,10 @@ plot(grains.innerBoundary,'linewidth',1.5,'lineColor','red')
 hold off
 
 %%
-% The two long lines now separate grains, and so do several shorter ones.
-% A red line stays open when no short path of large misorientation leads
-% to another boundary, or when most of the boundary its closing would draw
-% is new. The segments that close a gap are drawn by the algorithm, not
+% The long line at the far left now separates two grains, and so do several
+% shorter ones. A red line stays open when no short path of large
+% misorientation leads to another boundary, or when most of the boundary
+% its closing would draw is new. The segments that close a gap are drawn by the algorithm, not
 % measured: they are the segments of |grains.boundary| whose misorientation
 % angle is below the threshold.
 
@@ -107,9 +107,8 @@ hold off
 %
 % The share of inner boundary that a separation needs is the value of the
 % option. The default 0.5 accepts a closing only if it is shorter than the
-% inner boundary it completes. The light grain in the upper middle is
-% crossed by a long red line whose closing is longer than that. A share of
-% 0.35 accepts it.
+% inner boundary it completes. A share of 0.35 accepts a closing nearly
+% twice as long as the inner boundary.
 
 grains = smoothBoundary(calcGrains(ebsd,'angle',1.5*degree,'minPixel',10, ...
   'closeInnerBoundary',0.35));
@@ -121,11 +120,11 @@ plot(grains.innerBoundary,'linewidth',1.5,'lineColor','red')
 hold off
 
 %%
-% The light grain is split into two grains of about 2700 and 1700 pixels.
-% The lower share is not specific to this grain: the region now holds 73
-% grains instead of 66, and further red lines, such as the one in the
-% magenta grain at the top, have turned black. A low share trusts more of
-% the drawn boundary, and at 0 every closing separates. Choose the share by
+% The region now holds 70 grains instead of 65. The grains that are split
+% are small ones among the fine grains in the lower middle, the largest a
+% grain of 238 pixels that becomes two of 156 and 82 pixels. A low share
+% trusts more of the drawn boundary, and at 0 every closing separates that
+% leaves at least |minPixel| pixels on either side. Choose the share by
 % looking at the grains it splits, and report it with the threshold.
 
 %% Fast multiscale clustering

@@ -1,11 +1,12 @@
-function [A_Db,I_DG] = closeInnerBoundary(V,F,I_FD,A_Db,I_DG,ebsd,fMin)
+function [A_Db,I_DG] = closeInnerBoundary(V,F,I_FD,A_Db,I_DG,ebsd,fMin,minPixel)
 % close the inner boundaries that stop inside a grain
 %
 % An inner boundary that ends inside a grain is continued along the cell
 % edges by the cheapest path to another boundary, where an edge is the
 % cheaper the shorter it is and the larger its misorientation. The parts of
 % a grain separated this way remain separate grains if at least the share
-% fMin of their common boundary is inner boundary.
+% fMin of their common boundary is inner boundary and both have at least
+% minPixel cells.
 %
 % Input
 %  V, F  - vertices and faces of the decomposition
@@ -13,6 +14,7 @@ function [A_Db,I_DG] = closeInnerBoundary(V,F,I_FD,A_Db,I_DG,ebsd,fMin)
 %  A_Db  - adjacency matrix of the cells with a boundary in between
 %  I_DG  - incidence matrix cells x grains
 %  fMin  - least share of inner boundary in the boundary between two grains
+%  minPixel - least number of cells of a grain
 %
 % Output
 %  A_Db, I_DG - with the closed boundaries and the grains they separate
@@ -123,8 +125,8 @@ k = isFree & ~isClosed;
 part = conncomp(graph(c(k,1),c(k,2),[],nD)).';
 
 % parts are joined again across a boundary of too little inner boundary,
-% the boundary of the smallest share first, mutually best parts and those
-% that chose one of them at a time
+% then the parts below minPixel, the boundary of the smallest share first,
+% mutually best parts and those that chose one of them at a time
 k = find(isWall | isClosed);
 root = (1:nD).';
 while true
@@ -132,6 +134,10 @@ while true
   k = k(ab(:,1) ~= ab(:,2)); ab = ab(ab(:,1) ~= ab(:,2),:);
   [u,~,iu] = unique(ab,'rows');
   L = accumarray(iu,len(k)); f = accumarray(iu,len(k) .* isWall(k)) ./ L;
+  if ~any(f < fMin)
+    sz = accumarray(root(part),1,[nD 1]);
+    fMin = 0; f = f - 2*any(reshape(sz(u),[],2) < minPixel,2);
+  end
   [~,o] = sortrows([f -L]); o = o(f(o) < fMin);
   if isempty(o), break; end
 

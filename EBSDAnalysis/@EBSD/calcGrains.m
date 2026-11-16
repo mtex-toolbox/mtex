@@ -66,6 +66,7 @@ function [grains,ebsd] = calcGrains(ebsd,varargin)
 %             least share of inner boundary in the boundary between the two
 %             grains this separates (default 0.5); below it they stay one
 %             grain
+%             grain, and so do grains that would be below minPixel
 %  soft     - [angle delta] soft threshold instead of a hard one
 %  fmc       - fast multiscale clustering method
 %  mcl       - Markovian clustering algorithm
@@ -136,13 +137,14 @@ while true
   % A_db - neighboring cells with (inner) grain boundary
   % I_DG - incidence matrix cells to grains
 
-  % inner boundaries that stop inside a grain are closed
-  if check_option(varargin,'closeInnerBoundary')
-    [A_Db,I_DG] = closeInnerBoundary(V,F,I_FD,A_Db,I_DG,ebsd, ...
-      get_option(varargin,'closeInnerBoundary',0.5,'double'));
-  end
-
   if ~enforceMinPixel, break; end
+end
+
+% inner boundaries that stop inside a grain are closed
+if check_option(varargin,'closeInnerBoundary')
+  [A_Db,I_DG] = closeInnerBoundary(V,F,I_FD,A_Db,I_DG,ebsd, ...
+    get_option(varargin,'closeInnerBoundary',0.5,'double'), ...
+    get_option(varargin,'minPixel',1));
 end
 
 % now we remove all empty grains
