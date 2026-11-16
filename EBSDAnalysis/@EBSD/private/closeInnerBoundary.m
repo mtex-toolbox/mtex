@@ -59,57 +59,59 @@ ends = find(deg == 1);
 if isempty(ends), return; end
 nE = numel(ends);
 
-% the cheapest paths from all ends at once: states (end, vertex) with their
+% the cheapest paths from all ends at once: states (vertex, end) with their
 % cost, relaxed along the free faces until nothing improves
 k = find(isFree);
 src = [F(k,1);F(k,2)]; dst = [F(k,2);F(k,1)]; fid = [k;k];
 [src,o] = sort(src); dst = dst(o); fid = fid(o);
 ptr = cumsum([1;accumarray(src,1,[nV 1])]);
 
-key = (1:nE).' + (ends-1) * nE;     % state: end and vertex, as index into ends x vertices
+% the own boundary close by is no target
+A = sparse(F(isBnd,1),F(isBnd,2),1,nV,nV); A = A + A.';
+R = sparse(ends,1:nE,1,nV,nE);
+for it = 1:minLoop, R = spones(R + A*R); end
+
+sv = ends; se = (1:nE).';           % state: vertex and end
 dist = zeros(nE,1); via = zeros(nE,1); prev = zeros(nE,1);
-state = sparse(1:nE,ends,1:nE,nE,nV);
+state = sparse(ends,1:nE,1:nE,nV,nE);
+best = inf(nE,1);                   % cheapest target of every end so far
 front = (1:nE).';
 while ~isempty(front)
-  v = ceil(key(front) / nE);
+  v = sv(front);
   n = ptr(v+1) - ptr(v);
   rep = reshape(repelem((1:numel(front)).',n),[],1);
   e = ptr(v(rep)) + (1:numel(rep)).' - reshape(repelem(cumsum([0;n(1:end-1)]),n),[],1) - 1;
-  nKey  = key(front(rep)) + (dst(e) - v(rep)) * nE;
   nDist = dist(front(rep)) + cost(fid(e));
-  ok = nDist <= maxGap;
+  ok = nDist <= min(maxGap,best(se(front(rep))));
   if ~any(ok), break; end
-  nKey = nKey(ok); nDist = nDist(ok); nVia = fid(e(ok)); nPrev = front(rep(ok));
+  e = e(ok); nPrev = front(rep(ok)); nDist = nDist(ok);
+  nKey = dst(e) + (se(nPrev)-1) * nV;
 
   % the best new state per key, kept where it beats the known one
   [~,o] = sortrows([nKey nDist]);
   o = o([true; diff(nKey(o)) > 0]);
-  nKey = nKey(o); nDist = nDist(o); nVia = nVia(o); nPrev = nPrev(o);
+  nKey = nKey(o); nDist = nDist(o); nVia = fid(e(o)); nPrev = nPrev(o);
+  w = dst(e(o)); en = se(nPrev);
   pos = reshape(full(state(nKey)),[],1);
   known = pos > 0;
   better = known; better(known) = nDist(known) < dist(pos(known)) - 1e-12;
   dist(pos(better)) = nDist(better); via(pos(better)) = nVia(better); prev(pos(better)) = nPrev(better);
-  new = find(~known); pos(new) = numel(key) + (1:numel(new)).';
-  [se,sv] = ind2sub([nE nV],nKey(new));
-  state = state + sparse(se,sv,pos(new),nE,nV);
-  key = [key; nKey(new)]; dist = [dist; nDist(new)]; %#ok<AGROW>
+  new = find(~known); pos(new) = numel(sv) + (1:numel(new)).';
+  state = state + sparse(w(new),en(new),pos(new),nV,nE);
+  sv = [sv; w(new)]; se = [se; en(new)]; dist = [dist; nDist(new)]; %#ok<AGROW>
   via = [via; nVia(new)]; prev = [prev; nPrev(new)]; %#ok<AGROW>
 
-  % a path stops at the first boundary it meets
-  front = pos(better | ~known);
-  front = front(deg(ceil(key(front) / nE)) == 0);
+  % a path stops at the first boundary it meets, a target bounds the search of its end
+  upd = better | ~known;
+  k = find(upd & deg(w) > 0); k = reshape(k(~full(R(nKey(k)))),[],1);
+  best = min(best,accumarray(en(k),nDist(k),[nE 1],@min,inf));
+  front = pos(upd & deg(w) == 0);
 end
 
-% targets: boundary vertices that are not the own boundary close by
-A = sparse(F(isBnd,1),F(isBnd,2),1,nV,nV); A = A + A.';
-R = sparse(1:nE,ends,1,nE,nV);
-for it = 1:minLoop, R = spones(R + R*A); end
-t = find(deg(ceil(key / nE)) > 0 & ~reshape(full(R(key)),[],1));
-
 % the cheapest target of every end, and the faces on the path to it
-e = mod(key(t)-1,nE) + 1;
-[~,o] = sortrows([e dist(t)]);
-t = t(o([true; diff(e(o)) > 0]));
+t = find(deg(sv) > 0 & ~reshape(full(R(sv + (se-1)*nV)),[],1));
+[~,o] = sortrows([se(t) dist(t)]);
+t = t(o([true; diff(se(t(o))) > 0]));
 isClosed = false(size(inGrain));
 while ~isempty(t)
   isClosed(via(t)) = true;
