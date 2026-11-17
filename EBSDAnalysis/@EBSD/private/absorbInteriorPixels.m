@@ -75,8 +75,8 @@ end
   function [i,e] = segsOf(cl)
     % the segments of the cells cl, with the index into cl
     m = cnt(cl);
-    i = repelem((1:numel(cl)).',m);
-    e = s(repelem(first(cl),m) + (1:sum(m)).' - repelem(cumsum(m) - m,m));
+    i = repelem((1:numel(cl)).',m,1);
+    e = s(repelem(first(cl),m,1) + (1:sum(m)).' - repelem(cumsum(m) - m,m,1));
   end
 
 end
