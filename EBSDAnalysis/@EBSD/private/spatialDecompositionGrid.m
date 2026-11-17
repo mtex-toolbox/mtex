@@ -203,7 +203,7 @@ while ~isequal(exteriorP,ext0)   % a hole that joined the outside can join the n
     corridor = corridor(closedP(corridor) & ~exteriorP(hole(corridor)));
     if isempty(corridor), break; end
     if isempty(openAt{q}), openAt{q} = isOpen((1:prod(szP)).',rs(q)); end
-    x = corridor(openAt{q}(corridor));
+    x = corridor(openAt{q}(corridor),1);
     closedP(x) = false;
     % the opened cells next to the outside take their holes with them
     x = x(any(reshape(exteriorP(x + (stencil(:,1) + stencil(:,2)*szP(1)).'),numel(x),[]),2));
