@@ -3,9 +3,12 @@ function [A_Db,I_DG] = closeInnerBoundary(V,F,I_FD,A_Db,I_DG,ebsd,fMin,minPixel)
 %
 % An inner boundary that ends inside a grain is continued along the cell
 % edges by the cheapest path to another boundary, where an edge is the
-% cheaper the shorter it is and the larger its misorientation. The parts of
-% a grain separated this way remain separate grains if at least the share
-% fMin of their common boundary is inner boundary. A part below minPixel
+% cheaper the shorter it is, the more its misorientation exceeds that of
+% the edges next to it and the closer it keeps to the direction of the
+% boundary. The parts of a grain separated this way remain separate grains
+% if their common boundary reaches the share fMin, an inner boundary
+% counting in full and a closing edge by that excess, relative to the
+% smallest misorientation of an inner boundary. A part below minPixel
 % cells joins a neighbouring part first, and the end that cut it off is
 % continued to the boundary after the next.
 %
@@ -14,15 +17,16 @@ function [A_Db,I_DG] = closeInnerBoundary(V,F,I_FD,A_Db,I_DG,ebsd,fMin,minPixel)
 %  I_FD  - incidence matrix faces x cells
 %  A_Db  - adjacency matrix of the cells with a boundary in between
 %  I_DG  - incidence matrix cells x grains
-%  fMin  - least share of inner boundary in the boundary between two grains
+%  fMin  - least share of the boundary between two grains
 %  minPixel - least number of cells of a grain
 %
 % Output
 %  A_Db, I_DG - with the closed boundaries and the grains they separate
 
-maxGap  = 6;    % largest cost of a path, in edges without misorientation
+maxGap  = 12;   % largest cost of a path, in straight edges without misorientation
 minLoop = 20;   % a path returns to its own boundary only this many edges away
 cMin    = 0.2;  % least cost of an edge, relative to one without misorientation
+nDir    = 6;    % boundary edges that give the direction of an end
 
 nV = size(V,1); nD = size(I_DG,1);
 grainId = full(I_DG * (1:size(I_DG,2)).');
@@ -54,8 +58,34 @@ for p = ebsd.indexedPhasesId
   rel(k) = om ./ max(min(om(isWall(k))),eps);
 end
 
+rel = min(rel,1); rel(isBnd) = 1;
+
+% the faces of the cells at a free face
+k = find(isFree); nF = size(F,1);
+use = false(nD,1); use(c(k,:)) = true;
+cs = c(c > 0); fs = repmat((1:nF).',1,2); fs = fs(c > 0);
+[cs,o] = sort(cs(use(cs))); fs = fs(use(c(c > 0))); fs = fs(o);
+n = accumarray(cs,1,[nD 1]); first = cumsum([0;n(1:end-1)]);
+CF = zeros(nD,max(n));
+CF(sub2ind(size(CF),cs,(1:numel(cs)).' - first(cs))) = fs;
+
+% ridge: a free face counts by what its misorientation has above the faces opposite to it in its
+% two cells, the farthest ones without a common vertex
+mid = (V(F(:,1),:) + V(F(:,2),:))/2;
+opp = nan(numel(k),2);
+for j = 1:2
+  cand = CF(c(k,j),:); n = size(cand,2);
+  Fc = reshape(F(max(cand,1),:),[],n,2);
+  d = reshape(vecnorm(mid(max(cand,1),:) - repmat(mid(k,:),n,1),2,2),[],n);
+  d(cand == 0 | any(Fc == F(k,1),3) | any(Fc == F(k,2),3)) = -1;
+  [d,i] = max(d,[],2); i = cand(sub2ind(size(cand),(1:numel(k)).',i));
+  opp(d > 0,j) = rel(i(d > 0));
+end
+opp = mean(opp,2,'omitnan'); opp(isnan(opp)) = 0;
+rel(k) = max(rel(k) - opp,0);
+
 len  = vecnorm(V(F(:,1),:) - V(F(:,2),:),2,2);
-cost = len ./ median(len(inGrain)) .* max(1 - rel,cMin);
+cost = len ./ median(len(inGrain)) .* max((1 - rel).^2,cMin);
 
 deg  = accumarray(reshape(F(isBnd,:),[],1),1,[nV 1]);
 ends = find(deg == 1);
@@ -66,9 +96,19 @@ k = find(isFree);
 src = [F(k,1);F(k,2)]; dst = [F(k,2);F(k,1)]; fid = [k;k];
 [src,o] = sort(src); dst = dst(o); fid = fid(o);
 ptr = cumsum([1;accumarray(src,1,[nV 1])]);
+edgeDir = V(dst,:) - V(src,:); edgeDir = edgeDir ./ vecnorm(edgeDir,2,2);
 
 % the boundary an end regards as its own
 A = sparse(F(isBnd,1),F(isBnd,2),1,nV,nV); A = A + A.';
+
+% the direction in which every end leaves its boundary, back to the next junction at most
+cur = ends; last = zeros(size(ends));
+for it = 1:nDir
+  nxt = A(cur,:) * (1:nV).' - last;
+  go = deg(cur) <= 2 & nxt > 0;
+  last(go) = cur(go); cur(go) = nxt(go);
+end
+endDir = V(ends,:) - V(cur,:); endDir = endDir ./ max(vecnorm(endDir,2,2),eps);
 
 isClosed = false(size(inGrain));
 while ~isempty(ends)
@@ -90,7 +130,8 @@ while ~isempty(ends)
     n = ptr(v+1) - ptr(v);
     rep = reshape(repelem((1:numel(front)).',n),[],1);
     e = ptr(v(rep)) + (1:numel(rep)).' - reshape(repelem(cumsum([0;n(1:end-1)]),n),[],1) - 1;
-    nDist = dist(front(rep)) + cost(fid(e));
+    % an edge against the direction of its end costs up to three times as much
+    nDist = dist(front(rep)) + cost(fid(e)) .* (2 - sum(edgeDir(e,:) .* endDir(se(front(rep)),:),2));
     ok = nDist <= min(maxGap,best(se(front(rep))));
     if ~any(ok), break; end
     e = e(ok); nPrev = front(rep(ok)); nDist = nDist(ok);
@@ -138,7 +179,7 @@ while ~isempty(ends)
   sz = accumarray(part,1);
   k = any(reshape(sz(part(c(pf,:))),[],2) < minPixel,2);
   A = A + sparse(F(pf(k),[1 2]),F(pf(k),[2 1]),1,nV,nV);
-  ends = ends(unique(pe(k)));
+  endDir = endDir(unique(pe(k)),:); ends = ends(unique(pe(k)));
 end
 
 % the parts below minPixel join a neighbour, then parts are joined across
@@ -150,7 +191,7 @@ while true
   ab = sort(root(part(c(k,:))),2);
   k = k(ab(:,1) ~= ab(:,2)); ab = ab(ab(:,1) ~= ab(:,2),:);
   [u,~,iu] = unique(ab,'rows');
-  L = accumarray(iu,len(k)); f = accumarray(iu,len(k) .* isWall(k)) ./ L;
+  L = accumarray(iu,len(k)); f = accumarray(iu,len(k) .* max(isWall(k),rel(k))) ./ L;
   sel = accumarray(root(part),1,[nD 1]) < minPixel;
   cand = any(reshape(sel(u),[],2),2);
   if ~any(cand), cand = f < fMin; sel(:) = true; end

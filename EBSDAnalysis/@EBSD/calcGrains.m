@@ -62,14 +62,12 @@ function [grains,ebsd] = calcGrains(ebsd,varargin)
 %             the criterion stays a quadruple point; false keeps them all
 %  closeInnerBoundary - continue every inner boundary that stops inside a
 %             grain along the cell edges to the next boundary, by the path
-%             that is short and of large misorientation. The value is the
-%             least share of inner boundary in the boundary between the two
-%             grains this separates (default 0.5); below it they stay one
-%             grain
-%  minPixelClosed - what becomes of a grain below minPixel that the closing
-%             of an inner boundary separates: 'join' (default) leaves it
-%             with its neighbour, 'keep' returns it as a grain, 'remove'
-%             marks its pixels notIndexed and reconstructs again
+%             that is short, runs along edges of larger misorientation
+%             than the edges next to them and keeps the direction of the
+%             boundary. The value is the least share of the boundary between
+%             the two grains this separates (default 0.4), where an inner
+%             boundary counts in full and a closing edge by that excess
+%             relative to the threshold; below it they stay one grain
 %  soft     - [angle delta] soft threshold instead of a hard one
 %  fmc       - fast multiscale clustering method
 %  mcl       - Markovian clustering algorithm
@@ -121,10 +119,6 @@ else
   ebsd.phaseId(minPixelMask(ebsd,gbc,varargin{:})) = 1;
 end
 
-% what becomes of the grains below minPixel that closing an inner boundary separates
-small = get_option(varargin,'minPixelClosed','join');
-if ~check_option(varargin,'closeInnerBoundary'), small = ''; end
-
 % Voronoi decomposition
 % V - list of vertices
 % F - list of faces
@@ -144,14 +138,15 @@ while true
   % A_db - neighboring cells with (inner) grain boundary
   % I_DG - incidence matrix cells to grains
 
-  % with 'remove' the inner boundaries are closed before every cull
-  if strcmpi(small,'remove'), closeInner(1); end
-
   if ~enforceMinPixel, break; end
 end
 
-if strcmpi(small,'join'), closeInner(get_option(varargin,'minPixel',1)); end
-if strcmpi(small,'keep'), closeInner(1); end
+% inner boundaries that stop inside a grain are closed
+if check_option(varargin,'closeInnerBoundary')
+  [A_Db,I_DG] = closeInnerBoundary(V,F,I_FD,A_Db,I_DG,ebsd, ...
+    get_option(varargin,'closeInnerBoundary',0.4,'double'), ...
+    get_option(varargin,'minPixel',1));
+end
 
 % now we remove all empty grains
 notEmpty = full(any(I_FD * I_DG,1)).';
@@ -541,14 +536,6 @@ end
 
     % update grain ids by a matrix product, find would drop the all-zero rows
     grainId = full(I_DG * (1:size(I_DG,2)).');
-  end
-
-  function closeInner(minPixel)
-    % close the inner boundaries that stop inside a grain
-
-    [A_Db,I_DG] = closeInnerBoundary(V,F,I_FD,A_Db,I_DG,ebsd, ...
-      get_option(varargin,'closeInnerBoundary',0.5,'double'),minPixel);
-
   end
 
   function culled = enforceMinPixel
