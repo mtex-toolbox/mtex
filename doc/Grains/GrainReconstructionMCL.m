@@ -119,9 +119,9 @@ title('Soft threshold + MCL')
 % how sharply the walk is forced onto its likely paths. A larger value
 % generally breaks the graph into more and smaller clusters.
 
-p = [1.1 1.4 1.8];
-newMtexFigure('layout',[1,3])
-for k = 1:3
+p = [1.1 1.4 1.8 2.2];
+newMtexFigure('layout',[2,2])
+for k = 1:4
   if k > 1, nextAxis, end
   grains = calcGrains(ebsd,'mcl',[p(k) 4],...
     'soft',[1 0.5]*degree,'minPixel',10);
@@ -139,10 +139,12 @@ end
 % partition is not automatically a more physical one.
 %
 % The second parameter limits the number of MCL iterations and defaults to
-% 4. Raising it changes the result very little and costs a great deal. The
-% transition matrix fills in as the walk expands, so on this map eight
-% iterations take about ten times as long as four and return two grains
-% more.
+% 4. At a small inflation power more iterations change little and cost a
+% great deal, because the transition matrix fills in as the walk expands.
+% At p = 1.2, eight iterations take ten times as long as four and return
+% one grain more. At p = 2.2 the walk collapses onto clusters of one or two
+% pixels after five iterations. |'minPixel'| then removes them all, and
+% eight iterations leave almost no pixel of the map in a grain.
 
 %% When to use it
 %
@@ -153,8 +155,9 @@ end
 %
 % MCL is not the only global approach in MTEX. The criterion
 % <gbcFMC.gbcFMC.html |gbcFMC|> reaches a comparable segmentation of this
-% map in a fraction of the time and needs no threshold angle. See
-% <GrainReconstruction.html Grain Reconstruction> for that route.
+% map and needs no threshold angle. See
+% <GrainReconstructionDeformed.html Grain Reconstruction in Deformed
+% Microstructures> for that route.
 %
 % MCL remains the more flexible option. It clusters the weights produced by
 % <gbcSoft.html |gbcSoft|>, <gbcCustom.html |gbcCustom|>, or a criterion of

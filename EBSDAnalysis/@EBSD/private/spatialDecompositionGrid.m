@@ -87,6 +87,9 @@ epsilon = dxy/100;
 
 pos = [ebsd.pos.x(:), ebsd.pos.y(:)];
 isIndexed = ebsd.isIndexed(:);
+if ~any(isIndexed)
+  error('calcGrains:noIndexed','no indexed pixel is left to segment, e.g. every grain was below minPixel');
+end
 
 % ij2ebsd(slot) is the ebsd index of a lattice slot, 0 if not contained in the map
 [ij2ebsd,~,ijmin,ijsz] = latticeLookup(ij);
