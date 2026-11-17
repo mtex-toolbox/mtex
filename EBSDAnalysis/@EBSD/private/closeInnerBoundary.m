@@ -5,8 +5,9 @@ function [A_Db,I_DG] = closeInnerBoundary(V,F,I_FD,A_Db,I_DG,ebsd,fMin,minPixel)
 % edges by the cheapest path to another boundary, where an edge is the
 % cheaper the shorter it is and the larger its misorientation. The parts of
 % a grain separated this way remain separate grains if at least the share
-% fMin of their common boundary is inner boundary and both have at least
-% minPixel cells.
+% fMin of their common boundary is inner boundary. A part below minPixel
+% cells joins a neighbouring part first, and the end that cut it off is
+% continued to the boundary after the next.
 %
 % Input
 %  V, F  - vertices and faces of the decomposition
@@ -59,74 +60,90 @@ cost = len ./ median(len(inGrain)) .* max(1 - rel,cMin);
 deg  = accumarray(reshape(F(isBnd,:),[],1),1,[nV 1]);
 ends = find(deg == 1);
 if isempty(ends), return; end
-nE = numel(ends);
 
-% the cheapest paths from all ends at once: states (vertex, end) with their
-% cost, relaxed along the free faces until nothing improves
+% the free faces at every vertex
 k = find(isFree);
 src = [F(k,1);F(k,2)]; dst = [F(k,2);F(k,1)]; fid = [k;k];
 [src,o] = sort(src); dst = dst(o); fid = fid(o);
 ptr = cumsum([1;accumarray(src,1,[nV 1])]);
 
-% the own boundary close by is no target
+% the boundary an end regards as its own
 A = sparse(F(isBnd,1),F(isBnd,2),1,nV,nV); A = A + A.';
-R = sparse(ends,1:nE,1,nV,nE);
-for it = 1:minLoop, R = spones(R + A*R); end
 
-sv = ends; se = (1:nE).';           % state: vertex and end
-dist = zeros(nE,1); via = zeros(nE,1); prev = zeros(nE,1);
-state = sparse(ends,1:nE,1:nE,nV,nE);
-best = inf(nE,1);                   % cheapest target of every end so far
-front = (1:nE).';
-while ~isempty(front)
-  v = sv(front);
-  n = ptr(v+1) - ptr(v);
-  rep = reshape(repelem((1:numel(front)).',n),[],1);
-  e = ptr(v(rep)) + (1:numel(rep)).' - reshape(repelem(cumsum([0;n(1:end-1)]),n),[],1) - 1;
-  nDist = dist(front(rep)) + cost(fid(e));
-  ok = nDist <= min(maxGap,best(se(front(rep))));
-  if ~any(ok), break; end
-  e = e(ok); nPrev = front(rep(ok)); nDist = nDist(ok);
-  nKey = dst(e) + (se(nPrev)-1) * nV;
-
-  % the best new state per key, kept where it beats the known one
-  [~,o] = sortrows([nKey nDist]);
-  o = o([true; diff(nKey(o)) > 0]);
-  nKey = nKey(o); nDist = nDist(o); nVia = fid(e(o)); nPrev = nPrev(o);
-  w = dst(e(o)); en = se(nPrev);
-  pos = reshape(full(state(nKey)),[],1);
-  known = pos > 0;
-  better = known; better(known) = nDist(known) < dist(pos(known)) - 1e-12;
-  dist(pos(better)) = nDist(better); via(pos(better)) = nVia(better); prev(pos(better)) = nPrev(better);
-  new = find(~known); pos(new) = numel(sv) + (1:numel(new)).';
-  state = state + sparse(w(new),en(new),pos(new),nV,nE);
-  sv = [sv; w(new)]; se = [se; en(new)]; dist = [dist; nDist(new)]; %#ok<AGROW>
-  via = [via; nVia(new)]; prev = [prev; nPrev(new)]; %#ok<AGROW>
-
-  % a path stops at the first boundary it meets, a target bounds the search of its end
-  upd = better | ~known;
-  k = find(upd & deg(w) > 0); k = reshape(k(~full(R(nKey(k)))),[],1);
-  best = min(best,accumarray(en(k),nDist(k),[nE 1],@min,inf));
-  front = pos(upd & deg(w) == 0);
-end
-
-% the cheapest target of every end, and the faces on the path to it
-t = find(deg(sv) > 0 & ~reshape(full(R(sv + (se-1)*nV)),[],1));
-[~,o] = sortrows([se(t) dist(t)]);
-t = t(o([true; diff(se(t(o))) > 0]));
 isClosed = false(size(inGrain));
-while ~isempty(t)
-  isClosed(via(t)) = true;
-  t = prev(t); t = t(via(t) > 0);
+while ~isempty(ends)
+  nE = numel(ends);
+
+  % the own boundary close by is no target
+  R = sparse(ends,1:nE,1,nV,nE);
+  for it = 1:minLoop, R = spones(R + A*R); end
+
+  % the cheapest paths from all ends at once: states (vertex, end) with
+  % their cost, relaxed along the free faces until nothing improves
+  sv = ends; se = (1:nE).';
+  dist = zeros(nE,1); via = zeros(nE,1); prev = zeros(nE,1);
+  state = sparse(ends,1:nE,1:nE,nV,nE);
+  best = inf(nE,1);                   % cheapest target of every end so far
+  front = (1:nE).';
+  while ~isempty(front)
+    v = sv(front);
+    n = ptr(v+1) - ptr(v);
+    rep = reshape(repelem((1:numel(front)).',n),[],1);
+    e = ptr(v(rep)) + (1:numel(rep)).' - reshape(repelem(cumsum([0;n(1:end-1)]),n),[],1) - 1;
+    nDist = dist(front(rep)) + cost(fid(e));
+    ok = nDist <= min(maxGap,best(se(front(rep))));
+    if ~any(ok), break; end
+    e = e(ok); nPrev = front(rep(ok)); nDist = nDist(ok);
+    nKey = dst(e) + (se(nPrev)-1) * nV;
+
+    % the best new state per key, kept where it beats the known one
+    [~,o] = sortrows([nKey nDist]);
+    o = o([true; diff(nKey(o)) > 0]);
+    nKey = nKey(o); nDist = nDist(o); nVia = fid(e(o)); nPrev = nPrev(o);
+    w = dst(e(o)); en = se(nPrev);
+    pos = reshape(full(state(nKey)),[],1);
+    known = pos > 0;
+    better = known; better(known) = nDist(known) < dist(pos(known)) - 1e-12;
+    dist(pos(better)) = nDist(better); via(pos(better)) = nVia(better); prev(pos(better)) = nPrev(better);
+    new = find(~known); pos(new) = numel(sv) + (1:numel(new)).';
+    state = state + sparse(w(new),en(new),pos(new),nV,nE);
+    sv = [sv; w(new)]; se = [se; en(new)]; dist = [dist; nDist(new)]; %#ok<AGROW>
+    via = [via; nVia(new)]; prev = [prev; nPrev(new)]; %#ok<AGROW>
+
+    % a path stops at the first boundary it meets, a target bounds the search of its end
+    upd = better | ~known;
+    k = find(upd & deg(w) > 0); k = reshape(k(~full(R(nKey(k)))),[],1);
+    best = min(best,accumarray(en(k),nDist(k),[nE 1],@min,inf));
+    front = pos(upd & deg(w) == 0);
+  end
+
+  % the cheapest target of every end, and the new faces on the path to it
+  t = find(deg(sv) > 0 & ~reshape(full(R(sv + (se-1)*nV)),[],1));
+  [~,o] = sortrows([se(t) dist(t)]);
+  t = t(o); t = t(diff([0; se(t)]) > 0);
+  pf = zeros(0,1); pe = pf;
+  while ~isempty(t)
+    pf = [pf; via(t)]; pe = [pe; se(t)]; %#ok<AGROW>
+    t = prev(t); t = t(via(t) > 0);
+  end
+  k = ~isClosed(pf); pf = pf(k); pe = pe(k);
+  isClosed(pf) = true;
+
+  % the parts of the grains the closed boundaries separate
+  k = isFree & ~isClosed;
+  part = conncomp(graph(c(k,1),c(k,2),[],nD)).';
+
+  % an end that cuts off less than minPixel cells takes this boundary for
+  % its own and searches again
+  sz = accumarray(part,1);
+  k = any(reshape(sz(part(c(pf,:))),[],2) < minPixel,2);
+  A = A + sparse(F(pf(k),[1 2]),F(pf(k),[2 1]),1,nV,nV);
+  ends = ends(unique(pe(k)));
 end
 
-% the parts of the grains the closed boundaries separate
-k = isFree & ~isClosed;
-part = conncomp(graph(c(k,1),c(k,2),[],nD)).';
-
-% parts are joined again across a boundary of too little inner boundary,
-% then the parts below minPixel, the boundary of the smallest share first,
-% mutually best parts and those that chose one of them at a time
+% the parts below minPixel join a neighbour, then parts are joined across
+% a boundary of too little inner boundary, the boundary of the smallest
+% share first, mutually best parts and those that chose one of them at a time
 k = find(isWall | isClosed);
 root = (1:nD).';
 while true
@@ -134,21 +151,21 @@ while true
   k = k(ab(:,1) ~= ab(:,2)); ab = ab(ab(:,1) ~= ab(:,2),:);
   [u,~,iu] = unique(ab,'rows');
   L = accumarray(iu,len(k)); f = accumarray(iu,len(k) .* isWall(k)) ./ L;
-  if ~any(f < fMin)
-    sz = accumarray(root(part),1,[nD 1]);
-    fMin = 0; f = f - 2*any(reshape(sz(u),[],2) < minPixel,2);
-  end
-  [~,o] = sortrows([f -L]); o = o(f(o) < fMin);
+  sel = accumarray(root(part),1,[nD 1]) < minPixel;
+  cand = any(reshape(sel(u),[],2),2);
+  if ~any(cand), cand = f < fMin; sel(:) = true; end
+  [~,o] = sortrows([f -L]); o = o(cand(o));
   if isempty(o), break; end
 
   % the best boundary of every part
   reg = reshape(u(o,:).',[],1); oth = reshape(fliplr(u(o,:)).',[],1);
+  oth = oth(sel(reg)); reg = reg(sel(reg));
   [reg,first] = unique(reg,'stable');
   best = zeros(nD,1); best(reg) = oth(first);
   mutual = false(nD,1); mutual(reg) = best(best(reg)) == reg;
-  join = reg(mutual(reg) | mutual(best(reg)));
+  join = reg(mutual(reg) | mutual(best(reg)) | ~best(best(reg)));
   tgt = best(join); tgt(mutual(join)) = min(join(mutual(join)),tgt(mutual(join)));
-  tgt(~mutual(join)) = min(tgt(~mutual(join)),best(tgt(~mutual(join))));
+  o = ~mutual(join) & mutual(tgt); tgt(o) = min(tgt(o),best(tgt(o)));
   m = (1:nD).'; m(join) = tgt;
   root = m(root);
 end
