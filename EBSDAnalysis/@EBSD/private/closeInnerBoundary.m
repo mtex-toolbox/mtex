@@ -188,8 +188,8 @@ end
 k = find(isWall | isClosed);
 root = (1:nD).';
 while true
-  ab = sort(root(part(c(k,:))),2);
-  k = k(ab(:,1) ~= ab(:,2)); ab = ab(ab(:,1) ~= ab(:,2),:);
+  ab = sort(reshape(root(part(c(k,:))),[],2),2);
+  k = k(ab(:,1) ~= ab(:,2),1); ab = ab(ab(:,1) ~= ab(:,2),:);
   [u,~,iu] = unique(ab,'rows');
   L = accumarray(iu,len(k)); f = accumarray(iu,len(k) .* max(isWall(k),rel(k))) ./ L;
   sel = accumarray(root(part),1,[nD 1]) < minPixel;
