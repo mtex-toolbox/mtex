@@ -16,9 +16,14 @@ mtexdata martensite
 % A grain is a phase-homogeneous, spatially connected region of EBSD pixels
 % produced by segmentation. A 3-degree threshold separates the child grains.
 % Grains with fewer than two pixels are removed during segmentation.
+% Many boundaries between neighbouring martensite grains stop short of
+% another boundary, so the two grains stay connected around the open end.
+% The option |'closeInnerBoundary'| closes such gaps and separates the
+% grains, see <GrainReconstructionDeformed.html Grain Reconstruction in
+% Deformed Microstructures>.
 
 [grains,ebsd] = calcGrains(ebsd,'angle',3*degree,...
-  'minPixel',2,'alpha',12);
+  'minPixel',2,'alpha',12,'closeInnerBoundary',0.35);
 
 plot(ebsd('Iron bcc'),'ipfz','figSize','large')
 hold on
@@ -50,7 +55,7 @@ job.p2c = orientation.KurdjumovSachs(job.csParent,job.csChild)
 % The displayed summary reports parent and child grain counts, their areas,
 % and the fraction of input child grains already transformed.
 % It also reports four quintiles of the boundary OR misfit. For the initial
-% Kurdjumov-Sachs (KS) guess these are 2.52, 3.50, 4.42, and 5.35 degrees,
+% Kurdjumov-Sachs (KS) guess these are 2.33, 3.30, 4.23, and 5.17 degrees,
 % as printed below.
 
 %% Fit the parent-to-child orientation relationship
@@ -80,7 +85,7 @@ hold off
 
 %%
 % The fitted OR is 2.5 degrees from the ideal Nishiyama-Wassermann OR.
-% Its first misfit quintile is 1.3 degrees, rather than 2.5 degrees.
+% Its first misfit quintile is 1.2 degrees, rather than 2.3 degrees.
 % The fitted histogram is therefore shifted towards smaller disorientations.
 %
 % The earlier version of this page said that |calcParent2Child| stored these
@@ -178,8 +183,8 @@ plot(job.parentGrains,'ipfz')
 
 %%
 % The map contains transformed parent fragments rather than final parent
-% grain footprints. The strict vote transforms 10,359 child grains,
-% leaving 64 child grains that occupy 0.54% of the indexed area.
+% grain footprints. The strict vote transforms 15,057 child grains,
+% leaving 64 child grains that occupy 0.32% of the indexed area.
 % A manual alternative is
 % <parentGrainReconstructor.selectInteractive.html |selectInteractive|>:
 %
@@ -206,7 +211,7 @@ plot(job.parentGrains,'ipfz')
 % Earlier versions passed |'tortuosity'| to |calcGBVotes| as well.
 % That function also has no such option, so it had no effect.
 % The new parent fragments fill much of the space left by the strict vote.
-% It leaves 47 child grains, occupying 0.067% of the indexed area.
+% It leaves 44 child grains, occupying 0.058% of the indexed area.
 
 %% Merge compatible parent fragments
 %
@@ -289,7 +294,7 @@ hold off
 
 %%
 % The printed |selectedParentId| is the ID of this grain in the current
-% segmentation, 295 in this run. IDs are not fixed across releases, which is
+% segmentation, 204 in this run. IDs are not fixed across releases, which is
 % why the grain is looked up by location.
 % The child-grain mosaic exactly fills the selected parent outline.
 
@@ -304,7 +309,7 @@ parentOri = grainSelected.meanOrientation;
 
 color = ind2color(packetId);
 plotPDF(childOri,color,Miller(0,0,1,childOri.CS),...
-  'MarkerSize',2,'all')
+  'MarkerSize',2,'markerEdgeColor','none','all')
 
 hold on
 plot(parentOri.symmetrise * Miller(0,0,1,parentOri.CS),...
