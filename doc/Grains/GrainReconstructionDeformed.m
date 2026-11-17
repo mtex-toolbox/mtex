@@ -10,10 +10,11 @@
 % two subgrains, the misorientation may be below any threshold one would
 % call high angle.
 %
-% This page shows two ways out: closing the subgrain boundaries a threshold
-% leaves open, and fast multiscale clustering, which needs no threshold. It
-% assumes the criteria of <GrainReconstructionAdvanced.html Grain Boundary
-% Criteria>.
+% This page first closes the subgrain boundaries that a threshold leaves
+% open. It then turns to a noisy map, where a threshold works again after
+% denoising, and where fast multiscale clustering needs no threshold at
+% all. It assumes the criteria of <GrainReconstructionAdvanced.html Grain
+% Boundary Criteria>.
 %
 % We use an austenitic steel deformed in situ. It was indexed by spherical
 % pattern matching rather than by the Hough transform. Its orientation noise
@@ -22,36 +23,31 @@
 
 plottingConvention.default('y↓→x');
 mtexdata EMSphinx silent
-
-% the deformed austenite
-ebsd = ebsd('Iron fcc');
-
-plot(ebsd,'ipfz')
-
-%%
-% The colour gradients within the elongated grains show the bent lattice. We
-% zoom into a smaller region to see what a threshold makes of it.
-
 region = [40 30 80 60];
 ebsd = ebsd(inpolygon(ebsd,region));
 
 plot(ebsd,'ipfz')
 
+%%
+% The colour gradients within the elongated grains show the bent lattice.
+
 %% A threshold angle
 %
-% We reconstruct the region with a threshold of 10 degrees and of 0.5
+% We compare the reconstructions with a threshold of 10 degrees and of 0.5
 % degrees.
 
 threshold = [10 0.5];
 newMtexFigure('layout',[1,2])
 for k = 1:2
-  if k > 1, nextAxis, end
+
+  nextAxis(k)
   grains = smoothBoundary(calcGrains(ebsd,'angle',threshold(k)*degree,'minPixel',10));
   plot(ebsd,'ipfz','micronbar','off')
   hold on
   plot(grains.boundary,'linewidth',1.5)
   hold off
   mtexTitle(['$' num2str(threshold(k)) '^{\circ}$'])
+
 end
 
 %%
@@ -101,13 +97,13 @@ hold off
 % share reaches 0.4 of the length of their common boundary and each of them
 % has at least |minPixel| pixels.
 %
-% The next plot shows the result on the norm of the orientation gradient in
-% x direction. Boundaries that the closing has added are white.
+% The next plot shows the result on the kernel average misorientation.
+% Boundaries that the closing has added are white.
 
-grainsClosed = smoothBoundary(calcGrains(ebsd,'angle',1.5*degree,'minPixel',10, ...
-  'closeInnerBoundary'));
+grainsClosed = calcGrains(ebsd,'angle',1.5*degree,'minPixel',10,'closeInnerBoundary');
+grainsClosed = grainsClosed.smoothBoundary;
 
-plot(ebsd,norm(ebsd.gradientX),'micronbar','off')
+plot(ebsd,ebsd.KAM,'micronbar','off')
 hold on
 plot(grainsClosed.boundary,'linewidth',3,'LineColor','white')
 plot(grains.boundary,'linewidth',3)
@@ -135,19 +131,16 @@ hold off
 % line. Together with a larger |minPixel|, which keeps small parts with
 % their neighbour, this gives a more cautious reconstruction.
 
-grainsClosed = smoothBoundary(calcGrains(ebsd,'angle',1.5*degree,'minPixel',16, ...
-  'closeInnerBoundary',0.8));
+grainsClosed = calcGrains(ebsd,'angle',1.5*degree,'minPixel',16, 'closeInnerBoundary',0.8);
+grainsClosed = grainsClosed.smoothBoundary;
 
-%plot(ebsd,ebsd.KAM,'micronbar','off')
 plot(ebsd,'ipfz','micronbar','off')
 hold on
 plot(grainsClosed.boundary,'linewidth',3.5,'LineColor','k')
-%plot(grains.innerBoundary,'linewidth',1.5,'lineColor','red',...
-%  'edgeAlpha',grains.innerBoundary.misorientation.angle / (3*degree))
 hold off
 
 %%
-% The region holds 45 grains, against 43 without closing, and 4 percent of
+% The region holds 54 grains, against 43 without closing, and 3 percent of
 % the boundary between them is drawn. The two long lines on the left and
 % the curved boundaries of the large grain in the middle still separate,
 % since most of their length is measured. What is no longer separated are
@@ -157,62 +150,145 @@ hold off
 % |minPixel| pixels on either side. Choose the share by looking at the
 % grains it splits, and report it with the threshold.
 
+%% Noisy maps
+%
+% The orientation noise of this map, about 0.1 degree, is well below the
+% misorientation of most subgrain boundaries. A Hough-indexed map carries
+% several tenths of a degree. We simulate a map whose noise is comparable
+% to the misorientation of the subgrain boundaries by turning every pixel
+% of the region by a random rotation of up to 2 degrees, 1.5 degrees on
+% average. Between two neighbouring pixels the noise alone then amounts to
+% at most 4 degrees. We first reconstruct the noisy map with a threshold of
+% 4 degrees and the cautious setting from above.
+
+ebsdNoisy = ebsd;
+ebsdNoisy.rotations = rotation.rand(size(ebsd),'maxAngle',2*degree) .* ebsd.rotations;
+
+grainsClosed = calcGrains(ebsdNoisy,'angle',4*degree,'minPixel',16, 'closeInnerBoundary',0.8);
+grainsClosed = grainsClosed.smoothBoundary;
+
+plot(ebsdNoisy,'ipfz','micronbar','off')
+hold on
+plot(grainsClosed.boundary,'linewidth',3.5,'LineColor','k')
+hold off
+
+%%
+% Above the noise, the threshold finds the boundaries between the grains.
+% It misses every subgrain boundary below 4 degrees: the two long lines on
+% the left are gone, and of the curved boundaries in the large grain in the
+% middle only a part remains.
+%
+% At 1.5 degrees, the threshold that resolves them on the clean map, the
+% reconstruction fails.
+
+grainsClosed = calcGrains(ebsdNoisy,'angle',1.5*degree,'minPixel',16, 'closeInnerBoundary',0.8);
+grainsClosed = grainsClosed.smoothBoundary;
+
+plot(ebsdNoisy,'ipfz','micronbar','off')
+hold on
+plot(grainsClosed.boundary,'linewidth',3.5,'LineColor','k')
+hold off
+
+%%
+% Three in four pairs of neighbouring pixels now differ by more than 1.5
+% degrees. The threshold isolates nearly every pixel, |minPixel| removes
+% them, and only a few clumps of pixels whose noise happens to agree
+% remain as grains. None of the boundaries of the clean map is found.
+%
+% A filter that removes the noise but keeps the steps at the boundaries
+% makes the threshold work again. The <l1TVFilter.l1TVFilter.html
+% |l1TVFilter|> permits jumps in the orientation field, so it preserves a
+% subgrain boundary while it smooths the pixels on either side; see
+% <EBSDDenoising.html Denoising Orientation Maps>. We reconstruct the
+% filtered map with a pair of thresholds, |[1.5 2]*degree|: neighbouring
+% pixels separate above 2 degrees, and steps between 1.5 and 2 degrees are
+% kept as inner boundaries, which the closing continues.
+
+ebsdSmooth = smooth(ebsdNoisy,l1TVFilter);
+
+grainsClosed = calcGrains(ebsdSmooth,'angle',[1.5 2]*degree,'minPixel',16, 'closeInnerBoundary',0.8);
+grainsClosed = grainsClosed.smoothBoundary;
+
+plot(ebsdSmooth,'ipfz','micronbar','off')
+hold on
+plot(grainsClosed.boundary,'linewidth',3.5,'LineColor','k')
+hold off
+
+%%
+% The filtered map shows the colour gradients of the clean map again. The
+% reconstruction comes close to the cautious setting on the clean map: the
+% large grain in the middle is divided along its curved boundaries, and the
+% fine grains in the lower middle are separated much as there. The two long
+% lines on the left are found only in part, and which part depends on the
+% noise. The filter leaves part of the noise: one pixel in twenty still
+% differs from the clean map by more than 1.2 degrees.
+
 %% Fast multiscale clustering
 %
-% The other way out is to stop asking about pixel pairs in isolation. Fast
-% multiscale clustering, <gbcFMC.gbcFMC.html |gbcFMC|>, builds a hierarchy
-% of progressively coarser pixel aggregates. It fits the lattice gradient
-% within each aggregate. It then compares the residual misorientation between
-% aggregates with their internal orientation spread. A 1 degree step between
-% two uniform aggregates can therefore be a boundary, while a comparable step
-% explained by bending within one grain is not.
+% Another way to reconstruct deformed grains from noisy data is to stop
+% asking about pixel pairs in isolation. Fast multiscale clustering,
+% <gbcFMC.gbcFMC.html |gbcFMC|>, builds a hierarchy of progressively
+% coarser pixel aggregates. It fits the lattice gradient within each
+% aggregate. It then compares the residual misorientation between
+% aggregates with their internal orientation spread. A 1 degree step
+% between two uniform aggregates can therefore be a boundary, while a
+% comparable step explained by bending within one grain is not.
 %
 % The option |'fmc'| selects this criterion. Its value |cmaha| controls how
 % sharply an unexpected residual misorientation suppresses the coupling
 % between two aggregates. Larger values return more grains.
 
-cmaha = [0.5 1.5];
-newMtexFigure('layout',[1,2])
-for k = 1:2
-  if k > 1, nextAxis, end
-  grains = smoothBoundary(calcGrains(ebsd,'fmc',cmaha(k),'minPixel',10));
-  plot(ebsd,'ipfz','micronbar','off')
-  hold on
-  plot(grains.boundary,'linewidth',1.5)
-  hold off
-  mtexTitle(['cmaha = ' num2str(cmaha(k))])
-end
+grains = calcGrains(ebsdNoisy,'fmc',1.5,'minPixel',10);
+grains = grains.smoothBoundary;
+
+plot(ebsdNoisy,'ipfz','micronbar','off')
+hold on
+plot(grains.boundary,'linewidth',3)
+hold off
+mtexTitle('cmaha = 1.5')
 
 %%
-% At |cmaha = 0.5| the low-angle boundaries missed by the 10 degree threshold
-% appear, without the contours of the 0.5 degree threshold. At 1.5 more of
-% the substructure is resolved, including the dislocation cells that carry
-% the deformation.
-%
-% Finally, we apply the same reconstruction to the full map. FMC clusters
-% each phase as a whole, which is why this takes a few seconds. The
-% |'verbose'| flag prints how far the hierarchy coarsened and the scales
-% from which the final grains were read.
+% Applied to the noisy map directly, fast multiscale clustering finds the
+% boundaries between the grains, including the low-angle ones the 10
+% degree threshold misses, but only part of the subgrain boundaries. On
+% the clean map the same |cmaha| returns far more grains, so the noise
+% hides part of the substructure. A larger |cmaha| recovers some of it.
 
-mtexdata EMSphinx silent
-ebsd = ebsd('Iron fcc');
+grains = calcGrains(ebsdNoisy,'fmc',3,'minPixel',10);
+grains = grains.smoothBoundary;
 
-grains = calcGrains(ebsd,'fmc',1.5,'minPixel',10,'verbose');
-grains = smoothBoundary(grains);
-
-plot(ebsd,'ipfz')
+plot(ebsdNoisy,'ipfz','micronbar','off')
 hold on
-plot(grains.boundary)
+plot(grains.boundary,'linewidth',3)
 hold off
+mtexTitle('cmaha = 3')
+
+%%
+% At |cmaha = 3| the curved boundary at the top of the large grain in the
+% middle appears, and the magenta grain at the top is divided. Which of
+% the weaker boundaries are found changes with the noise, so another run
+% of this page draws a somewhat different set.
 
 %% Choosing a method
 %
-% A threshold with |'closeInnerBoundary'| keeps the meaning of the threshold
-% angle: every measured boundary is above it, and only the closing segments
-% are drawn. Fast multiscale clustering needs no angle but a |cmaha|, whose
-% effect is best judged on the map. In both cases, repeat the reconstruction
-% over defensible nearby settings before treating a grain count or size
-% distribution as measured.
+% * Subgrain boundaries whose misorientation is clearly above the noise:
+% a threshold with |'closeInnerBoundary'|. It keeps the meaning of the
+% threshold angle: every measured boundary is above it, and only the
+% closing segments are drawn. On maps with known subgrains it recovers them
+% better than fast multiscale clustering.
+% * Subgrain boundaries whose misorientation is comparable to the noise:
+% denoise with the |l1TVFilter| first and then use a threshold with
+% |'closeInnerBoundary'|, or apply fast multiscale clustering to the noisy
+% map. The two do about equally well.
+% * Walls whose misorientation lies below the noise, and lamellae a few
+% pixels wide: fast multiscale clustering. It compares aggregates of pixels
+% rather than single pairs, and so detects steps that no pixel pair shows.
+% Denoising brings out only part of them.
+%
+% Fast multiscale clustering needs no angle but a |cmaha|, whose best value
+% changes from map to map and is best judged on the map. In every case,
+% repeat the reconstruction over defensible nearby settings before treating
+% a grain count or size distribution as measured.
 
 %% References
 %
@@ -232,9 +308,8 @@ hold off
 
 %% Next
 %
-% <GrainReconstructionMCL.html Markovian Clustering> continues on the same
-% steel region and lets the fractional weights of a soft criterion
-% influence the grouping itself. The boundaries inside grains are developed
-% in <SubGrainBoundaries.html Subgrain Boundaries>.
+% The boundaries inside grains are developed in <SubGrainBoundaries.html
+% Subgrain Boundaries>. <EBSDDenoising.html Denoising Orientation Maps>
+% compares the filters.
 
-%#ok<*NASGU>
+%#ok<*NASGU,*NOPTS>
