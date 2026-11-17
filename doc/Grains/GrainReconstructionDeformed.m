@@ -67,65 +67,95 @@ end
 % end inside a grain. Where a boundary fades, its misorientation is spread
 % over two pixel steps, each below the threshold, so the pixels on either
 % side stay connected around its end. The segments of such a boundary are
-% kept as inner boundaries, |grains.innerBoundary|, which we draw in red.
+% kept as inner boundaries, |grains.innerBoundary|. We draw them in red on
+% the kernel average misorientation, the more opaque the larger their
+% misorientation angle.
 
-grains = smoothBoundary(calcGrains(ebsd,'angle',1.5*degree,'minPixel',10));
+[grains, ebsd] = calcGrains(ebsd,'angle',1.5*degree,'minPixel',10);
+grains = grains.smoothBoundary;
 
-plot(ebsd,'ipfz')
+plot(ebsd,ebsd.KAM,'micronbar','off')
 hold on
-plot(grains.boundary,'linewidth',1.5)
-plot(grains.innerBoundary,'linewidth',1.5,'lineColor','red')
+plot(grains.boundary,'lineWidth',2)
+plot(grains.innerBoundary,'linewidth',2,'LineColor','r',...
+  'edgeAlpha',grains.innerBoundary.misorientation.angle / (3*degree))
 hold off
+
 
 %%
 % The two long red lines on the left cross whole grains and stop just short
-% of a boundary. The option |'closeInnerBoundary'| continues every inner
-% boundary from its open end along the cell edges to the next boundary. Of
-% the possible paths it takes the short one with large misorientation. The
-% parts of a grain cut apart this way become grains of their own when at
-% least half of the boundary between them is inner boundary, the rest being
-% the closing, and when each of them has at least |minPixel| pixels.
+% of a boundary. Beyond their ends they continue as bright lines of the
+% kernel average misorientation, below the threshold. The option
+% |'closeInnerBoundary'| continues every inner boundary from its open end
+% along the cell edges to the next boundary. Of the possible paths it takes
+% one that is short, keeps the direction of the boundary and runs along
+% edges whose misorientation is larger than that of the edges next to them,
+% that is, along such a bright line.
+%
+% The parts of a grain cut apart this way become grains of their own when
+% enough of the boundary between them is certain. An inner boundary counts
+% in full. A segment of the closing counts by how far its misorientation
+% exceeds that of its surroundings, relative to the threshold: a segment on
+% a pronounced line counts nearly in full, a segment through a region that
+% is bent evenly counts nothing. The two parts are separated when this
+% share reaches 0.4 of the length of their common boundary and each of them
+% has at least |minPixel| pixels.
+%
+% The next plot shows the result on the norm of the orientation gradient in
+% x direction. Boundaries that the closing has added are white.
 
-grains = smoothBoundary(calcGrains(ebsd,'angle',1.5*degree,'minPixel',10, ...
+grainsClosed = smoothBoundary(calcGrains(ebsd,'angle',1.5*degree,'minPixel',10, ...
   'closeInnerBoundary'));
 
-plot(ebsd,'ipfz','micronbar','off')
+plot(ebsd,norm(ebsd.gradientX),'micronbar','off')
 hold on
-plot(grains.boundary,'linewidth',1.5)
-plot(grains.innerBoundary,'linewidth',1.5,'lineColor','red')
+plot(grainsClosed.boundary,'linewidth',3,'LineColor','white')
+plot(grains.boundary,'linewidth',3)
+plot(grains.innerBoundary,'linewidth',1.5,'lineColor','red',...
+  'edgeAlpha',grains.innerBoundary.misorientation.angle / (3*degree))
 hold off
 
 %%
-% The long line at the far left now separates two grains, and so do several
-% shorter ones. A red line stays open when no short path of large
-% misorientation leads to another boundary, or when most of the boundary
-% its closing would draw is new. The segments that close a gap are drawn by the algorithm, not
-% measured: they are the segments of |grains.boundary| whose misorientation
-% angle is below the threshold.
+% The region now holds 80 grains instead of 45, and about a quarter of the
+% inner boundary remains. Both long lines on the left separate two grains,
+% and the large grain in the middle is divided along its curved inner
+% boundaries. A red line stays open when no path along a line of raised
+% misorientation leads to another boundary, or when too much of the
+% boundary its closing would draw is uncertain. The segments that close a
+% gap are drawn by the algorithm, not measured: they are the segments of
+% |grains.boundary| whose misorientation angle is below the threshold, here
+% 8 percent of the boundary between the grains.
 
 %% How much of a boundary may be drawn
 %
-% The share of inner boundary that a separation needs is the value of the
-% option. The default 0.5 accepts a closing only if it is shorter than the
-% inner boundary it completes. A share of 0.35 accepts a closing nearly
-% twice as long as the inner boundary.
+% The share that a separation needs is the value of the option. At the
+% default 0.4, a closing whose segments count nothing may be one and a half
+% times as long as the inner boundary it completes. At 0.8 it may be a
+% quarter as long, so that longer gaps are closed only along a pronounced
+% line. Together with a larger |minPixel|, which keeps small parts with
+% their neighbour, this gives a more cautious reconstruction.
 
-grains = smoothBoundary(calcGrains(ebsd,'angle',1.5*degree,'minPixel',10, ...
-  'closeInnerBoundary',0.35));
+grainsClosed = smoothBoundary(calcGrains(ebsd,'angle',1.5*degree,'minPixel',16, ...
+  'closeInnerBoundary',0.8));
 
+%plot(ebsd,ebsd.KAM,'micronbar','off')
 plot(ebsd,'ipfz','micronbar','off')
 hold on
-plot(grains.boundary,'linewidth',1.5)
-plot(grains.innerBoundary,'linewidth',1.5,'lineColor','red')
+plot(grainsClosed.boundary,'linewidth',3.5,'LineColor','k')
+%plot(grains.innerBoundary,'linewidth',1.5,'lineColor','red',...
+%  'edgeAlpha',grains.innerBoundary.misorientation.angle / (3*degree))
 hold off
 
 %%
-% The region now holds 70 grains instead of 65. The grains that are split
-% are small ones among the fine grains in the lower middle, the largest a
-% grain of 238 pixels that becomes two of 156 and 82 pixels. A low share
-% trusts more of the drawn boundary, and at 0 every closing separates that
-% leaves at least |minPixel| pixels on either side. Choose the share by
-% looking at the grains it splits, and report it with the threshold.
+% The region holds 45 grains, against 43 without closing, and 4 percent of
+% the boundary between them is drawn. The two long lines on the left and
+% the curved boundaries of the large grain in the middle still separate,
+% since most of their length is measured. What is no longer separated are
+% the short stretches of inner boundary among the fine grains in the lower
+% middle and in the large grain on the right. A low share trusts more of
+% the drawn boundary, and at 0 every closing separates that leaves at least
+% |minPixel| pixels on either side. Choose the share by looking at the
+% grains it splits, and report it with the threshold.
 
 %% Fast multiscale clustering
 %
