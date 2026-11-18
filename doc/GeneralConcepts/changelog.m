@@ -67,6 +67,29 @@
 % pores wider than |2*alpha| pixels; |'alphaPore',0| keeps such pores as
 % |notIndexed| grains. See <GrainReconstructionCracks.html Cracks and Pores>.
 %
+% *Grains in deformed material*
+%
+% In deformed material a threshold low enough for the subgrain walls draws
+% boundaries that stop inside a grain. The option |'closeInnerBoundary'|
+% continues every such boundary along a line of raised misorientation to the
+% next boundary. The parts it cuts apart become grains when the drawn
+% boundary makes up at least a given share of the boundary between them,
+% 0.4 by default:
+%
+%   grains = calcGrains(ebsd,'angle',1.5*degree,'closeInnerBoundary',0.4)
+%
+% The new criterion <gbcVariational.html |gbcVariational|> finds the grains
+% as the minimiser of the boundary length plus the orientation jumps left
+% inside the grains. It finds boundaries smeared over several pixels, and it
+% does not cut a smoothly bent grain into terraces:
+%
+%   grains = calcGrains(ebsd,'variational',1.5*degree,'minPixel',10)
+%
+% <GrainReconstructionDeformed.html Grain Reconstruction in Deformed
+% Microstructures> compares both with fast multiscale clustering and shows
+% how to denoise a noisy map first with <l1TVFilter.l1TVFilter.html
+% |l1TVFilter|>.
+%
 % *Smoother grain boundaries*
 %
 % <grain2d.smoothBoundary.html |smoothBoundary|> removes the pixel staircase
@@ -98,7 +121,9 @@
 % directly on the measurement grid. On a map of 2.5 million pixels it takes
 % less than half the time, 23 instead of 53 seconds at a threshold of 10
 % degrees. The outer boundary of the map lies exactly on the grid, and
-% pixels on a distorted grid keep all their neighbours.
+% pixels on a distorted grid keep all their neighbours. Fast multiscale
+% clustering, |calcGrains(ebsd,'fmc',1.5)|, takes about a third of its
+% former time.
 %
 % *Importing instrument data*
 %

@@ -191,6 +191,54 @@ including 6.1 have one combined list there and no entry here.
   joins after the loop: 2778 pinches at alpha 3.1 68 -> 0.28 s, 1C_1 without a pinch
   0.4 s. Same grains and kinds on forsterite, peridotite, twins, copper, titanium and
   ferrite (hex)
+- In deformed material a threshold low enough for the subgrain walls draws inner
+  boundaries that stop inside a grain, and the grain stays whole. `'closeInnerBoundary'`
+  (`private/closeInnerBoundary.m`) continues every such end along the cell edges to the
+  next boundary by the cheapest path. An edge costs less the more its misorientation
+  exceeds the mean of the edges opposite it in its two cells, relative to the smallest
+  misorientation of an inner boundary, falling with the square of that, and up to three
+  times more against the direction of the last six edges of the boundary, so a closing
+  follows a line of raised misorientation and continues the boundary's course. The
+  search of an end is bounded by its cheapest target so far (1.64 -> 0.27 million states
+  on the EMSphinx austenite). The parts a closing cuts apart become grains where inner
+  boundary and closing edges, counted by the same measure, make up at least the given
+  share of the boundary between them, default 0.4. The closing runs once after the
+  minPixel loop, and a part below minPixel stays with its neighbour. Where two inner
+  boundaries run parallel one pixel apart, an end whose closing would cut off less than
+  minPixel cells takes it for its own boundary and searches again. 24 synthetic subgrain
+  maps of 256 x 256 at 1.5 degree, minPixel 10, panoptic quality against the true cells:
+  0.816 (smooth) and 0.828 (terraced bending), 0.513 and 0.479 without closing; EMSphinx
+  austenite at 1.5 degree, minPixel 10: 2742 grains in 8.0 s, 916 in 3.2 s without
+- `gbcVariational`, `calcGrains(ebsd,'variational',delta)`, finds the grains as the
+  minimiser of boundary length plus min((s/delta)^2,1/share) over the uncut pixel
+  pairs, s the orientation jump of a pair, `'share'` within (0.5,1], default 0.6. The
+  jumps are taken in specimen coordinates, so a pixel's stored symmetric equivalent does
+  not matter; every pair first loses the slope the parallel pairs on the adjacent grid
+  lines predict, so a bent grain is not cut into terraces; consecutive jumps along a grid
+  line that turn the same way and hold 0.9 of their sum count once, on the middle pair,
+  so a boundary smeared over two or three pixels is one boundary; a pair on a ridge of
+  the misorientation counts with twice its excess. After the minimisation (merging,
+  minimal cuts, moves of parts between neighbouring grains, each lowering E) a strong
+  boundary that ends within a grain is traced along the ridge to the next boundary where
+  that lowers E. Square and hexagonal grids; the criterion handles minPixel itself, a
+  smaller region joins the neighbour with the least mean jump across their contact.
+  19 benchmark maps, pixel PQ at the best angle: 0.8715 against 0.809 for `'angle'` with
+  `'closeInnerBoundary'`, 0.915/0.965/0.960 on the maps with boundaries smeared over a
+  mixed pixel band, the subgrain maps S1 and S2 up to 0.10 behind; EMSphinx region
+  [40 30 80 60] at 1.5 degree, minPixel 10: 79 grains. `check_calcGrainsCases` checks
+  three stripes whose steps are smeared below delta on both grids
+- `gbcFMC` clustered the whole phase whatever pairs it was handed, so the rim test of the
+  notIndexed kinds ran it on all pixels four times per `calcGrains`, each with a verbose
+  report. The hierarchy spans the pixels the pairs reach, the rim test runs it quietly:
+  `calcGrains(ebsd,'fmc',1.5,'minPixel',10)` on the EMSphinx austenite, 1895 grains in
+  46 s instead of 127 s, the doc zoom 55 and 107 grains at 0.5 and 1.5 as before
+- `calcGrains` errors with `'calcGrains:noIndexed'` when no indexed pixel is left to
+  segment, e.g. when every grain was below minPixel
+- Three `'incompatible sizes'` or index errors on a single cell, all MATLAB scalar
+  indexing giving a row or a 0x0 empty: `absorbInteriorPixels` with one pixel left
+  without a grain, `spatialDecompositionGrid` with a single corridor cell closed at a
+  smaller radius (`'mcl'` on T1_noisy_noise15), `closeInnerBoundary` with a grain of a
+  single closed or inner-boundary face (T1_noisy_base at 0.5 degree)
 
 ### Grain Boundaries
 
