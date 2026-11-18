@@ -183,13 +183,14 @@ plot(grains.boundary,'linewidth',3)
 hold off
 
 %%
-% The region holds 63 grains, between the 45 of the threshold and the 80 of
+% The region holds 68 grains, between the 45 of the threshold and the 80 of
 % the closing at its default share. The long line on the far left separates
-% two grains over the whole height of the region. The large grain in the
-% middle is divided along its curved inner boundaries, as it is by the
+% two grains over the whole height of the region, and the grain next to it
+% is divided along the colour step in its upper half. The large grain in
+% the middle is divided along its curved inner boundaries, as it is by the
 % closing. No inner boundary remains: a line either separates two grains
-% or is not drawn. A share of 0.8 leaves 46 grains. The minimisation takes
-% a few seconds on this region, about ten times as long as the threshold
+% or is not drawn. A share of 0.8 leaves 58 grains. The minimisation takes
+% a few seconds on this region, several times as long as the threshold
 % with closing.
 
 %% Noisy maps
@@ -265,11 +266,10 @@ hold off
 % noise. The filter leaves part of the noise: one pixel in twenty still
 % differs from the clean map by more than 1.2 degrees.
 %
-% The variational reconstruction needs the filter on this map as well. Its
-% own smoothing only measures the jumps, and it works down to a value of
-% about three times the noise. On the noisy map that is 3 degrees or more,
-% where the subgrain boundaries are lost. On the filtered map we take 2
-% degrees.
+% The variational reconstruction profits from the filter as well. Its own
+% smoothing only measures the jumps, and its value has to stay above about
+% three times the noise. On the noisy map that is 3 degrees, where part of
+% the subgrain boundaries is lost. On the filtered map we take 2 degrees.
 
 grainsVar = calcGrains(ebsdSmooth,'variational',2*degree,'minPixel',16);
 grainsVar = grainsVar.smoothBoundary;
@@ -281,9 +281,9 @@ hold off
 
 %%
 % The two reconstructions of the filtered map draw nearly the same
-% boundaries. Both hold about 60 grains, the variational one a few more.
-% They differ in a few short boundaries, and in which ones depends on the
-% noise.
+% boundaries. The threshold with closing holds about 60 grains, the
+% variational reconstruction about 70. They differ in a few short
+% boundaries, and in which ones depends on the noise.
 
 %% Fast multiscale clustering
 %
