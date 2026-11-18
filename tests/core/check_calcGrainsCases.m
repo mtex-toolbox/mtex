@@ -311,6 +311,7 @@ checkGrainIdRoundTrip(ebsdSq, thr);
 checkResegmentOutput(ebsdSq, thr);
 checkNotIndexedKinds(cs, thr);
 checkWideCrack(cs, thr);
+checkVariational();
 
 disp('calcGrains cases: all checks passed');
 
@@ -394,6 +395,50 @@ away = y > min(y) + 15 & y < max(y) - 15;
 if ~all(covered(away))
   error('wide crack: %d pixel centres away from the map edge lie in no polygon', ...
     nnz(~covered & away));
+end
+
+end
+
+% ===========================================================================
+function checkVariational()
+% gbcVariational on three stripes of a bent lattice, the 3.6 degree steps
+% between them smeared over three pairs of 1.2 degree: the threshold at delta
+% sees one grain, the criterion three, and the same three whichever
+% symmetric equivalent each pixel stores
+
+cs = crystalSymmetry('m-3m','mineral','test');
+S = rotation(cs.properGroup);
+o0 = orientation.byEuler(20*degree,35*degree,10*degree,cs);
+n = 24;
+[c,r] = meshgrid(0:n-1,0:n-1);
+
+for hex = [false true]
+
+  if hex, x = c + mod(r,2)/2; y = r*sqrt(3)/2; else, x = c; y = r; end
+  w = 1.2*degree*(min(max(x-6.5,0),3) + min(max(x-14.5,0),3)) + 0.4*degree*y;
+  rng(1);
+  rot = rotation.byAxisAngle(zvector,w(:) + 0.1*degree*randn(n^2,1)) .* o0;
+  ebsd = gridify(EBSD(vector3d(x(:),y(:),0),rot,ones(n^2,1),{cs},struct()));
+
+  if length(calcGrains(ebsd,'angle',1.5*degree)) ~= 1
+    error('%s: the threshold finds the smeared steps, the check is vacuous', ...
+      class(ebsd));
+  end
+
+  [grains,ebsd1] = calcGrains(ebsd,'variational',1.5*degree);
+  if length(grains) ~= 3 || any(abs(grains.numPixel - n^2/3) > n)
+    error('%s, gbcVariational: expected three stripes of about %d pixels, got [%s]', ...
+      class(ebsd), n^2/3, num2str(grains.numPixel.'));
+  end
+
+  sym = S(randi(length(S),length(ebsd),1));
+  ebsd.rotations = ebsd.rotations .* reshape(sym,size(ebsd.rotations));
+  [~,ebsd2] = calcGrains(ebsd,'variational',1.5*degree);
+  if ~isequal(ebsd1.grainId,ebsd2.grainId)
+    error(['%s, gbcVariational: the grains depend on which symmetric ' ...
+      'equivalent a pixel stores'], class(ebsd));
+  end
+
 end
 
 end
