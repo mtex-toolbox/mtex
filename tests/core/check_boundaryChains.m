@@ -302,7 +302,13 @@ plot(gB);
 
 sl = median(gB.segLength);
 
-prevCount = length(gB);
+% segments per grain and per chain
+nG = max(gB.grainId(:));
+perGrain = @(s) accumarray(s.grainId(s.grainId > 0 & s.grainId(:,[2 1]) ~= s.grainId),1,[nG 1]);
+perChain = @(s) accumarray(s.chainId,1,[max(gB.chainId) 1]);
+n0 = perGrain(gB);
+
+prevCount = perChain(gB);
 for eps = [sl/4 sl/2 sl/sqrt(2) sl 2*sl]
 
   sim = simplify(gB,eps);
@@ -314,10 +320,15 @@ for eps = [sl/4 sl/2 sl/sqrt(2) sl 2*sl]
   if max(sim.chainId) ~= max(gB.chainId)
     error('simplify changed the number of chains');
   end
-  if length(sim) >= prevCount
+  % coarser as the tolerance grows, except along a grain that would collapse
+  % and is left whole instead
+  isWhole = perGrain(sim) == n0;
+  rest = accumarray(gB.chainId,~any(isWhole(max(gB.grainId,1)) & gB.grainId > 0,2),[],@all);
+  count = perChain(sim);
+  if sum(count(rest)) >= sum(prevCount(rest))
     error('simplify did not get coarser as the tolerance grew');
   end
-  prevCount = length(sim);
+  prevCount = count;
 
   % every dropped vertex has to have been within eps of the kept line, so
   % the boundary can only get shorter, and not by much
