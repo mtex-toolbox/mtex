@@ -11,7 +11,9 @@
 % call high angle.
 %
 % This page first closes the subgrain boundaries that a threshold leaves
-% open. It then turns to a noisy map, where a threshold works again after
+% open. It then finds the grains as the minimiser of a functional, which
+% draws one boundary where the misorientation is spread over several
+% pixels. Last it turns to a noisy map, where both work again after
 % denoising, and where fast multiscale clustering needs no threshold at
 % all. It assumes the criteria of <GrainReconstructionAdvanced.html Grain
 % Boundary Criteria>.
@@ -150,6 +152,46 @@ hold off
 % |minPixel| pixels on either side. Choose the share by looking at the
 % grains it splits, and report it with the threshold.
 
+%% A variational reconstruction
+%
+% A threshold decides about every pair of neighbouring pixels on its own,
+% and the closing completes what this leaves open. The option
+% |'variational'|, <gbcVariational.html |gbcVariational|>, decides about
+% all boundaries at once. It looks for the grains whose boundaries are as
+% short as possible and still separate the pixels between which the
+% orientation jumps. Its value is the jump at which a boundary pays for its
+% length. A boundary continues through weaker stretches as long as a share
+% of 0.6 of its closed length reaches that jump. The option |'share'|
+% changes this share.
+%
+% The jump between two pixels is measured in two steps. An edge preserving
+% smoothing first removes the noise on either side of a step. Then the
+% jumps of consecutive pixel steps along a grid line that turn the lattice
+% the same way are added up and placed on the step in their middle. A
+% boundary whose misorientation is spread over two or three pixel steps,
+% each below the value, therefore counts as one boundary with their sum.
+% We draw the boundaries of this reconstruction in white beneath those of
+% the 1.5 degree threshold.
+
+grainsVar = calcGrains(ebsd,'variational',1.5*degree,'minPixel',10);
+grainsVar = grainsVar.smoothBoundary;
+
+plot(ebsd,ebsd.KAM,'micronbar','off')
+hold on
+plot(grainsVar.boundary,'linewidth',3,'LineColor','white')
+plot(grains.boundary,'linewidth',3)
+hold off
+
+%%
+% The region holds 63 grains, between the 45 of the threshold and the 80 of
+% the closing at its default share. The long line on the far left separates
+% two grains over the whole height of the region. The large grain in the
+% middle is divided along its curved inner boundaries, as it is by the
+% closing. No inner boundary remains: a line either separates two grains
+% or is not drawn. A share of 0.8 leaves 46 grains. The minimisation takes
+% a few seconds on this region, about ten times as long as the threshold
+% with closing.
+
 %% Noisy maps
 %
 % The orientation noise of this map, about 0.1 degree, is well below the
@@ -222,6 +264,26 @@ hold off
 % lines on the left are found only in part, and which part depends on the
 % noise. The filter leaves part of the noise: one pixel in twenty still
 % differs from the clean map by more than 1.2 degrees.
+%
+% The variational reconstruction needs the filter on this map as well. Its
+% own smoothing only measures the jumps, and it works down to a value of
+% about three times the noise. On the noisy map that is 3 degrees or more,
+% where the subgrain boundaries are lost. On the filtered map we take 2
+% degrees.
+
+grainsVar = calcGrains(ebsdSmooth,'variational',2*degree,'minPixel',16);
+grainsVar = grainsVar.smoothBoundary;
+
+plot(ebsdSmooth,'ipfz','micronbar','off')
+hold on
+plot(grainsVar.boundary,'linewidth',3.5,'LineColor','k')
+hold off
+
+%%
+% The two reconstructions of the filtered map draw nearly the same
+% boundaries. Both hold about 60 grains, the variational one a few more.
+% They differ in a few short boundaries, and in which ones depends on the
+% noise.
 
 %% Fast multiscale clustering
 %
@@ -275,11 +337,17 @@ mtexTitle('cmaha = 3')
 % a threshold with |'closeInnerBoundary'|. It keeps the meaning of the
 % threshold angle: every measured boundary is above it, and only the
 % closing segments are drawn. On maps with known subgrains it recovers them
-% better than fast multiscale clustering.
+% better than fast multiscale clustering and the variational
+% reconstruction.
+% * Boundaries smeared over two or three pixels, as mixed patterns at a
+% boundary produce them when the step size comes close to the interaction
+% volume: the variational reconstruction. A threshold draws two boundaries
+% there or none. On maps with such boundaries and known grains it recovers
+% clearly more of them than a threshold with |'closeInnerBoundary'|.
 % * Subgrain boundaries whose misorientation is comparable to the noise:
 % denoise with the |l1TVFilter| first and then use a threshold with
-% |'closeInnerBoundary'|, or apply fast multiscale clustering to the noisy
-% map. The two do about equally well.
+% |'closeInnerBoundary'| or the variational reconstruction, or apply fast
+% multiscale clustering to the noisy map. They do about equally well.
 % * Walls whose misorientation lies below the noise, and lamellae a few
 % pixels wide: fast multiscale clustering. It compares aggregates of pixels
 % rather than single pairs, and so detects steps that no pixel pair shows.
@@ -290,6 +358,25 @@ mtexTitle('cmaha = 3')
 % repeat the reconstruction over defensible nearby settings before treating
 % a grain count or size distribution as measured.
 
+%% The functional of the variational reconstruction
+%
+% The grains of the variational reconstruction minimise
+%
+% $$E = \mathrm{length}(\Gamma) + \sum_{p,q} w_{pq} \min\left(\frac{s_{pq}^2}{\delta^2},\frac{1}{\mathrm{share}}\right)$$
+%
+% over all sets $\Gamma$ of closed boundaries. The sum runs over the pairs
+% of nearby pixels $p$, $q$ that no boundary separates, $s_{pq}$ is the jump
+% between them, and $\delta$ is the value of the option. The length is
+% counted by the same pairs: a boundary of unit length separates pairs with
+% weights $w_{pq}$ that sum up to one, whatever its direction. A piece of
+% boundary therefore lowers $E$ where the jump across it exceeds $\delta$,
+% and raises it by its length where there is no jump. The cap limits what
+% a strong piece may pay for. A closed boundary of which one part jumps by
+% $\delta / \sqrt{\mathrm{share}}$ or more and the rest not at all lowers
+% $E$ when that part exceeds the share of its length. Below a share of 0.5
+% a row of single pixels along a straight boundary would lower $E$, so the
+% option accepts values above 0.5 only.
+
 %% References
 %
 % * C. McMahon, B. Soe, A. Loeb, A. Vemulkar, M. Ferry, and L. Bassman,
@@ -297,6 +384,12 @@ mtexTitle('cmaha = 3')
 % EBSD data with a generalization of fast multiscale clustering>,
 % _Ultramicroscopy_ 133 (2013), 16--25. This paper introduces the criterion
 % behind |gbcFMC|.
+% * Y. Boykov and V. Kolmogorov,
+% <https://doi.org/10.1109/ICCV.2003.1238310 Computing geodesics and minimal
+% surfaces via graph cuts>, _Proceedings of the Ninth IEEE International
+% Conference on Computer Vision_ (2003), 26--33. This paper gives the
+% weights by which pairs of nearby pixels count the length of a boundary
+% in the variational reconstruction.
 % * R. Hielscher, F. Bartel, and T. B. Britton,
 % <https://doi.org/10.1016/j.ultramic.2019.112836 Gazing at crystal balls:
 % Electron backscatter diffraction pattern analysis and cross correlation on

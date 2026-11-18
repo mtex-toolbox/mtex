@@ -3,4 +3,5 @@ gbcAngle_index gbcAngle
 gbcSoft_index gbcSoft
 gbcCustom_index gbcCustom
 gbcFMC_index gbcFMC
+gbcVariational_index gbcVariational
 gbcVariants_index gbcVariants
