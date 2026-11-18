@@ -282,8 +282,9 @@ end
 
 function L = moveParts(L,a,b,c,i,j,s,obj)
 % a part of a region held together by small jumps moves to a neighbouring
-% region where E falls and no piece below minPixel is left. Per round a
-% region gives away the part that gains most
+% region where E falls and its region stays in one piece of minPixel
+% pixels. Per round a region takes part in one move, the one gaining most,
+% so the moves of a round do not change each other's gain
 
 N = numel(L);
 for round = 1:50
@@ -300,15 +301,15 @@ for round = 1:50
 
   % what E falls by
   g = full(M(sub2ind(size(M),p,r)) - M(sub2ind(size(M),p,own(p))));
-  best = accumarray(own(p),g,[nR 1],@max);
-  k = find(g > 1e-9 & g == best(own(p)));
+  [g,o] = sort(g,'descend'); p = p(o); r = r(o); n = nnz(g > 1e-9);
+  first = accumarray([own(p(1:n)); r(1:n)],[1:n 1:n].',[nR 1],@min);
+  k = find(first(own(p(1:n))) == (1:n).' & first(r(1:n)) == (1:n).');
   new = own; new(p(k)) = r(k); Ln = new(part);
 
-  % a move stays where the pieces of both regions keep minPixel pixels
+  % a move stays where what is left of the region is one piece of minPixel pixels
   piece = conncomp(graph(i(Ln(i) == Ln(j)),j(Ln(i) == Ln(j)),[],N)).';
-  sz = accumarray(piece,1);
-  small = accumarray(Ln,sz(piece),[nR 1],@min) < obj.minPixel;
-  k = k(~small(own(p(k))) & ~small(r(k)));
+  ok = accumarray(Ln,piece,[nR 1],@min) == accumarray(Ln,piece,[nR 1],@max) & accumarray(Ln,1,[nR 1]) >= obj.minPixel;
+  k = k(ok(own(p(k))));
   if isempty(k), break; end
   own(p(k)) = r(k); L = own(part);
 end
