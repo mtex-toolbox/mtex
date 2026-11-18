@@ -176,15 +176,19 @@ end
 w(o,1) = (gap + gap([end 1:end-1])) / 2;
 w = w .* abs(det(e(1:2,:))) ./ (2*h*vecnorm(v,2,2)); cl(cl == 0) = 1;
 
-% what cutting a bond changes E by
-c = w(cl) .* (1 - min((sb/obj.delta).^2,1/obj.share));
+% what a unit of boundary gains over its length, and what cutting a bond changes E by
+gain = min((sb/obj.delta).^2,1/obj.share) - 1;
+c = -w(cl) .* gain;
 
-% start from the pixels connected by small jumps, then merge and split while E falls
+% start from the pixels connected by small jumps, then merge and split while E falls,
+% first freely, then with the regions below minPixel merged
 L = conncomp(graph(i(s < obj.delta/2),j(s < obj.delta/2),[],N)).';
-for it = 1:4
-  L = mergeRegions(L,a,b,c,P,1);
-  [L,nSplit] = splitRegions(L,a,b,c,i,j,s,J,obj.delta);
-  if nSplit == 0, break; end
+for minPixel = unique([1 obj.minPixel])
+  for it = 1:4
+    L = mergeRegions(L,a,b,c,P,minPixel);
+    [L,nSplit] = splitRegions(L,a,b,c,i,j,s,J,gain(1:P),minPixel);
+    if nSplit == 0, break; end
+  end
 end
 L = mergeRegions(L,a,b,c,P,obj.minPixel);
 
@@ -270,10 +274,11 @@ L = root(L);
 
 end
 
-function [L,nSplit] = splitRegions(L,a,b,c,i,j,s,J,delta)
-% regions split along an open boundary: the strongest uncut pair of a region
-% and the uncut pairs jumping within 60 degree of it put their two pixels on
-% opposite sides, a minimal cut separates the sides, and it stays where E falls
+function [L,nSplit] = splitRegions(L,a,b,c,i,j,s,J,gain,minPixel)
+% regions split along an open boundary: the uncut pairs of a region that jump
+% within 60 degree of its strongest pair pull their two pixels to opposite
+% sides, by the gain of a unit of boundary. A minimal cut weighs this against
+% the length it takes, and it stays where E falls and no piece is below minPixel
 
 N = numel(L); nSplit = 0;
 U = J ./ vecnorm(J,2,2); tried = false(size(i));
@@ -281,7 +286,7 @@ U = J ./ vecnorm(J,2,2); tried = false(size(i));
 for round = 1:5
 
   [~,~,L] = unique(L); nR = max(L);
-  r = find(L(i) == L(j) & s >= delta & ~tried);
+  r = find(L(i) == L(j) & gain >= 0 & ~tried);
   if isempty(r), break; end
 
   % sorted by jump the strongest pair of a region is written last
@@ -290,14 +295,13 @@ for round = 1:5
   al = sum(U(r,:) .* U(seed(L(i(r))),:),2);
   r = r(abs(al) > 0.5); al = al(abs(al) > 0.5);
   src = [i(r(al > 0)); j(r(al < 0))]; snk = [j(r(al > 0)); i(r(al < 0))];
-  both = intersect(src,snk); src = setdiff(src,both); snk = setdiff(snk,both);
+  pull = gain([r(al > 0); r(al < 0)]);
 
-  % minimal cut within the regions that hold a seed
-  has = false(nR,1); has(L(src)) = true;
-  in = find(L(a) == L(b) & has(L(a)));
+  % minimal cut within the regions
+  in = find(L(a) == L(b));
   cap = max(c(in),1e-3);
   G = sparse([a(in); b(in); repmat(N+1,size(src)); snk],[b(in); a(in); src; repmat(N+2,size(snk))], ...
-    [cap; cap; repmat(1e6,numel(src)+numel(snk),1)],N+2,N+2);
+    [cap; cap; pull; pull],N+2,N+2);
   [~,~,side] = maxflow(digraph(G),N+1,N+2,'searchtrees');
   side = side(side <= N);
 
@@ -308,7 +312,8 @@ for round = 1:5
 
   % what every split changes E by
   in = in(Ln(a(in)) ~= Ln(b(in)));
-  ok = accumarray(L(a(in)),c(in),[nR 1]) < -1e-9;
+  sz = accumarray(Ln,1);
+  ok = accumarray(L(a(in)),c(in),[nR 1]) < -1e-9 & accumarray(L,sz(Ln),[nR 1],@min) >= minPixel;
   tried(r(~ok(L(i(r))))) = true;
   L(ok(L)) = Ln(ok(L)) + nR;
   nSplit = nSplit + nnz(ok);
