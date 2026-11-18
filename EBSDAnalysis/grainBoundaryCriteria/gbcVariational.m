@@ -27,7 +27,7 @@ classdef gbcVariational < grainBoundaryCriterion
 %
 % Options
 %  share    - least share of a closed boundary that jumps by delta, within (0.5,1] (0.6)
-%  minPixel - a smaller region joins the neighbour it loses least with (1)
+%  minPixel - a smaller region joins the neighbour it differs least from (1)
 %
 % When to use it
 %
@@ -50,7 +50,7 @@ classdef gbcVariational < grainBoundaryCriterion
 properties
   delta = 1.5*degree  % jump at which a boundary pays for its length
   share = 0.6         % least share of a closed boundary that jumps by delta
-  minPixel = 1        % smaller regions join the neighbour they lose least with
+  minPixel = 1        % smaller regions join the neighbour they differ least from
 end
 
 methods
@@ -73,7 +73,7 @@ methods
   end
 
   function tf = handlesMinPixel(obj) %#ok<MANU>
-    % a region below minPixel is merged where the functional loses least
+    % a region below minPixel is merged with the neighbour it differs least from
     tf = true;
   end
 
@@ -185,12 +185,12 @@ c = -w(cl) .* gain;
 L = conncomp(graph(i(s < obj.delta/2),j(s < obj.delta/2),[],N)).';
 for minPixel = unique([1 obj.minPixel])
   for it = 1:4
-    L = mergeRegions(L,a,b,c,P,minPixel);
+    L = mergeRegions(L,a,b,c,s,minPixel);
     [L,nSplit] = splitRegions(L,a,b,c,i,j,s,J,gain(1:P),minPixel);
     if nSplit == 0, break; end
   end
 end
-L = mergeRegions(L,a,b,c,P,obj.minPixel);
+L = mergeRegions(L,a,b,c,s,obj.minPixel);
 
 same = L(i) == L(j);
 
@@ -226,6 +226,8 @@ end
 r = find(run);
 R = sparse(run(r),1:numel(r),1);
 tot = vecnorm(R*J(r,:),2,2); half = R*s(r)/2;
+% a run is one boundary where its sum holds 0.9 of its jumps
+r = r(tot(run(r)) >= 1.8*half(run(r)));
 mid = cum(r) >= half(run(r)) & cum(r) - s(r) < half(run(r));
 s(r) = mid .* tot(run(r));
 
@@ -240,12 +242,13 @@ for k = path
 end
 end
 
-function L = mergeRegions(L,a,b,c,P,minPixel)
+function L = mergeRegions(L,a,b,c,s,minPixel)
 % regions with a common pair merge while it lowers E: every region picks
 % the neighbour it gains most with, mutual picks merge. Then the regions
-% below minPixel join the neighbour they lose least with
+% below minPixel join the neighbour with the least mean jump across their
+% common boundary
 
-[~,~,L] = unique(L); n = max(L);
+[~,~,L] = unique(L); n = max(L); P = numel(s);
 cut = find(L(a) ~= L(b));
 A = sparse(L(a(cut)),L(b(cut)),c(cut),n,n); A = A + A.';
 cut = cut(cut <= P);
@@ -257,9 +260,11 @@ while true
   [gain,best] = max(A .* (D > 0),[],2);
   r = find(gain > 1e-9); r = r(best(best(r)) == r & r < best(r));
   if isempty(r)
-    % sorted by gain the best neighbour of a small region is written last
+    % sorted by mean jump the best neighbour of a small region is written last
     [r,nb] = find(D); k = sz(r) < minPixel; r = r(k); nb = nb(k);
-    [~,o] = sort(full(A(sub2ind(size(A),r,nb))));
+    B = sparse(root(L(a(1:P))),root(L(b(1:P))),s,size(A,1),size(A,1)); B = B + B.';
+    k = sub2ind(size(B),r,nb);
+    [~,o] = sort(full(B(k)) ./ full(D(k)),'descend');
     best = (1:size(A,1)).'; best(r(o)) = nb(o);
     r = find(best(best) == (1:size(A,1)).' & (1:size(A,1)).' < best | sz(best) >= minPixel & sz < minPixel);
     if isempty(r), break; end

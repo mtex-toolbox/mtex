@@ -183,13 +183,13 @@ plot(grains.boundary,'linewidth',3)
 hold off
 
 %%
-% The region holds 68 grains, between the 45 of the threshold and the 80 of
+% The region holds 72 grains, between the 45 of the threshold and the 80 of
 % the closing at its default share. The long line on the far left separates
 % two grains over the whole height of the region, and the grain next to it
 % is divided along the colour step in its upper half. The large grain in
 % the middle is divided along its curved inner boundaries, as it is by the
 % closing. No inner boundary remains: a line either separates two grains
-% or is not drawn. A share of 0.8 leaves 58 grains. The minimisation takes
+% or is not drawn. A share of 0.8 leaves 59 grains. The minimisation takes
 % a few seconds on this region, several times as long as the threshold
 % with closing.
 
