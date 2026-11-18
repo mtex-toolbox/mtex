@@ -6,6 +6,7 @@ classdef gbcVariational < grainBoundaryCriterion
 %   E = length of the boundaries + sum over the uncut pairs of min((s/delta)^2,1/share)
 %
 % where s is the jump of the orientation between two neighbouring pixels
+% less the slope the parallel pairs on the adjacent grid lines predict, and
 % after an edge preserving smoothing. A boundary is drawn where the jump
 % across it exceeds delta, and it continues through weaker stretches as long
 % as share of the closed boundary jumps by delta. A boundary smeared over
@@ -35,10 +36,10 @@ classdef gbcVariational < grainBoundaryCriterion
 %   boundaries or none
 % * a threshold close to the orientation noise: delta may go down to three
 %   noise levels, and one delta serves maps of different noise
+% * grains bent by an orientation gradient, which a threshold cuts into terraces
 %
 % On a map of little noise |'angle'| with |'closeInnerBoundary'| finds more
-% of the low angle boundaries of a subgrain structure, and a grain bent by
-% several degrees may be cut into terraces here. A measured map with
+% of the low angle boundaries of a subgrain structure. A measured map with
 % orientation noise is best denoised first, by smooth(ebsd,l1TVFilter); the
 % smoothing in here only measures the jumps. The time is that of
 % |'closeInnerBoundary'| on maps of a few hundred grains and several times
@@ -131,15 +132,6 @@ t = double(log(project2FundamentalRegion(inv(q(i)).*q(j),cs)).xyz);
 % noise level of a pair, its squared length being chi square with three degrees of freedom
 sigma = max(median(vecnorm(t,2,2))/sqrt(2*2.366),1e-5);
 
-% edge preserving smoothing: every pixel moves towards its neighbours within c noise levels
-a = [i; j]; b = [j; i]; m = zeros(N,3);
-for c = 2 * 2.^(-(0:7)/2)
-  dm = [t; -t] + m(b,:) - m(a,:);
-  W = sparse(a,1:2*P,exp(-sum(dm.^2,2)/(2*(c*sigma)^2)),N,2*P);
-  m = m + (W*dm) ./ (full(sum(W,2)) + 1);
-end
-J = t + m(j,:) - m(i,:); s = vecnorm(J,2,2);
-
 % the grid directions are the frequent pair directions, sorted by angle
 [~,r,k] = unique(round(4*d/h),'rows'); n = accumarray(k,1);
 e = d(r(n >= max(n)/2),:); [~,o] = sort(atan2(e(:,2),e(:,1))); e = e(o,:); K = size(e,1);
@@ -154,6 +146,17 @@ e = [e; -e];
 nb = repmat(N+1,N+1,2*K); ps = repmat(P+1,N+1,2*K);
 ind = sub2ind(size(nb),[i(on); j(on)],[k(on); k(on)+K]);
 nb(ind) = [j(on); i(on)]; ps(ind) = [on; on];
+
+t = removeSlope(t,sigma,d,e,h,i,k,nb,ps);
+
+% edge preserving smoothing: every pixel moves towards its neighbours within c noise levels
+a = [i; j]; b = [j; i]; m = zeros(N,3);
+for c = 2 * 2.^(-(0:7)/2)
+  dm = [t; -t] + m(b,:) - m(a,:);
+  W = sparse(a,1:2*P,exp(-sum(dm.^2,2)/(2*(c*sigma)^2)),N,2*P);
+  m = m + (W*dm) ./ (full(sum(W,2)) + 1);
+end
+J = t + m(j,:) - m(i,:); s = vecnorm(J,2,2);
 
 s = integrateRuns(s,J,q,cs,i,j,k,ps,obj.delta);
 
@@ -360,6 +363,33 @@ for round = 1:5
   L(ok(L)) = Ln(ok(L)) + nR;
   nSplit = nSplit + nnz(ok);
 
+end
+
+end
+
+function t = removeSlope(t,sigma,d,e,h,i,k,nb,ps)
+% subtract from every grid pair the slope its parallel pairs predict, large jumps hardly counting
+
+K = size(nb,2)/2;
+reg = [vecnorm(d - e(max(k,1),:),2,2) < h/8 & k > 0; false];
+T = [t; 0 0 0]; W = [exp(-(vecnorm(t,2,2)/(3*sigma)).^4); 0] .* reg;
+for kk = 1:K
+
+  % the parallel pairs one line across, and how far they correlate with the pair
+  edge = ps(:,kk); u = T(edge,:); side = 0*u; sideMass = 0*edge; cv = 0; vr = 0;
+  for ll = setdiff(1:2*K,[kk kk+K])
+    adj = edge(nb(:,ll)); v = T(adj,:); w = W(adj) .* reg(ps(:,ll));
+    side = side + w.*v; sideMass = sideMass + w;
+    cv = cv + sum(W(edge).*w.*sum(u.*v,2));
+    vr = vr + sum(W(edge).*w.*(sum(u.^2,2) + sum(v.^2,2)))/2;
+  end
+  if cv <= 0, continue, end
+
+  % their mean two pixels back and forth, the pair itself left out, shrunk by the correlation
+  val = W(edge).*u + side; mass = W(edge) + sideMass; tot = sideMass; f = nb(:,kk); b = nb(:,kk+K);
+  for n = [b b(b) f f(f)], side = side + val(n,:); tot = tot + mass(n); end
+  on = find(k == kk & reg(1:end-1));
+  t(on,:) = t(on,:) - side(i(on),:) ./ max(1,tot(i(on)) + vr/cv - 1);
 end
 
 end
