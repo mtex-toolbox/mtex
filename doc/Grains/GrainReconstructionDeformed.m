@@ -172,9 +172,14 @@ hold off
 % turn the lattice the same way are added up and placed on the step in
 % their middle. A boundary whose misorientation is spread over two or three
 % pixel steps, each below the value, therefore counts as one boundary with
-% their sum.
-% We draw the boundaries of this reconstruction in white beneath those of
-% the 1.5 degree threshold.
+% their sum. A step whose jump across three pixel steps stands out against
+% the three pixel steps on either side counts with more than its jump.
+%
+% A strong boundary that ends within a grain is continued along the ridge
+% of the misorientation to the next boundary, where this lowers the
+% functional. Its length costs less where the ridge stands above the
+% gradient on either side. We draw the boundaries of this reconstruction in
+% white beneath those of the 1.5 degree threshold.
 
 grainsVar = calcGrains(ebsd,'variational',1.5*degree,'minPixel',10);
 grainsVar = grainsVar.smoothBoundary;
@@ -186,15 +191,17 @@ plot(grains.boundary,'linewidth',3)
 hold off
 
 %%
-% The region holds 69 grains, between the 45 of the threshold and the 80 of
+% The region holds 73 grains, between the 45 of the threshold and the 80 of
 % the closing at its default share. The long line on the far left separates
 % two grains over the whole height of the region, and the grain next to it
 % is divided along the colour step in its upper half. The large grain in
 % the middle is divided along its curved inner boundaries, as it is by the
-% closing. No inner boundary remains: a line either separates two grains
-% or is not drawn. A share of 0.8 leaves 61 grains. The minimisation takes
-% about a second on this region, several times as long as the threshold
-% with closing.
+% closing. The wavy wall below its middle and the two parallel walls in the
+% yellow grain on the right continue along the bright lines of the KAM, the
+% two on the right to the edge of the map. No inner boundary remains: a
+% line either separates two grains or is not drawn. A share of 0.8 leaves
+% 67 grains. The minimisation takes about a second on this region, several
+% times as long as the threshold with closing.
 
 %% Noisy maps
 %
@@ -285,7 +292,7 @@ hold off
 %%
 % The two reconstructions of the filtered map draw nearly the same
 % boundaries. The threshold with closing holds about 60 grains, the
-% variational reconstruction about 65. They differ in a few boundaries,
+% variational reconstruction about 67. They differ in a few boundaries,
 % and in which ones depends on the noise.
 
 %% Fast multiscale clustering

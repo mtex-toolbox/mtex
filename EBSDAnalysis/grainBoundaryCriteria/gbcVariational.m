@@ -11,7 +11,13 @@ classdef gbcVariational < grainBoundaryCriterion
 % across it exceeds delta, and it continues through weaker stretches as long
 % as share of the closed boundary jumps by delta. A boundary smeared over
 % several pixels counts once: consecutive jumps along a grid line that turn
-% the same way are summed up and placed on the pair in their middle.
+% the same way are summed up and placed on the pair in their middle. A pair
+% on a ridge, where the orientation difference across three pairs of its
+% grid line exceeds that across the three pairs on either side, counts with
+% twice the excess added. A strong boundary that ends within a grain is
+% continued along the ridge of the local misorientation to the next
+% boundary where this lowers E, its length discounted by how far the ridge
+% stands above the gradient on either side.
 %
 % Like @gbcFMC this criterion labels the whole map at once, phase by phase,
 % and reports for every pair whether both pixels got the same label. It
@@ -130,7 +136,7 @@ flip = d(:,2) < -h/8 | (abs(d(:,2)) <= h/8 & d(:,1) < 0);
 t = double(log(project2FundamentalRegion(inv(q(i)).*q(j),cs)).xyz);
 
 % noise level of a pair, its squared length being chi square with three degrees of freedom
-sigma = max(median(vecnorm(t,2,2))/sqrt(2*2.366),1e-5);
+raw = vecnorm(t,2,2); sigma = max(median(raw)/sqrt(2*2.366),1e-5);
 
 % the grid directions are the frequent pair directions, sorted by angle
 [~,r,k] = unique(round(4*d/h),'rows'); n = accumarray(k,1);
@@ -159,6 +165,7 @@ end
 J = t + m(j,:) - m(i,:); s = vecnorm(J,2,2);
 
 s = integrateRuns(s,J,q,cs,i,j,k,ps,obj.delta);
+s = ridges(s,J,i,j,k,ps,sigma);
 
 % the stencil: the pairs, the sums of two neighbouring grid directions, on a square grid the knight moves
 paths = {[0 1]}; if K == 2, paths = {[0 1],[0 1 0],[1 0 1]}; end
@@ -195,6 +202,7 @@ for minPixel = unique([1 obj.minPixel])
 end
 L = mergeRegions(L,a,b,c,s,obj.minPixel);
 L = moveParts(L,a,b,c,i,j,s,obj);
+L = closeWalls(L,a,b,c,w(cl),i,j,raw,sigma,xy,h,e,d,k,obj);
 
 same = L(i) == L(j);
 
@@ -392,4 +400,145 @@ for kk = 1:K
   t(on,:) = t(on,:) - side(i(on),:) ./ max(1,tot(i(on)) + vr/cv - 1);
 end
 
+end
+
+function s = ridges(s,J,i,j,k,ps,sigma)
+% a pair on a ridge of its grid line gains twice the excess of the orientation difference across
+% the three pairs centred at it over that across the three pairs on either side and three noise levels
+
+P = numel(s); K = size(ps,2)/2; k1 = max(k,1);
+nx = [ps(sub2ind(size(ps),j,k1)); P+1]; pv = [ps(sub2ind(size(ps),i,k1+K)); P+1];
+nx([k == 0; false]) = P+1; pv([k == 0; false]) = P+1;
+J = [J; nan(1,3)]; c = vecnorm(J + J(nx,:) + J(pv,:),2,2);
+r = [max(c(1:P) - max(c(pv(pv(pv(1:P)))),c(nx(nx(nx(1:P))))) - 3*sigma,0); 0];
+
+% only at a maximum along the line, on the largest jump of the three
+n = nx(1:P); v = pv(1:P); sp = [s; 0];
+s = s + 2*r(1:P) .* (r(1:P) >= r(n) & r(1:P) > r(v) & s >= max(sp(n),sp(v)));
+
+end
+
+function L = closeWalls(L,a,b,c,wc,i,j,raw,sigma,xy,h,e,d,k,obj)
+% a chain of strong uncut pairs splits its region where a ridge of the misorientation continues
+% both its ends to a boundary, its length discounted by how far the ridge stands above its banks
+
+K = size(e,1)/2;
+reg = k > 0 & vecnorm(d - e(max(k,1),:),2,2) < h/8;
+core = find(reg & L(i) == L(j) & raw > max(2*obj.delta,6*sigma));
+if numel(core) < 5 || ~ismember(K,[2 3]) || abs(abs(det(e(1:2,:)))/h^2 - sin(pi/K)) > 0.05, return, end
+xy = (xy - xy(1,:))/h; basis = e(1:2,:)/h;
+
+% the chains: unbranched with two ends and at least five pairs, the longest first
+[p,q] = corners(xy,i(core),j(core),basis,K);
+[~,~,v] = unique([L(i(core)) p; L(i(core)) q],'rows');
+n = numel(core); G = graph(v(1:n),v(n+1:end));
+comp = conncomp(G).'; deg = degree(G); group = comp(v(1:n));
+cnt = accumarray(group,1);
+ids = find(cnt >= 5 & accumarray(comp,deg == 1) == 2 & ~accumarray(comp,deg > 2));
+[~,o] = sort(cnt(ids),'descend'); last = max(L);
+
+for id = ids(o).'
+  chain = core(group == id); r = L(i(chain(1)));
+  if any(L(i(chain)) ~= r | L(j(chain)) ~= r), continue, end
+  bonds = find(L(i) == r & L(j) == r);
+  [nodes,~,uv] = unique([i(bonds); j(bonds)]); n = numel(bonds); N = numel(nodes);
+  u = uv(1:n); v = uv(n+1:end); ind = zeros(size(L)); ind(nodes) = 1:N;
+  z = find(L(a) == r & L(b) == r); f = ind(a(z)); t = ind(b(z)); cost = c(z); weight = wc(z);
+
+  % local mean misorientation, twice averaged over the pairs of a pixel
+  mass = accumarray([u; v],1,[N 1]); grad = raw(bonds);
+  for pass = 1:2
+    kam = accumarray([u; v],[grad; grad],[N 1]) ./ mass; grad = (kam(u) + kam(v))/2;
+  end
+
+  % trace from both ends of the chain along the dual grid, the ridge being cheap
+  good = reg(bonds); ed = bonds(good); isCore = ismember(bonds,chain);
+  [p,q] = corners(xy,i(ed),j(ed),basis,K);
+  [vert,~,pq] = unique([p; q],'rows'); pos = vert*basis/6;
+  n = numel(ed); p = pq(1:n); q = pq(n+1:end);
+  wall = isCore(good); ends = accumarray([p(wall); q(wall)],1,[size(pos,1) 1]);
+  tips = find(ends == 1);
+  if numel(tips) ~= 2 || norm(pos(tips(1),:) - pos(tips(2),:)) < 3, continue, end
+  border = accumarray([p; q],1,[size(pos,1) 1]) < 6-K;
+  resistance = 1 ./ ((sigma + grad(good)).^2 .* (1 + min(raw(ed)/obj.delta,1)));
+  mid = (pos(p(wall),:) + pos(q(wall),:))/2;
+  blocked = ends ~= 0; cut = wall;
+  for tip = tips.'
+    [~,near] = sort(vecnorm(mid - pos(tip,:),2,2));
+    [path,blocked,ok] = followRidge(p,q,pos,tip,pos(tip,:) - mean(mid(near(1:5),:),1),border,blocked,resistance);
+    if ~ok, break, end
+    cut(path) = true;
+  end
+  if ~ok, continue, end
+
+  % the cut has to leave exactly two pieces of minPixel pixels
+  keep = true(size(bonds)); keep(good) = ~cut;
+  part = conncomp(graph(u(keep),v(keep),[],N)).';
+  if max(part) ~= 2 || any((part(u) == part(v)) ~= keep), continue, end
+  if min(accumarray(part,1)) < obj.minPixel, continue, end
+
+  % a continuation of five pairs or more costs less where it stands above the gradient of its
+  % banks, the net gain per length at most that of a sharp jump
+  cut = part(f) ~= part(t); costs = cost(cut);
+  cross = part(u) ~= part(v);
+  if nnz(cross & ~isCore) >= 5
+    flank = bankGradient(u,v,cross,kam); f = f(cut); t = t(cut); weight = weight(cut);
+    ratio = min(1,max(8*sigma/sqrt(pi),flank(f) + flank(t)) ./ max(kam(f) + kam(t),eps));
+    costs = max(-weight*(1/obj.share - 1),costs - weight.*(1 - ratio.^2));
+  end
+  if sum(costs) < -1e-9, last = last + 1; L(nodes(part == 2)) = last; end
+end
+
+end
+
+function [p,q] = corners(xy,i,j,basis,K)
+% the two dual vertices of a pair in sixths of a cell, square corners or triangle centroids
+d = xy(j,:) - xy(i,:); m = (xy(i,:) + xy(j,:))/2; off = [-d(:,2) d(:,1)]/(2*sqrt(2*K-3));
+p = round(6*((m + off)/basis)); q = round(6*((m - off)/basis));
+end
+
+function [path,blocked,ok] = followRidge(p,q,pos,here,tangent,border,blocked,resistance)
+% the cheapest path to a five cell forward window, advanced halfway, until a boundary is reached
+path = []; ok = false;
+if norm(tangent) == 0, return, end
+tangent = tangent/norm(tangent);
+while ~border(here)
+  off = pos - pos(here,:); rad = vecnorm(off,2,2); fwd = off*tangent.';
+  av = ~blocked & fwd >= -1e-7 & rad <= 6; av(here) = true;
+  ed = find(av(p) & av(q));
+  if isempty(ed), return, end
+  [nodes,~,pq] = unique([p(ed); q(ed)]); m = numel(ed);
+  src = find(nodes == here); goal = find((rad(nodes) >= 5 | border(nodes)) & fwd(nodes) > 1e-7);
+  if isempty(src) || isempty(goal), return, end
+  pen = 1 + (1 - fwd./max(rad,eps)).^2;
+  wt = resistance(ed) .* (pen(p(ed)) + pen(q(ed)))/2;
+  from = [pq(1:m); pq(m+1:end)]; to = [pq(m+1:end); pq(1:m)]; wt = [wt; wt]; ed = [ed; ed];
+  step = rad(nodes(from)) < 5 & ~border(nodes(from));
+  net = digraph(from(step),to(step),table(wt(step),ed(step),'VariableNames',{'Weight','Bond'}),numel(nodes));
+  [tree,dist] = shortestpathtree(net,src,'OutputForm','vector');
+  [best,g] = min(dist(goal).' ./ max(rad(nodes(goal)),3*double(border(nodes(goal)))));
+  if ~isfinite(best), return, end
+  z = goal(g); dest = nodes(z); trail = z;
+  while z ~= src, z = tree(z); trail = [z trail]; end %#ok<AGROW>
+  tangent = tangent/2 + off(dest,:)/rad(dest); tangent = tangent/norm(tangent);
+  if ~border(dest), trail = trail(1:1+ceil((numel(trail)-1)/2)); end
+  path = [path; net.Edges.Bond(findedge(net,trail(1:end-1),trail(2:end)))]; %#ok<AGROW>
+  here = nodes(trail(end)); blocked(nodes(trail)) = true;
+end
+ok = true;
+end
+
+function flank = bankGradient(u,v,cross,kam)
+% the mean gradient three steps inside either bank, carried back to the cut
+N = numel(kam); depth = repmat(4,N,1); depth([u(cross); v(cross)]) = 0;
+for d = 0:2
+  nx = depth(u) == d | depth(v) == d; ix = [u(nx); v(nx)]; depth(ix) = min(depth(ix),d+1);
+end
+flank = kam;
+for d = 2:-1:0
+  x = depth(u) == d & depth(v) == d+1; y = depth(v) == d & depth(u) == d+1;
+  nr = [u(x); v(y)]; fr = [v(x); u(y)];
+  mass = accumarray(nr,1,[N 1]); val = accumarray(nr,flank(fr),[N 1]);
+  ix = mass > 0; flank(ix) = val(ix) ./ mass(ix);
+end
 end
