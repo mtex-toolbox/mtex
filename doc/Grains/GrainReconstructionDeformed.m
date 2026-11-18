@@ -191,7 +191,7 @@ plot(grains.boundary,'linewidth',3)
 hold off
 
 %%
-% The region holds 73 grains, between the 45 of the threshold and the 80 of
+% The region holds 79 grains, between the 45 of the threshold and the 80 of
 % the closing at its default share. The long line on the far left separates
 % two grains over the whole height of the region, and the grain next to it
 % is divided along the colour step in its upper half. The large grain in
@@ -200,7 +200,7 @@ hold off
 % yellow grain on the right continue along the bright lines of the KAM, the
 % two on the right to the edge of the map. No inner boundary remains: a
 % line either separates two grains or is not drawn. A share of 0.8 leaves
-% 67 grains. The minimisation takes about a second on this region, several
+% 70 grains. The minimisation takes about a second on this region, several
 % times as long as the threshold with closing.
 
 %% Noisy maps

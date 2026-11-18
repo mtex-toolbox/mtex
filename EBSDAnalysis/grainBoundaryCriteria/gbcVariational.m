@@ -132,8 +132,8 @@ d = xy(j,:) - xy(i,:); h = min(vecnorm(d,2,2));
 flip = d(:,2) < -h/8 | (abs(d(:,2)) <= h/8 & d(:,1) < 0);
 [i(flip),j(flip)] = deal(j(flip),i(flip)); d(flip,:) = -d(flip,:);
 
-% misorientation vector of every pair
-t = double(log(project2FundamentalRegion(inv(q(i)).*q(j),cs)).xyz);
+% misorientation vector of every pair in specimen coordinates, whatever symmetric equivalent a pixel stores
+v = q(i) .* log(project2FundamentalRegion(inv(q(i)).*q(j),cs)); t = double(v.xyz);
 
 % noise level of a pair, its squared length being chi square with three degrees of freedom
 raw = vecnorm(t,2,2); sigma = max(median(raw)/sqrt(2*2.366),1e-5);
