@@ -53,13 +53,14 @@ grainsUniform = calcGrains(ebsd,gbcAngle(10*degree),'minPixel',5);
 
 %%
 % MTEX supplies <gbcAngle.html |gbcAngle|>, <gbcSoft.html |gbcSoft|>,
-% <gbcCustom.html |gbcCustom|>, <gbcVariants.html |gbcVariants|>, and
-% <gbcFMC.gbcFMC.html |gbcFMC|>. The default is |gbcAngle|.
+% <gbcCustom.html |gbcCustom|>, <gbcVariants.html |gbcVariants|>,
+% <gbcFMC.gbcFMC.html |gbcFMC|>, and <gbcVariational.html
+% |gbcVariational|>. The default is |gbcAngle|.
 % The criterion |gbcVariants| separates variant ids during
 % <MaParentGrainReconstruction.html parent grain reconstruction>, and
-% |gbcFMC| is the subject of <GrainReconstructionDeformed.html Grain
-% Reconstruction in Deformed Microstructures>. The other alternatives are
-% developed here.
+% |gbcFMC| and |gbcVariational| are the subject of
+% <GrainReconstructionDeformed.html Grain Reconstruction in Deformed
+% Microstructures>. The other alternatives are developed here.
 
 %% Phase-dependent thresholds
 %
@@ -233,8 +234,9 @@ hold off
 % Use a phase-dependent threshold when the phases deform differently, a
 % custom criterion when the physical separator is another per-pixel
 % quantity, and fast multiscale clustering when the lattice bends inside the
-% grains, as in <GrainReconstructionDeformed.html Grain Reconstruction in
-% Deformed Microstructures>. In every case, repeat the reconstruction over
+% grains or the variational criterion when the boundaries are smeared over
+% several pixels, as in <GrainReconstructionDeformed.html Grain
+% Reconstruction in Deformed Microstructures>. In every case, repeat the reconstruction over
 % defensible nearby settings before treating a grain count or size
 % distribution as measured.
 
