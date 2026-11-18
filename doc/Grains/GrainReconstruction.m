@@ -274,8 +274,6 @@ hold off
 % property or by a criterion of your own. A single threshold angle fails in
 % heavily deformed material, where the lattice bends inside the grains;
 % <GrainReconstructionDeformed.html Grain Reconstruction in Deformed
-% Microstructures> closes the subgrain boundaries it leaves open and uses
-% fast multiscale clustering.
-% <GrainReconstructionMCL.html Markovian Clustering> groups the pixels by
-% clustering the weighted pixel graph instead of taking its connected
-% components.
+% Microstructures> closes the subgrain boundaries it leaves open, finds the
+% grains as the minimiser of a functional, denoises a noisy map first and
+% uses fast multiscale clustering.

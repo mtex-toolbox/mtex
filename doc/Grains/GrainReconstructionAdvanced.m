@@ -132,9 +132,9 @@ hold off
 %
 % The fractional values still record the transition band. A pair past the
 % centre can have a boundary drawn while remaining connected inside its
-% grain; these are the red segments ending inside a grain. Those weights become useful when
-% <GrainReconstructionMCL.html Markovian Clustering> replaces connected
-% components with a weighted graph clustering.
+% grain; these are the red segments ending inside a grain.
+% <GrainReconstructionMCL.html Markovian Clustering> clusters these weights
+% instead of taking the connected components.
 
 %% Segmenting by another per-pixel property
 %
@@ -254,12 +254,10 @@ hold off
 %% Next
 %
 % <GrainReconstructionDeformed.html Grain Reconstruction in Deformed
-% Microstructures> applies the threshold and fast multiscale clustering to a
-% heavily deformed steel. <GrainReconstructionMCL.html Markovian Clustering>
-% lets the fractional weights of a soft criterion influence the grouping
-% itself. The boundaries and the internal boundaries a criterion draws are
-% developed in <GrainBoundaries.html Grain Boundaries> and
-% <SubGrainBoundaries.html Subgrain Boundaries>.
+% Microstructures> applies the threshold, the variational reconstruction
+% and fast multiscale clustering to a heavily deformed steel. The boundaries and the internal boundaries a
+% criterion draws are developed in <GrainBoundaries.html Grain Boundaries>
+% and <SubGrainBoundaries.html Subgrain Boundaries>.
 
 %#ok<*NASGU>
 %#ok<*ASGLU>

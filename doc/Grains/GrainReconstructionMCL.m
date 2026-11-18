@@ -149,21 +149,20 @@ end
 %% When to use it
 %
 % MCL is a global clustering step. It does not decide from one pixel pair in
-% isolation, but from how the weighted graph hangs together. This is useful
-% in deformed material, where no single threshold angle separates every
-% physical boundary without also cutting through bent lattices.
-%
-% MCL is not the only global approach in MTEX. The criterion
-% <gbcFMC.gbcFMC.html |gbcFMC|> reaches a comparable segmentation of this
-% map and needs no threshold angle. See
+% isolation, but from how the weighted graph hangs together. On maps with
+% known grains, MCL with a soft criterion found them no better than the
+% best threshold, and it takes several times as long. For deformed
+% material, use the threshold with |'closeInnerBoundary'|, the variational
+% reconstruction or fast multiscale clustering, as described in
 % <GrainReconstructionDeformed.html Grain Reconstruction in Deformed
-% Microstructures> for that route.
+% Microstructures>.
 %
-% MCL remains the more flexible option. It clusters the weights produced by
-% <gbcSoft.html |gbcSoft|>, <gbcCustom.html |gbcCustom|>, or a criterion of
-% your own without needing to know what those weights mean. Since expansion
-% can make the sparse transition matrix much denser, test the method on a
-% representative subregion before applying it to a large map.
+% MCL clusters the weights produced by <gbcSoft.html |gbcSoft|>,
+% <gbcCustom.html |gbcCustom|>, or a criterion of your own without needing
+% to know what those weights mean. That makes it a tool for experimenting
+% with a criterion of your own. Since expansion can make the sparse
+% transition matrix much denser, test the method on a representative
+% subregion before applying it to a large map.
 
 %% References
 %
