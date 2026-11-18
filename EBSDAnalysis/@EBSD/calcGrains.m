@@ -70,6 +70,8 @@ function [grains,ebsd] = calcGrains(ebsd,varargin)
 %             relative to the threshold; below it they stay one grain
 %  soft     - [angle delta] soft threshold instead of a hard one
 %  fmc       - fast multiscale clustering method
+%  variational - jump at which a boundary pays for its length, the grains
+%             minimise boundary length against orientation jumps, see gbcVariational
 %  mcl       - Markovian clustering algorithm
 %  custom    - use a custom property for grain separation
 %

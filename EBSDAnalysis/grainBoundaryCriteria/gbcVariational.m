@@ -1,0 +1,318 @@
+classdef gbcVariational < grainBoundaryCriterion
+% gbcVariational  grains as the minimiser of boundary length against orientation jumps
+%
+% The grains minimise
+%
+%   E = length of the boundaries + sum over the uncut pairs of min((s/delta)^2,1/share)
+%
+% where s is the jump of the orientation between two neighbouring pixels
+% after an edge preserving smoothing. A boundary is drawn where the jump
+% across it exceeds delta, and it continues through weaker stretches as long
+% as share of the closed boundary jumps by delta. A boundary smeared over
+% several pixels counts once: consecutive jumps along a grid line that turn
+% the same way are summed up and placed on the pair in their middle.
+%
+% Like @gbcFMC this criterion labels the whole map at once, phase by phase,
+% and reports for every pair whether both pixels got the same label. It
+% works on square and hexagonal grids.
+%
+% Syntax
+%   grains = calcGrains(ebsd,'variational',1.5*degree)
+%   grains = calcGrains(ebsd,'variational',1.5*degree,'share',0.8)
+%   grains = calcGrains(smooth(ebsd,l1TVFilter),'variational',2*degree)
+%   gbc = gbcVariational(1.5*degree,'share',0.6)
+%
+% Input
+%  delta - jump at which a boundary pays for its length (1.5 degree)
+%
+% Options
+%  share    - least share of a closed boundary that jumps by delta, within (0.5,1] (0.6)
+%  minPixel - a smaller region joins the neighbour it loses least with (1)
+%
+% When to use it
+%
+% * boundaries smeared over one to three pixels, where a threshold finds two
+%   boundaries or none
+% * a threshold close to the orientation noise: delta may go down to three
+%   noise levels, and one delta serves maps of different noise
+%
+% On a map of little noise |'angle'| with |'closeInnerBoundary'| finds more
+% of the low angle boundaries of a subgrain structure, and a grain bent by
+% several degrees may be cut into terraces here. A measured map with
+% orientation noise is best denoised first, by smooth(ebsd,l1TVFilter); the
+% smoothing in here only measures the jumps. The time is that of
+% |'closeInnerBoundary'| on maps of a few hundred grains and several times
+% that on deformed maps, where the regions to split are large.
+%
+% See also
+% EBSD/calcGrains gbcAngle gbcFMC l1TVFilter
+
+properties
+  delta = 1.5*degree  % jump at which a boundary pays for its length
+  share = 0.6         % least share of a closed boundary that jumps by delta
+  minPixel = 1        % smaller regions join the neighbour they lose least with
+end
+
+methods
+
+  function obj = gbcVariational(varargin)
+    if nargin >= 1 && isnumeric(varargin{1}) && ~isempty(varargin{1})
+      obj.delta = varargin{1};
+    else
+      obj.delta = get_option(varargin,'variational',obj.delta,'double');
+    end
+    obj.share = get_option(varargin,'share',obj.share,'double');
+    obj.minPixel = get_option(varargin,'minPixel',obj.minPixel,'double');
+    assert(obj.share > 0.5 && obj.share <= 1,'gbcVariational:share', ...
+      'share has to be within (0.5,1], below it single pixels are cut out along every boundary');
+  end
+
+  function tf = evaluatesPairs(obj) %#ok<MANU>
+    % the minimiser labels the graph it is handed, a few diagonal pairs are no map
+    tf = false;
+  end
+
+  function tf = handlesMinPixel(obj) %#ok<MANU>
+    % a region below minPixel is merged where the functional loses least
+    tf = true;
+  end
+
+  function obj = setMinPixel(obj,minPixel)
+    obj.minPixel = minPixel;
+  end
+
+end
+
+methods (Access = protected)
+
+  function out = doEvaluate(obj,ebsd,i,j)
+
+    out = zeros(size(i));
+    phaseId = ebsd.phaseId;
+    pos = ebsd.rot2Plane * ebsd.pos;
+    xy = [pos.x(:) pos.y(:)];
+
+    for p = 1:numel(ebsd.phaseMap)
+
+      cs = ebsd.CSList(p);
+
+      % neighbouring cells with the same phase
+      ind = phaseId(i) == p & phaseId(j) == p;
+      if ~any(ind(:)), continue, end
+
+      if cs.isIndexed
+        out(ind) = sameGrain(quaternion(ebsd.rotations),cs,xy,i(ind),j(ind),obj);
+      else
+        out(ind) = 1;
+      end
+    end
+  end
+
+end
+
+end
+
+function same = sameGrain(q,cs,xy,i,j,obj)
+% do the two pixels of every pair lie in the same grain of the minimiser
+
+[id,~,ij] = unique([i(:); j(:)]);
+N = numel(id); P = numel(i);
+q = q(id); xy = double(xy(id,:));
+
+% every pair points into the upper half plane
+i = ij(1:P); j = ij(P+1:end);
+d = xy(j,:) - xy(i,:); h = min(vecnorm(d,2,2));
+flip = d(:,2) < -h/8 | (abs(d(:,2)) <= h/8 & d(:,1) < 0);
+[i(flip),j(flip)] = deal(j(flip),i(flip)); d(flip,:) = -d(flip,:);
+
+% misorientation vector of every pair
+t = double(log(project2FundamentalRegion(inv(q(i)).*q(j),cs)).xyz);
+
+% noise level of a pair, its squared length being chi square with three degrees of freedom
+sigma = max(median(vecnorm(t,2,2))/sqrt(2*2.366),1e-5);
+
+% edge preserving smoothing: every pixel moves towards its neighbours within c noise levels
+a = [i; j]; b = [j; i]; m = zeros(N,3);
+for c = 2 * 2.^(-(0:7)/2)
+  dm = [t; -t] + m(b,:) - m(a,:);
+  W = sparse(a,1:2*P,exp(-sum(dm.^2,2)/(2*(c*sigma)^2)),N,2*P);
+  m = m + (W*dm) ./ (full(sum(W,2)) + 1);
+end
+J = t + m(j,:) - m(i,:); s = vecnorm(J,2,2);
+
+% the grid directions are the frequent pair directions, sorted by angle
+[~,r,k] = unique(round(4*d/h),'rows'); n = accumarray(k,1);
+e = d(r(n >= max(n)/2),:); [~,o] = sort(atan2(e(:,2),e(:,1))); e = e(o,:); K = size(e,1);
+
+% k numbers the direction of every pair along the grid, a pair across filled pixels included
+[x,k] = min(abs(d*[e(:,2) -e(:,1)].'),[],2); k(x > h^2/8) = 0;
+e = [e; -e];
+
+% neighbour and pair of every pixel in every grid direction, the last row and P+1 standing for
+% none, the nearest written last
+[~,o] = sort(vecnorm(d,2,2),'descend'); on = o(k(o) > 0);
+nb = repmat(N+1,N+1,2*K); ps = repmat(P+1,N+1,2*K);
+ind = sub2ind(size(nb),[i(on); j(on)],[k(on); k(on)+K]);
+nb(ind) = [j(on); i(on)]; ps(ind) = [on; on];
+
+s = integrateRuns(s,J,q,cs,i,j,k,ps,obj.delta);
+
+% the stencil: the pairs, the sums of two neighbouring grid directions, on a square grid the knight moves
+paths = {[0 1]}; if K == 2, paths = {[0 1],[0 1 0],[1 0 1]}; end
+a = i; b = j; sb = s; cl = k; v = e(1:K,:); s1 = [s; 0];
+for path = paths
+  for kk = 1:K
+    pk = mod(kk + path{1} - 1,2*K) + 1;
+    [c1,m1] = walk(nb,ps,s1,pk); [c2,m2] = walk(nb,ps,s1,fliplr(pk));
+    c = min(c1,c2); ok = c <= N & c ~= (1:N).';
+    v = [v; sum(e(pk,:),1)]; %#ok<AGROW>
+    a = [a; find(ok)]; b = [b; c(ok)]; sb = [sb; max(m1(ok),m2(ok))]; %#ok<AGROW>
+    cl = [cl; repmat(size(v,1),nnz(ok),1)]; %#ok<AGROW>
+  end
+end
+
+% Cauchy-Crofton weights of the stencil, a pair off the grid directions counts as one along them
+[as,o] = sort(mod(atan2(v(:,2),v(:,1)),pi)); gap = diff([as; as(1)+pi]);
+w(o,1) = (gap + gap([end 1:end-1])) / 2;
+w = w .* abs(det(e(1:2,:))) ./ (2*h*vecnorm(v,2,2)); cl(cl == 0) = 1;
+
+% what cutting a bond changes E by
+c = w(cl) .* (1 - min((sb/obj.delta).^2,1/obj.share));
+
+% start from the pixels connected by small jumps, then merge and split while E falls
+L = conncomp(graph(i(s < obj.delta/2),j(s < obj.delta/2),[],N)).';
+for it = 1:4
+  L = mergeRegions(L,a,b,c,P,1);
+  [L,nSplit] = splitRegions(L,a,b,c,i,j,s,J,obj.delta);
+  if nSplit == 0, break; end
+end
+L = mergeRegions(L,a,b,c,P,obj.minPixel);
+
+same = L(i) == L(j);
+
+end
+
+function s = integrateRuns(s,J,q,cs,i,j,k,ps,delta)
+% consecutive pairs of a grid line that turn the same way are one boundary,
+% its jump is the length of their sum and sits on the pair in its middle
+
+P = numel(i); K = size(ps,2)/2; on = find(k > 0);
+s1 = [s; 0]; J1 = [J; 0 0 0];
+
+% the pair before along the line
+pr = repmat(P+1,P,1); pr(on) = ps(sub2ind(size(ps),i(on),k(on)+K));
+
+% the turn across both pairs, above 10 degree taken from the orientations
+in = [k > 0 & s > delta/2; false];
+both = find(in(1:P) & in(pr));
+turn = vecnorm(J(both,:) + J1(pr(both),:),2,2);
+big = max(s(both),s1(pr(both))) > 10*degree;
+turn(big) = angle(orientation(q(i(pr(both(big)))),cs),orientation(q(j(both(big))),cs));
+both = both(turn >= 0.9*(s(both) + s1(pr(both))));
+
+% number the runs from their first pair on, cum the jump summed up so far
+first = in(1:P); first(both) = false; f = find(first);
+next = zeros(P,1); next(pr(both)) = both;
+run = zeros(P,1); run(f) = 1:numel(f); cum = s;
+while ~isempty(f)
+  f = nonzeros(next(f));
+  run(f) = run(pr(f)); cum(f) = cum(pr(f)) + s(f);
+end
+
+r = find(run);
+R = sparse(run(r),1:numel(r),1);
+tot = vecnorm(R*J(r,:),2,2); half = R*s(r)/2;
+mid = cum(r) >= half(run(r)) & cum(r) - s(r) < half(run(r));
+s(r) = mid .* tot(run(r));
+
+end
+
+function [c,m] = walk(nb,ps,s1,path)
+% end pixel and largest jump of a path of grid directions from every pixel
+N1 = size(nb,1); c = (1:N1-1).'; m = zeros(N1-1,1);
+for k = path
+  m = max(m,s1(ps(c + (k-1)*N1)));
+  c = nb(c + (k-1)*N1);
+end
+end
+
+function L = mergeRegions(L,a,b,c,P,minPixel)
+% regions with a common pair merge while it lowers E: every region picks
+% the neighbour it gains most with, mutual picks merge. Then the regions
+% below minPixel join the neighbour they lose least with
+
+[~,~,L] = unique(L); n = max(L);
+cut = find(L(a) ~= L(b));
+A = sparse(L(a(cut)),L(b(cut)),c(cut),n,n); A = A + A.';
+cut = cut(cut <= P);
+D = sparse(L(a(cut)),L(b(cut)),1,n,n); D = D + D.';
+sz = accumarray(L,1);
+
+root = (1:n).';
+while true
+  [gain,best] = max(A .* (D > 0),[],2);
+  r = find(gain > 1e-9); r = r(best(best(r)) == r & r < best(r));
+  if isempty(r)
+    % sorted by gain the best neighbour of a small region is written last
+    [r,nb] = find(D); k = sz(r) < minPixel; r = r(k); nb = nb(k);
+    [~,o] = sort(full(A(sub2ind(size(A),r,nb))));
+    best = (1:size(A,1)).'; best(r(o)) = nb(o);
+    r = find(best(best) == (1:size(A,1)).' & (1:size(A,1)).' < best | sz(best) >= minPixel & sz < minPixel);
+    if isempty(r), break; end
+  end
+  map = (1:size(A,1)).'; map(r) = best(r); [~,~,map] = unique(map);
+  S = sparse(1:numel(map),map,1);
+  A = S.'*A*S; A = A - diag(diag(A));
+  D = S.'*D*S; D = D - diag(diag(D));
+  sz = S.'*sz; root = map(root);
+end
+L = root(L);
+
+end
+
+function [L,nSplit] = splitRegions(L,a,b,c,i,j,s,J,delta)
+% regions split along an open boundary: the strongest uncut pair of a region
+% and the uncut pairs jumping within 60 degree of it put their two pixels on
+% opposite sides, a minimal cut separates the sides, and it stays where E falls
+
+N = numel(L); nSplit = 0;
+U = J ./ vecnorm(J,2,2); tried = false(size(i));
+
+for round = 1:5
+
+  [~,~,L] = unique(L); nR = max(L);
+  r = find(L(i) == L(j) & s >= delta & ~tried);
+  if isempty(r), break; end
+
+  % sorted by jump the strongest pair of a region is written last
+  [~,o] = sort(s(r)); r = r(o);
+  seed = zeros(nR,1); seed(L(i(r))) = r;
+  al = sum(U(r,:) .* U(seed(L(i(r))),:),2);
+  r = r(abs(al) > 0.5); al = al(abs(al) > 0.5);
+  src = [i(r(al > 0)); j(r(al < 0))]; snk = [j(r(al > 0)); i(r(al < 0))];
+  both = intersect(src,snk); src = setdiff(src,both); snk = setdiff(snk,both);
+
+  % minimal cut within the regions that hold a seed
+  has = false(nR,1); has(L(src)) = true;
+  in = find(L(a) == L(b) & has(L(a)));
+  cap = max(c(in),1e-3);
+  G = sparse([a(in); b(in); repmat(N+1,size(src)); snk],[b(in); a(in); src; repmat(N+2,size(snk))], ...
+    [cap; cap; repmat(1e6,numel(src)+numel(snk),1)],N+2,N+2);
+  [~,~,side] = maxflow(digraph(G),N+1,N+2,'searchtrees');
+  side = side(side <= N);
+
+  % the pieces as regions
+  Ln = L; Ln(side) = Ln(side) + nR;
+  keep = Ln(i) == Ln(j);
+  Ln = conncomp(graph(i(keep),j(keep),[],N)).';
+
+  % what every split changes E by
+  in = in(Ln(a(in)) ~= Ln(b(in)));
+  ok = accumarray(L(a(in)),c(in),[nR 1]) < -1e-9;
+  tried(r(~ok(L(i(r))))) = true;
+  L(ok(L)) = Ln(ok(L)) + nR;
+  nSplit = nSplit + nnz(ok);
+
+end
+
+end

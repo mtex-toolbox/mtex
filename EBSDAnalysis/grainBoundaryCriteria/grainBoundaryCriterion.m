@@ -35,6 +35,7 @@ classdef (Abstract) grainBoundaryCriterion
 %  @gbcAngle    - threshold on the misorientation angle
 %  @gbcSoft     - a smooth transition instead of a threshold
 %  @gbcFMC      - fast multiscale clustering
+%  @gbcVariational - minimiser of boundary length against orientation jumps
 %  @gbcVariants - boundaries between variants of a parent grain
 %  @gbcCustom   - criterion given by a function handle
 %
@@ -168,6 +169,8 @@ methods (Static)
       gbc = getClass(varargin,'grainBoundaryCriterion',gbcFMC(varargin{:}));
     elseif check_option(varargin,'soft')
       gbc = getClass(varargin,'grainBoundaryCriterion',gbcSoft(varargin{:}));
+    elseif check_option(varargin,'variational')
+      gbc = getClass(varargin,'grainBoundaryCriterion',gbcVariational(varargin{:}));
     elseif check_option(varargin,'variants')
       gbc = getClass(varargin,'grainBoundaryCriterion',gbcVariants(varargin{:}));
     elseif check_option(varargin,'grainId')
