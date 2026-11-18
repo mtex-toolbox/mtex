@@ -236,9 +236,9 @@ hold off
 % quantity, and fast multiscale clustering when the lattice bends inside the
 % grains or the variational criterion when the boundaries are smeared over
 % several pixels, as in <GrainReconstructionDeformed.html Grain
-% Reconstruction in Deformed Microstructures>. In every case, repeat the reconstruction over
-% defensible nearby settings before treating a grain count or size
-% distribution as measured.
+% Reconstruction in Deformed Microstructures>. In every case, repeat the
+% reconstruction over defensible nearby settings before treating a grain
+% count or size distribution as measured.
 
 %% References
 %
@@ -257,9 +257,10 @@ hold off
 %
 % <GrainReconstructionDeformed.html Grain Reconstruction in Deformed
 % Microstructures> applies the threshold, the variational reconstruction
-% and fast multiscale clustering to a heavily deformed steel. The boundaries and the internal boundaries a
-% criterion draws are developed in <GrainBoundaries.html Grain Boundaries>
-% and <SubGrainBoundaries.html Subgrain Boundaries>.
+% and fast multiscale clustering to a heavily deformed steel. The
+% boundaries and the internal boundaries a criterion draws are developed in
+% <GrainBoundaries.html Grain Boundaries> and <SubGrainBoundaries.html
+% Subgrain Boundaries>.
 
 %#ok<*NASGU>
 %#ok<*ASGLU>
