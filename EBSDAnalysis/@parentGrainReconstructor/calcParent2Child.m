@@ -25,7 +25,7 @@ function job = calcParent2Child(job, varargin)
 %  c2c - consider only child to child misorientations
 %  p2c - consider only parent to child misorientations
 %  peakFitting - use peak fitting algorithm
-%  quantile  - consider only misorientation within this quantile to the current p2c guess (default 0.9)
+%  quantile  - consider only misorientation within this quantile to the current p2c guess (default 0.5)
 %  threshold - only consider misorientations that are within this threshold of the current parent to child OR guess
 %
 % References

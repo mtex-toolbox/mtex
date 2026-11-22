@@ -189,7 +189,7 @@ fitIter = mean(angle(mori,p2cIter)) ./ degree
 
 %%
 % The OR computed only from child-to-child misorientations fits the measured
-% parent-to-child rotations with a mean deviation of 2.50 degrees. It fits
+% parent-to-child rotations with a mean deviation of 2.52 degrees. It fits
 % about as well as the robust mean.
 %
 % This agreement is the important check before the OR is used for

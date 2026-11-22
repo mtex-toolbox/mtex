@@ -61,7 +61,7 @@ p2cGlobal
 close all
 histogram(fitGlobal./degree)
 hold on
-xline(quantile(fitGlobal,0.9)./degree,'--k','90% cutoff')
+xline(quantile(fitGlobal,0.5)./degree,'--k','50% cutoff')
 hold off
 xlabel('disorientation to the closest variant in degrees')
 ylabel('number of neighbouring grain pairs')
@@ -69,7 +69,7 @@ ylabel('number of neighbouring grain pairs')
 %%
 % Notice the main population at small residuals and the longer tail.
 % Not every neighbouring pair belongs to one former parent grain.
-% The default fit therefore uses the best 90 percent rather than allowing the
+% The default fit therefore uses the best half rather than allowing the
 % tail to pull an ordinary mean away from the main population.
 %
 % The |'quantile'| option changes that retained fraction.
@@ -88,17 +88,17 @@ localToGlobal = angle(p2cLocal,p2cGlobal)./degree
 
 %%
 % The printed value is the angular separation of the two fitted ORs.
-% The global solution is a good degree away from the KS-started local result
-% and gives the lower objective value.
+% On this map the scan returns the basin the KS-started fit reaches.
+% Local fits started from Nishiyama-Wassermann or Greninger-Trojano end 1.6
+% degrees away at a lower misfit, those from Pitsch and Bain at a higher one.
+% Basins this close lie within one cell of the 4 degree scan grid, so the
+% starting relationship can still decide between them.
 % That difference is not negligible when habit planes are computed from the
 % fitted relationship.
 %
-% Nishiyama-Wassermann, Pitsch, and Greninger-Trojano starting relationships
-% all reach the better basin on this map; Kurdjumov-Sachs does not.
-% The complete scan is therefore the default.
 % The supplied starting OR remains one candidate, so scanning cannot discard a
 % better local result.
-% It costs about two and a half times one local fit on this data.
+% It costs less than twice one local fit on this data.
 %
 % The scan is deterministic.
 % Its subsamples stride through an angle-sorted list instead of drawing at
@@ -173,7 +173,7 @@ omega = min(angle_outer(mori,c2c(isInformative)),[],2);
 %%
 % |calcParent2Child| minimises a trimmed chordal misfit.
 % It averages |1 - cos(omega)| over the best |quantile| fraction of the
-% observations, which is 90 percent by default.
+% observations, which is half of them by default.
 % This robust objective limits the influence of pairs from different parents.
 %
 % The misfit is unchanged when |p2c| is multiplied by child symmetry on the
@@ -241,8 +241,8 @@ norm(Aeven)
 %
 % Removing the identity operation gives |A = -I/23| for even occupancy.
 % Its convergence rate is therefore |1/23| per iteration.
-% On this map the variant occupancies range from 1.5 to 12 percent, and the
-% measured local rate is about 0.24 per iteration.
+% On this map the variant occupancies range from 0.3 to 19 percent, and the
+% spectral radius of |A| is about 0.26.
 %
 % The iteration stalls only if |A| has an eigenvalue with modulus one.
 % That requires every populated variant to share a common rotation axis.
@@ -274,15 +274,14 @@ norm(Aeven)
 % move that conjugate pair towards zero.
 % Damping treats oscillation along a direction, not rotation between directions.
 %
-% On this map the eigenvalues are |-0.238|, |-0.099|, and |0.021|.
-% Theory predicts that |alpha = 0.11| would roughly halve the asymptotic rate.
+% On this map the eigenvalues are |-0.257|, |-0.030|, and |-0.011|.
+% Theory predicts that |alpha = 0.13| would more than halve the asymptotic rate.
 % Measured from several starting points, however, no tested damping shortened
 % the fit.
-% Undamped fits needed 12, 23, and 18 iterations.
-% With |alpha = 1/24| they needed 13, 24, and 19 iterations.
-% With |alpha = 1/4| they needed 15, 22, and at least 25 iterations.
-% The middle |alpha = 1/4| fit had not converged at the iteration cap.
-% All runs stopped at the same misfit.
+% Undamped fits needed 15, 4, and 18 iterations.
+% With |alpha = 1/24| they needed 15, 5, and 19 iterations.
+% With |alpha = 1/4| they needed 19, 6, and 23 iterations.
+% Each start reached the same misfit with every damping.
 %
 % The asymptotic rate governs only the final digits.
 % Early iterations are dominated by changing variant assignments and changing

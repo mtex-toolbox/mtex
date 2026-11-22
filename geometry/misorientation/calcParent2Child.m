@@ -26,7 +26,7 @@ function [p2c, omega] = calcParent2Child(mori,p2c,varargin)
 % Options
 %  local        - iterate from p2c0 only, skipping the fundamental zone scan
 %  maxIteration - maximum number of iterations (default - 30)
-%  quantile     - fraction of the misorientations the fit is based on (default 0.9)
+%  quantile     - fraction of the misorientations the fit is based on (default 0.5)
 %  threshold    - misorientations misfitting by more are treated as outliers (default - inf)
 %  maxSample    - fit on at most this many misorientations (default - 50000)
 %  searchResolution - grid resolution of the global scan (default - 4*degree)
@@ -46,7 +46,7 @@ function [p2c, omega] = calcParent2Child(mori,p2c,varargin)
 if isa(mori.SS, 'specimenSymmetry'), mori = inv(mori(:,1)) .* mori(:,2); end
 
 threshold = get_option(varargin,'threshold',inf);
-quant = get_option(varargin,'quantile',0.9);
+quant = get_option(varargin,'quantile',0.5);
 maxIt = get_option(varargin,'maxIteration',30);
 
 % outliers are capped, not dropped, so that the misfit stays a function of p2c alone

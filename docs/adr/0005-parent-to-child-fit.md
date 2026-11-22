@@ -63,7 +63,7 @@ For observed misorientations `m_1 ... m_N` define the residual
 
 Not every neighbouring grain pair comes from a common parent, so the fit has to be robust.
 MTEX uses a **fixed-count trimmed loss**: with keep-fraction `q` (the `quantile` option,
-default 0.9) and `h = ceil(q N)`,
+default 0.5, see below) and `h = ceil(q N)`,
 
     F(p) = sum over the h smallest of  r_i(p),      r_i = 1 - cos omega_i
 
@@ -91,6 +91,40 @@ The third is the literal transcription of the informal description of what the f
 c2c variant. With `MDF` the kernel density of the observations at halfwidth `psi`, the sum
 counts, softly, how many observations sit within `psi` of a variant, and as `psi` goes to
 zero it becomes the inlier count. It is the cheap surrogate used for the global search.
+
+## Choosing the quantile
+
+A trimmed fit survives a share of at most `1 - q` observations that the model does not explain,
+and child pairs that the true relationship does not explain are common: pairs across a parent
+boundary, child grains straddling one, misindexed grains, inliers scattered by more than a few
+degrees. On four measured pairs of a hot and a transformed map, with the parents known, 48 % to
+58 % of the pairs above 5 degree lie within 3 degree of the measured relationship.
+
+When `q` exceeds that share, the trimmed set at the true relationship holds pairs that no
+relationship explains. Their chordal residual is 25 to 100 times that of an inlier, so they
+decide `F`, and its minimiser moves to a relationship that fits arbitrary misorientations
+better: by 1.6 degree on the SA-540 map of Collins et al., or into a separate basin 25 to 31
+degree away, whose 23 c2c variants spread evenly over the misorientation space instead of
+clustering at 5 to 20 and 50 to 60 degree, on the AerMet 100 map of Taylor et al. and on
+simulated maps with exact inliers. There the variant set fits a random misorientation to about
+6 degree in the median, the true one to 10 to 13 degree. That basin is the minimum of `F`, so the
+global scan finds it.
+
+The default is `q = 0.5`, the largest breakdown a trimmed fit can have. Between 0.4 and 0.7 the
+fit on these maps changes by a few tenths of a degree and lies 0.16 to 0.87 degree from the
+measured relationship. Below that the trimmed set is small enough to have many local minima,
+one for every subset that happens to fit some relationship, and the iteration settles in one.
+At 0.5 the basins of `F` also lie closer together than the 4 degree grid of the scan resolves:
+on `mtexdata martensite` the fits started from Nishiyama-Wassermann and Greninger-Trojano reach
+a lower misfit 1.6 degree from the scan's answer, and on Taylor et al.'s continuous cooling
+bainite the scan answers 0.87 degree from the measured relationship where a basin of lower
+misfit lies 0.15 degree from it.
+
+No quantile helps where the pairs do not determine the relationship. A noise-free
+Nishiyama-Wassermann map shows only its 11 c2c misorientations; a relationship 26 degree away
+reproduces three quarters of the pairs inside a parent exactly, and Kurdjumov-Sachs two fifths.
+
+The measurements in the sections below were taken at `q = 0.9`.
 
 ## The algorithm is a trimmed fixed-point iteration
 

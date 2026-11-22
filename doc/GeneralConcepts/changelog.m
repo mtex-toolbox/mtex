@@ -175,6 +175,11 @@
 % grains can change by a few
 % * the options |'extrapolate'| and |'gridify'| of |fill| are gone. Use
 % |fill(ebsd).gridify| for a gridded result
+% * <calcParent2Child.html |calcParent2Child|> fits the orientation
+% relationship to the best half of the child to child misorientations. On
+% maps with small parent grains it lies closer to the measured relationship,
+% on |mtexdata martensite| it moves by 1.8 degree. |'quantile',0.9| gives
+% the previous fit
 % * <EBSD.findByLocation.html |findByLocation|> returns one index per
 % coordinate, in input order, and 0 outside the map
 % * |calcGrains| removes quadruple points and fills pores inside a grain by

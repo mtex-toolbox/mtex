@@ -239,6 +239,19 @@ including 6.1 have one combined list there and no entry here.
   without a grain, `spatialDecompositionGrid` with a single corridor cell closed at a
   smaller radius (`'mcl'` on T1_noisy_noise15), `closeInnerBoundary` with a grain of a
   single closed or inner-boundary face (T1_noisy_base at 0.5 degree)
+- `calcParent2Child` fits the orientation relationship to the best half of the child to
+  child misorientations, `'quantile'` 0.5. At 0.9 the trimmed set holds pairs no
+  relationship explains wherever fewer than 90 % fit - 48 to 58 % lie within 3 degree on
+  four measured pairs of a hot and a transformed map - and they move the minimum of the
+  objective: 1.6 degree off the relationship of the true parents on Collins et al.'s
+  SA-540, 2.9 degree on Taylor et al.'s continuous cooling bainite, and 25 degree on their
+  AerMet 100, into a basin whose variants spread evenly over the misorientation space. At
+  0.5 the fits lie 0.16 to 0.87 degree from the measured relationships and move by tenths
+  of a degree between 0.4 and 0.7; martensite moves by 1.8 degree, and on alphaBetaTitanium
+  both lie within 0.5 degree of the relationship of the retained beta. The scan does not
+  separate basins closer than its 4 degree grid, which at 0.5 leaves the fit 0.87 instead
+  of 0.15 degree off on the bainite. `docs/adr/0005-parent-to-child-fit.md`, Choosing the
+  quantile
 
 ### Grain Boundaries
 
