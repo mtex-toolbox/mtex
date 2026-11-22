@@ -111,14 +111,14 @@ simulated maps with exact inliers. There the variant set fits a random misorient
 global scan finds it.
 
 The default is `q = 0.5`, the largest breakdown a trimmed fit can have. Between 0.4 and 0.7 the
-fit on these maps changes by a few tenths of a degree and lies 0.16 to 0.87 degree from the
-measured relationship. Below that the trimmed set is small enough to have many local minima,
-one for every subset that happens to fit some relationship, and the iteration settles in one.
-At 0.5 the basins of `F` also lie closer together than the 4 degree grid of the scan resolves:
-on `mtexdata martensite` the fits started from Nishiyama-Wassermann and Greninger-Trojano reach
-a lower misfit 1.6 degree from the scan's answer, and on Taylor et al.'s continuous cooling
-bainite the scan answers 0.87 degree from the measured relationship where a basin of lower
-misfit lies 0.15 degree from it.
+fit on these maps changes by a few tenths of a degree, and at 0.5 it lies 0.15 to 0.37 degree
+from the measured relationship. Below that the trimmed set is small enough to have many local
+minima, one for every subset that happens to fit some relationship, and the iteration settles in
+one. At 0.5 the basins of `F` also lie closer together than the 4 degree grid of the scan: on
+`mtexdata martensite` one basin holds Kurdjumov-Sachs and a deeper one lies 1.6 degree from it,
+3.8 degree from Kurdjumov-Sachs, and on Taylor et al.'s continuous cooling bainite basins lie
+0.87 and 0.15 degree from the measured relationship. The scan resolves them by the way it picks
+and refines its candidates, below.
 
 No quantile helps where the pairs do not determine the relationship. A noise-free
 Nishiyama-Wassermann map shows only its 11 c2c misorientations; a relationship 26 degree away
@@ -317,12 +317,20 @@ the right tool for a one-off validation study, not for every call.
 
 What `calcParent2Child(...,'global')` actually does is the first of the three: scan an
 `equispacedSO3Grid` over the fundamental zone at `searchResolution` (4 degree by default),
-scoring each point against a 3000-pair subsample; keep the best `numLocal` candidates that
-are more than one grid spacing apart, so the same basin is not fitted five times; run the
-iteration from each; and pick the winner by **one** functional on **all** observations — the
-same trimmed chordal misfit the iteration itself descends. The starting orientation becomes
-one more candidate rather than the thing that decides the answer. The Lipschitz certificate
-is not run per call; it is the tool for a one-off validation study.
+scoring each point against a `scanSample` subsample; keep the best `numLocal` grid points that
+are more than one grid spacing apart from each other, so the same basin is not fitted five
+times; run the iteration from each and from the starting orientation on a 3000-pair subsample;
+refine the two with the lowest misfit on **all** observations and pick the winner by **one**
+functional — the same trimmed chordal misfit the iteration itself descends. The starting
+orientation becomes one more candidate rather than the thing that decides the answer. The
+Lipschitz certificate is not run per call; it is the tool for a one-off validation study.
+
+The grid points are not kept apart from the starting orientation. Its basin may lie next to a
+deeper one, as on `mtexdata martensite` at `q = 0.5`: the deeper basin lies 3.8 degree from
+Kurdjumov-Sachs, closer than one grid spacing, and the scan reaches it only from grid points
+that near the start. Two candidates are refined because the subsample moves each basin's minimum by a different amount: on one
+measured pair the starting orientation's basin scores 1.939 degree after the subsample fit
+and 1.889 after the refinement, a neighbouring basin 1.934 and 1.933.
 
 ## What simulated data says
 
@@ -393,9 +401,8 @@ The cost had to come down, and it did: three changes took the martensite global 
 to about 13 s, against 5 s for the plain local fit — a factor of 2.5, not 20. The scan ranks
 basins on 250 misorientations rather than 3000, which changes no answer on any case tested
 (125 does: Burgers moves by 0.06 degree, so 250 is the floor); candidates are *iterated* on a
-3000 pair subsample and only *scored* on all the data, with the caller refining the winner on
-everything; and the scan conjugates the parent group directly instead of calling `variants`
-per grid point. The scan is work bound in `angle_outer`, not overhead bound, so blocking the
+3000 pair subsample and only the best two are refined on all the data; and the scan conjugates
+the parent group directly instead of calling `variants` per grid point. The scan is work bound in `angle_outer`, not overhead bound, so blocking the
 grid buys nothing beyond bounding memory — the only real levers are fewer misorientations,
 fewer grid points and fewer symmetry operations.
 

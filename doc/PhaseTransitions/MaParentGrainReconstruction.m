@@ -85,7 +85,7 @@ hold off
 
 %%
 % The fitted OR is 2 degrees from the ideal Nishiyama-Wassermann OR.
-% Its first misfit quintile is 1.2 degrees, rather than 2.3 degrees.
+% Its first misfit quintile is 1.1 degrees, rather than 2.3 degrees.
 % The fitted histogram is therefore shifted towards smaller disorientations.
 %
 % The earlier version of this page said that |calcParent2Child| stored these
@@ -183,8 +183,8 @@ plot(job.parentGrains,'ipfz')
 
 %%
 % The map contains transformed parent fragments rather than final parent
-% grain footprints. The strict vote transforms 15,726 child grains,
-% leaving 145 child grains that occupy 0.99% of the indexed area.
+% grain footprints. The strict vote transforms 15,802 child grains,
+% leaving 69 child grains that occupy 0.55% of the indexed area.
 % A manual alternative is
 % <parentGrainReconstructor.selectInteractive.html |selectInteractive|>:
 %
@@ -211,7 +211,7 @@ plot(job.parentGrains,'ipfz')
 % Earlier versions passed |'tortuosity'| to |calcGBVotes| as well.
 % That function also has no such option, so it had no effect.
 % The new parent fragments fill much of the space left by the strict vote.
-% It leaves 62 child grains, occupying 0.086% of the indexed area.
+% It leaves 44 child grains, occupying 0.056% of the indexed area.
 
 %% Merge compatible parent fragments
 %
@@ -294,7 +294,7 @@ hold off
 
 %%
 % The printed |selectedParentId| is the ID of this grain in the current
-% segmentation, 420 in this run. IDs are not fixed across releases, which is
+% segmentation, 290 in this run. IDs are not fixed across releases, which is
 % why the grain is looked up by location.
 % The child-grain mosaic exactly fills the selected parent outline.
 

@@ -67,7 +67,7 @@ changeFromKS = angle(initialP2C,job.p2c) ./ degree
 % <parentGrainReconstructor.calcParent2Child.html |calcParent2Child|> uses
 % the iterative method of Nyyssönen and co-workers.
 % It assumes that most measured boundaries are child-to-child boundaries.
-% The first fit quintile is 0.965 degrees and the change from KS is 3.907
+% The first fit quintile is 0.963 degrees and the change from KS is 3.922
 % degrees. The 1.8-degree value in the displayed summary is the distance to
 % the closest rounded ideal OR, a different quantity.
 %
@@ -100,8 +100,8 @@ graphWeightQuantiles = quantile(graphWeights,[0.1 0.5 0.9])
 
 %%
 % The printed count is the number of weighted neighbour relations retained
-% by the graph: 24,590 in this run. Its 10th, 50th, and 90th weight
-% percentiles are 0.2094, 0.8862, and 0.9775.
+% by the graph: 24,587 in this run. Its 10th, 50th, and 90th weight
+% percentiles are 0.2096, 0.8866, and 0.9776.
 
 %% Read the graph on the map
 %
@@ -131,7 +131,7 @@ job.clusterGraph('inflationPower',1.6)
 
 %%
 % The displayed graph summary gives clustered grains, component count, and
-% single-grain components. Here 9,144 grains form 394 components and 37
+% single-grain components. Here 9,144 grains form 397 components and 37
 % components contain only one grain. These are hypotheses, not yet accepted
 % parent grains.
 
@@ -183,7 +183,7 @@ plot(job.parentGrains,'ipfz')
 %%
 % <parentGrainReconstructor.revert.html |revert|> restores the measured child
 % phase and orientation for the rejected grains.
-% The criteria flag 752 grains, and 751 child grains remain after the
+% The criteria flag 778 grains, and 777 child grains remain after the
 % call.
 % Called without an argument, |job.revert| undoes the entire reconstruction.
 % That full reset is useful when comparing graph parameters.
@@ -207,7 +207,7 @@ plot(job.parentGrains,'ipfz')
 
 %%
 % The printed sequence should decrease as the reconstructed neighbourhood
-% expands. It is 457, 272, and 131 child grains in this run.
+% expands. It is 469, 272, and 131 child grains in this run.
 % The final map fills most rejected regions without accepting their original
 % weak graph assignments.
 
@@ -288,8 +288,8 @@ pixelFitQuantiles = quantile(pixelFit(~isnan(pixelFit)),[0.5 0.9 0.99])
 
 %%
 % The printed fit quantiles are the compact numerical check for this graph
-% reconstruction. The median, 90th, and 99th percentiles are 1.784, 3.667,
-% and 6.713 degrees. Low values mean the measured child pixels agree with
+% reconstruction. The median, 90th, and 99th percentiles are 1.784, 3.668,
+% and 6.728 degrees. Low values mean the measured child pixels agree with
 % their assigned parent orientation.
 %
 % To fill remaining notIndexed or not reconstructed pixels, the earlier page

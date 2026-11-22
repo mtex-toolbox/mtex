@@ -246,12 +246,16 @@ including 6.1 have one combined list there and no entry here.
   objective: 1.6 degree off the relationship of the true parents on Collins et al.'s
   SA-540, 2.9 degree on Taylor et al.'s continuous cooling bainite, and 25 degree on their
   AerMet 100, into a basin whose variants spread evenly over the misorientation space. At
-  0.5 the fits lie 0.16 to 0.87 degree from the measured relationships and move by tenths
-  of a degree between 0.4 and 0.7; martensite moves by 1.8 degree, and on alphaBetaTitanium
-  both lie within 0.5 degree of the relationship of the retained beta. The scan does not
-  separate basins closer than its 4 degree grid, which at 0.5 leaves the fit 0.87 instead
-  of 0.15 degree off on the bainite. `docs/adr/0005-parent-to-child-fit.md`, Choosing the
-  quantile
+  0.5 the fits lie 0.15 to 0.37 degree from the measured relationships and move by tenths
+  of a degree between 0.4 and 0.7; martensite moves by 0.6 degree, and on alphaBetaTitanium
+  the fit lies 0.33 degree from the relationship of the retained beta.
+  `docs/adr/0005-parent-to-child-fit.md`, Choosing the quantile
+- the global scan of `calcParent2Child` keeps grid candidates next to the starting
+  relationship and refines the best two candidates on all the data before choosing, so it
+  finds basins closer than its 4 degree grid: on `mtexdata martensite` at 0.5 a misfit of
+  1.31 instead of 1.59 degree, 3.8 degree from Kurdjumov-Sachs, and on Taylor et al.'s
+  bainite 0.15 instead of 0.87 degree from the measured relationship. The global fit
+  takes 1.4 to 1.7 times as long
 
 ### Grain Boundaries
 

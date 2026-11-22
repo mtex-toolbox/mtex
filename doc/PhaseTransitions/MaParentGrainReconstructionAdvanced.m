@@ -66,9 +66,9 @@ boundaryFitQuantiles = quantile(boundaryFit./degree,...
 %%
 % <calcParent2Child.html |calcParent2Child|> assumes that most retained pairs
 % are child-to-child boundaries. It adjusts the OR to reduce their mismatch
-% from theoretical child-to-child misorientations. The fitted OR is 4.168
-% degrees from KS. Its 20th, 40th, 60th, and 80th fit percentiles are 1.021,
-% 1.417, 2.019, and 4.394 degrees.
+% from theoretical child-to-child misorientations. The fitted OR is 4.337
+% degrees from KS. Its 20th, 40th, 60th, and 80th fit percentiles are 1.018,
+% 1.421, 2.069, and 4.463 degrees.
 
 close all
 histogram(boundaryFit./degree)
@@ -139,8 +139,8 @@ boundaryA = sparse(grainPairs(:,1),grainPairs(:,2),...
   boundaryProbability,length(grains),length(grains));
 
 %%
-% The 10th, 50th, and 90th similarity percentiles are 0, 0.7354, and
-% 0.9895. The zero-valued low tail corresponds to badly fitting pairs that
+% The 10th, 50th, and 90th similarity percentiles are 0, 0.7167, and
+% 0.9890. The zero-valued low tail corresponds to badly fitting pairs that
 % should not bind a component.
 
 %% Cluster the boundary graph
@@ -178,7 +178,7 @@ plot(boundaryParentGrains.boundary,'lineWidth',2,...
 hold off
 
 %%
-% The graph produces 473 candidate components, shown by the double outlines.
+% The graph produces 486 candidate components, shown by the double outlines.
 % The components need not have their final size because similarly oriented
 % neighbours can be merged after parent orientations are fitted.
 
@@ -221,7 +221,7 @@ boundaryParentGrains = boundaryParentGrains.update;
 % Accepted components have changed from bcc child phase to fcc parent phase.
 % A 4-degree merge combines neighbouring fcc components with similar
 % orientations and returns a second ID mapping.
-% Of the 473 components, 235 pass the child-count and 5-degree fit tests.
+% Of the 486 components, 236 pass the child-count and 5-degree fit tests.
 
 numParentsBeforeOrientationMerge = ...
   length(boundaryParentGrains('Iron fcc'))
@@ -241,7 +241,7 @@ plot(boundaryParentGrains('Iron fcc'),...
   'figSize','large')
 
 %%
-% The orientation merge reduces 235 accepted components to 161 fcc parent
+% The orientation merge reduces 236 accepted components to 159 fcc parent
 % grains. Their colours identify the reconstructed parent orientations.
 % Neighbours with similar colours have coalesced into larger footprints.
 
@@ -331,8 +331,8 @@ mtexColorbar('title','fit (degrees)')
 setColorRange([0,5])
 
 %%
-% The median pixel fit is 1.451 degrees, 90% are below 3.331 degrees, and 99%
-% are below 11.525 degrees. Low values indicate agreement between a
+% The median pixel fit is 1.492 degrees, 90% are below 3.344 degrees, and 99%
+% are below 10.999 degrees. Low values indicate agreement between a
 % martensite pixel and the variant predicted from its austenite grain.
 
 %% Denoise and fill missing sites
@@ -398,8 +398,8 @@ mtexColorMap('LaboTeX')
 mtexColorbar('title','triple-point fit (degrees)')
 
 %%
-% The 20th, 40th, 60th, and 80th triple-point fit percentiles are 1.679,
-% 2.183, 3.147, and 7.368 degrees. Large-fit points often join into parent
+% The 20th, 40th, 60th, and 80th triple-point fit percentiles are 1.678,
+% 2.242, 3.246, and 7.433 degrees. Large-fit points often join into parent
 % outlines. Low-fit points support removing all three child boundaries.
 
 %% Build and cluster the triple-point similarity matrix
@@ -441,7 +441,7 @@ hold off
 
 %%
 % The triple-point probability has 10th, 50th, and 90th percentiles of 0,
-% 0.7348, and 0.9878. Clustering produces 683 candidate parent footprints.
+% 0.6987, and 0.9880. Clustering produces 693 candidate parent footprints.
 % Their outlines are shown above.
 % At this stage they still carry child orientations and phases.
 % Fit their common parent orientations, reject weak components, remap the

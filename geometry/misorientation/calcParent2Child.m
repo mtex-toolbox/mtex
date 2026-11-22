@@ -137,8 +137,7 @@ nBasin = get_option(varargin,'numLocal',5);
 sub = subSample(mori,get_option(varargin,'scanSample',250));
 hSub = max(1,ceil(h / length(mori) * length(sub)));
 
-g = orientation(equispacedSO3Grid(p2c.CS,p2c.SS,'resolution',res));
-g = [p2c; reshape(g,[],1)];
+g = reshape(orientation(equispacedSO3Grid(p2c.CS,p2c.SS,'resolution',res)),[],1);
 
 % conjugating the parent group directly avoids a variants call per grid point - the
 % duplicates that variants would remove cannot change a minimum over the variants
@@ -162,23 +161,34 @@ for a = 1:block:length(g)
 
 end
 
-% always fit from p2c0 too, so that the search can never do worse than 'local'
-% then the best grid basins, well separated so that one is not fitted twice
+% the best grid basins, separated from each other but not from p2c0, whose basin may
+% lie next to a deeper one
 [~,order] = sort(fit);
-seed = p2c;
+seed = g(order(1));
 for j = order(:).'
-  if length(seed) >= nBasin + 1, break; end
+  if length(seed) >= nBasin, break; end
   if min(angle(seed,g(j))) > res, seed = [seed; g(j)]; end %#ok<AGROW>
 end
 
-% iterating a candidate only has to reach its basin, so it may use a subsample - but
-% every candidate is scored on all the data, and the caller refines the winner there
+% always fit from p2c0 too
+seed = [p2c; seed];
+
+% iterating a candidate only has to reach its basin, so it may use a subsample
 opt = [varargin,{'local','silent'}];
 pSub = subSample(mori,3000);
 
-best = inf;
+fit = zeros(size(seed));
 for j = 1:length(seed)
-  pj = calcParent2Child(pSub,seed(j),opt{:});
+  seed(j) = calcParent2Child(pSub,seed(j),opt{:});
+  s = misfit(mori,seed(j),h,tau); fit(j) = s.fit;
+end
+
+% the subsample moves the basins' minima by different amounts, so the two best
+% candidates are refined on all the data before one is chosen
+[~,order] = sort(fit);
+best = inf;
+for j = reshape(order(1:min(2,end)),1,[])
+  pj = calcParent2Child(mori,seed(j),opt{:});
   s = misfit(mori,pj,h,tau);
   if s.fit < best, best = s.fit; p2c = pj; end
 end

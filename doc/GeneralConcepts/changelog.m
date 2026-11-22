@@ -178,8 +178,11 @@
 % * <calcParent2Child.html |calcParent2Child|> fits the orientation
 % relationship to the best half of the child to child misorientations. On
 % maps with small parent grains it lies closer to the measured relationship,
-% on |mtexdata martensite| it moves by 1.8 degree. |'quantile',0.9| gives
-% the previous fit
+% on |mtexdata martensite| it moves by 0.6 degree. |'quantile',0.9| restores
+% the previous objective
+% * the global scan of <calcParent2Child.html |calcParent2Child|> finds
+% minima that lie closer together than its grid, at 1.4 to 1.7 times the
+% run time
 % * <EBSD.findByLocation.html |findByLocation|> returns one index per
 % coordinate, in input order, and 0 outside the map
 % * |calcGrains| removes quadruple points and fills pores inside a grain by

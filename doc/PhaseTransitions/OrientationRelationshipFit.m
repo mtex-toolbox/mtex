@@ -88,17 +88,15 @@ localToGlobal = angle(p2cLocal,p2cGlobal)./degree
 
 %%
 % The printed value is the angular separation of the two fitted ORs.
-% On this map the scan returns the basin the KS-started fit reaches.
-% Local fits started from Nishiyama-Wassermann or Greninger-Trojano end 1.6
-% degrees away at a lower misfit, those from Pitsch and Bain at a higher one.
-% Basins this close lie within one cell of the 4 degree scan grid, so the
-% starting relationship can still decide between them.
+% The KS-started fit stops in a basin of higher misfit, 1.6 degrees from the
+% global one.
+% Local fits started from Nishiyama-Wassermann or Greninger-Trojano reach the
+% global fit, those from Pitsch and Bain stop 5 to 7 degrees away.
 % That difference is not negligible when habit planes are computed from the
 % fitted relationship.
 %
-% The supplied starting OR remains one candidate, so scanning cannot discard a
-% better local result.
-% It costs less than twice one local fit on this data.
+% The supplied starting OR remains one candidate of the scan.
+% On this data the scan costs a little more than twice one local fit.
 %
 % The scan is deterministic.
 % Its subsamples stride through an angle-sorted list instead of drawing at
@@ -241,8 +239,8 @@ norm(Aeven)
 %
 % Removing the identity operation gives |A = -I/23| for even occupancy.
 % Its convergence rate is therefore |1/23| per iteration.
-% On this map the variant occupancies range from 0.3 to 19 percent, and the
-% spectral radius of |A| is about 0.26.
+% On this map the variant occupancies range from below 0.1 to 15.5 percent.
+% The spectral radius of |A| is about 0.26.
 %
 % The iteration stalls only if |A| has an eigenvalue with modulus one.
 % That requires every populated variant to share a common rotation axis.
@@ -274,7 +272,7 @@ norm(Aeven)
 % move that conjugate pair towards zero.
 % Damping treats oscillation along a direction, not rotation between directions.
 %
-% On this map the eigenvalues are |-0.257|, |-0.030|, and |-0.011|.
+% On this map the eigenvalues are |-0.256|, |-0.054|, and |0.005|.
 % Theory predicts that |alpha = 0.13| would more than halve the asymptotic rate.
 % Measured from several starting points, however, no tested damping shortened
 % the fit.
