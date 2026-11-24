@@ -26,7 +26,7 @@ grains = smoothBoundary(grains)
 
 plot(ebsd('Iron bcc'),'ipfz','figSize','large')
 hold on
-plot(grains.boundary,'lineWidth',2)
+plot(grains.boundary)
 hold off
 
 %% Fit the orientation relationship
@@ -71,15 +71,15 @@ numFamilies = numel(job.familyHost)
 childGrains = job.grains(job.isChild);
 family = job.familyId(job.isChild);
 
-plot(childGrains,job.familyHost(family),'figSize','large','noBoundary')
+plot(childGrains,job.familyHost(family),'figSize','large')
 
 familyOf = zeros(max(job.grains.id),1);
 familyOf(childGrains.id) = family;
 gB = childGrains.boundary(job.csChild.mineral,job.csChild.mineral);
-isFamilyBoundary = familyOf(gB.grainId(:,1)) ~= familyOf(gB.grainId(:,2));
+gB = gB(familyOf(gB.grainId(:,1)) ~= familyOf(gB.grainId(:,2)));
 
 hold on
-plot(gB(isFamilyBoundary),'lineWidth',2)
+plot(gB,'lineWidth',2,'lineColor','w')
 hold off
 
 %%
@@ -117,7 +117,7 @@ k = job.familyScale
 
 job.calcTwinsFromEnergy
 
-plot(job.parentGrains,job.parentGrains.meanOrientation,'figSize','large')
+plot(job.parentGrains,'ipfz','figSize','large')
 
 %%
 % Every transformed child grain keeps its own parent orientation, so the
@@ -128,14 +128,15 @@ plot(job.parentGrains,job.parentGrains.meanOrientation,'figSize','large')
 
 %% Merge the host and twin domains
 %
-% <parentGrainReconstructor.mergeDomains.html |mergeDomains|> merges
+% <parentGrainReconstructor.mergeSimilar.html |mergeSimilar|> merges
 % neighbouring grains of one family on the same member into one domain.
 % The orientation of a domain is the mean of the orientations of its grains.
 
-job.mergeDomains
+job.mergeSimilar
 
-parentGrains = job.parentGrains;
-plot(parentGrains,parentGrains.meanOrientation,'figSize','large')
+parentGrains = smoothBoundary(job.parentGrains);
+
+plot(parentGrains,'ipfz','figSize','large')
 
 %%
 % Each colour is one parent domain.

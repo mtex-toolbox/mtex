@@ -20,7 +20,7 @@ function job = calcTwinsFromEnergy(job,varargin)
 % Syntax
 %   job.calcParentFromEnergy
 %   job.calcTwinsFromEnergy
-%   job.mergeDomains
+%   job.mergeSimilar
 %
 %   job.calcTwinsFromEnergy('twinBoundaryCost',[0.25 8],'traceTolerance',20*degree)
 %
@@ -40,7 +40,7 @@ function job = calcTwinsFromEnergy(job,varargin)
 %  scale            - k (default job.familyScale)
 %
 % See also
-% parentGrainReconstructor.calcParentFromEnergy parentGrainReconstructor.mergeDomains
+% parentGrainReconstructor.calcParentFromEnergy parentGrainReconstructor.mergeSimilar
 %
 
 assert(~isempty(job.familyId),'You need to compute families first, see calcParentFromEnergy!');
