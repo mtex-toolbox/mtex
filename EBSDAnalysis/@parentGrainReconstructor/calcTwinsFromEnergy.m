@@ -12,13 +12,15 @@ function job = calcTwinsFromEnergy(job,varargin)
 % length of their common boundary. Where a host child meets a child of the twin on plane
 % m along a boundary within traceTolerance of the trace of that {111} plane, and the plane is
 % inclined by 30 degree or more to the section, lambda_ij is the first value of
-% twinBoundaryCost, otherwise the second. Every child grain is then transformed to its member and
-% the child grains are merged into the host and twin domains. The host of a family becomes the
-% member holding the most area.
+% twinBoundaryCost, otherwise the second. The host of a family becomes the member holding the most
+% area. Every child grain is then transformed, as by calcParentFromVote, to the parent orientation
+% its own variant of the OR nearest its member predicts, so that the spread of the parent
+% orientation within a domain remains visible.
 %
 % Syntax
 %   job.calcParentFromEnergy
 %   job.calcTwinsFromEnergy
+%   job.mergeDomains
 %
 %   job.calcTwinsFromEnergy('twinBoundaryCost',[0.25 8],'traceTolerance',20*degree)
 %
@@ -26,11 +28,10 @@ function job = calcTwinsFromEnergy(job,varargin)
 %  job - @parentGrainReconstructor
 %
 % Output
-%  job.grains   - the host and twin domains as parent grains
-%  job.mergeId  - connects job.grainsPrior -> job.grains
-%  job.familyId   - family of every grain of job.grains, 0 for the grains outside the families
+%  job.grains     - the child grains transformed to parent grains
 %  job.familyHost - the member of every family holding the most area
-%  job.grains.twinId - 0 the host, 1-4 the twin on that {111} plane, 5 a twin of a twin, NaN outside the families
+%  job.grains.twinId - 0 the host, 1-4 the twin on that {111} plane, 5-16 a twin of a twin, NaN
+%                  outside the families
 %
 % Options
 %  twinBoundaryCost - lambda_ij on and off the trace (default [0.25 8])
@@ -39,7 +40,7 @@ function job = calcTwinsFromEnergy(job,varargin)
 %  scale            - k (default job.familyScale)
 %
 % See also
-% parentGrainReconstructor.calcParentFromEnergy
+% parentGrainReconstructor.calcParentFromEnergy parentGrainReconstructor.mergeDomains
 %
 
 assert(~isempty(job.familyId),'You need to compute families first, see calcParentFromEnergy!');
@@ -51,27 +52,18 @@ member = minimizeTwins(model,z,job.familyHost,get_option(varargin,'scale',job.fa
 
 ori = job.familyHost(z) .* model.members(member).';
 
-% the member holding the most area becomes the host, the others its twins
+% the member holding the most area becomes the host; twinId says which member of it a child is on
 [~,best] = max(accumarray([z member],model.a,[length(job.familyHost) 5]),[],2);
 job.familyHost = job.familyHost .* model.members(best).';
-[d,twinId] = min(angle(ori,job.familyHost(z) .* model.members),[],2);
-twinId(d > 1*degree) = 6;
+T = model.members(2:5); T = T(:) .* T(:).';
+[~,twinId] = min(angle(ori,job.familyHost(z) .* [model.members, T(~eye(4)).']),[],2);
 
-% transform every child grain to its member and merge the domains
-job.grains(isChild).meanOrientation = ori;
+% every child grain to the parent orientation of its variant nearest its member
+[~,v] = min(angle(model.cand,ori),[],2);
+job.grains(isChild).meanOrientation = ...
+  project2FundamentalRegion(model.cand(sub2ind(size(model.cand),(1:numel(z)).',v)),ori);
 job.grains = job.grains.update;
-domain = z * 5 + member;
-same = domain(model.pairs(:,1)) == domain(model.pairs(:,2));
-[job.grains, mergeId] = merge(job.grains,model.id(model.pairs(same,:)),'calcMeanOrientation');
-
-ind = job.grains.id2ind(mergeId);
-job.familyId = accumarray(ind,job.familyId,[length(job.grains) 1],@max);
-twin = nan(size(mergeId)); twin(isChild) = twinId - 1;
-job.grains.prop.twinId = accumarray(ind,twin,[length(job.grains) 1],@max);
-job.mergeId = mergeId(job.mergeId);
-
-% votes and graph were of the grains before the merge
-job.votes = [];
-job.graph = [];
+job.grains.prop.twinId = nan(length(job.grains),1);
+job.grains.prop.twinId(isChild) = twinId - 1;
 
 end

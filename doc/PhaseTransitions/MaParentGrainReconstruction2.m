@@ -111,23 +111,40 @@ k = job.familyScale
 % belongs to the host or to one of its four twins.
 % A boundary between two of them costs less where it runs along the trace
 % of the twin plane, the line in which that {111} plane cuts the section.
-% Then every child grain is transformed to the parent orientation it was
-% given, and the child grains are merged into host and twin domains.
+% The member holding the most area of a family is taken as its host.
+% Every child grain is then transformed to the parent orientation that its
+% own variant of the OR predicts, the variant nearest its member.
 
 job.calcTwinsFromEnergy
+
+plot(job.parentGrains,job.parentGrains.meanOrientation,'figSize','large')
+
+%%
+% Every transformed child grain keeps its own parent orientation, so the
+% colour varies inside a parent grain.
+% This spread shows how much the parent orientation varies within one
+% austenite grain, from its deformation before the transformation and from
+% the scatter of the transformation itself.
+
+%% Merge the host and twin domains
+%
+% <parentGrainReconstructor.mergeDomains.html |mergeDomains|> merges
+% neighbouring grains of one family on the same member into one domain.
+% The orientation of a domain is the mean of the orientations of its grains.
+
+job.mergeDomains
 
 parentGrains = job.parentGrains;
 plot(parentGrains,parentGrains.meanOrientation,'figSize','large')
 
 %%
 % Each colour is one parent domain.
-% The member holding the most area of a family is taken as its host.
 % Narrow bands of a different colour inside a grain of step 1 are twins.
 
 %% Twin domains
 %
 % |parentGrains.twinId| is 0 for a host, 1 to 4 for the twin on that
-% {111} plane and 5 for a twin of a twin.
+% {111} plane and 5 to 16 for a twin of a twin.
 % We grey out the hosts and draw boundaries between families in black,
 % boundaries between a host and its twins in red.
 
@@ -191,8 +208,10 @@ sigma3BetweenFamilies = sum(gB(isSigma3 & ~inFamily).segLength) / ...
 
 %%
 % A boundary between a host and its twin is a $\Sigma 3$ boundary.
-% Two twins of one host on different planes meet in a $\Sigma 9$ boundary,
-% which is why not every boundary inside a family is $\Sigma 3$.
+% Two twins of one host on different planes meet in a $\Sigma 9$ boundary.
+% And the orientation of a domain is the mean of its grains, so a host and
+% its twin can miss the $\Sigma 3$ relationship by more than 2 degrees.
+% Both are why not every boundary inside a family counts as $\Sigma 3$.
 % No $\Sigma 3$ boundary lies between two families: two neighbouring domains
 % in the $\Sigma 3$ relationship fit one family, so step 1 joins them.
 
