@@ -7,8 +7,9 @@ function job = calcParentFromEnergy(job,varargin)
 %   E1 = sum_i a_i f_k(d_i) + lambda L
 %
 % where a_i is the area of child grain i in pixels, d_i its misfit to the nearest of the host of
-% its family and the four Sigma3 twins of the host, L the length of the smoothed boundary between
-% families in units of the EBSD step and
+% its family and the four Sigma3 twins of the host, L the length of the boundary between
+% families in units of the EBSD step, measured on job.grains as given, so smooth the grains first,
+% and
 %
 %   f_k(d) = min((max(d - freeZone k,0) / (2 degree k))^2, ((cap - freeZone) / 2 degree)^2)
 %

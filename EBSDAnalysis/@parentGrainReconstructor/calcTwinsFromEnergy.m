@@ -9,7 +9,7 @@ function job = calcTwinsFromEnergy(job,varargin)
 %
 % where d_i is the misfit of child grain i to its member, f_k the cost of calcParentFromEnergy and
 % the second sum runs over the neighbours i, j of one family on different members, l_ij the
-% length of their common smoothed boundary. Where a host child meets a child of the twin on plane
+% length of their common boundary. Where a host child meets a child of the twin on plane
 % m along a boundary within traceTolerance of the trace of that {111} plane, and the plane is
 % inclined by 30 degree or more to the section, lambda_ij is the first value of
 % twinBoundaryCost, otherwise the second. Every child grain is then transformed to its member and

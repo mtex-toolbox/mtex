@@ -9,7 +9,7 @@ function model = energyModel(job,varargin)
 %  model.ori, a     - their mean orientations and areas in pixels
 %  model.cand       - their 24 candidate parent orientations, n x 24
 %  model.pairs      - neighbouring children as indices into model.ori
-%  model.len, dir   - length in steps and direction in [0,pi) of the common smoothed boundary
+%  model.len, dir   - length in steps and direction in [0,pi) of their common boundary
 %  model.n111       - the four {111} planes of the parent, the twin planes
 %  model.members    - the identity and the four Sigma3 twins, members of a host h are h .* model.members
 %  model.misfit(i,H) - misfit of the children i to the five members of the hosts H, numel(i) x 5
@@ -18,6 +18,7 @@ function model = energyModel(job,varargin)
 %  model.E2(z,H,m,k) - [E2,fidelity,boundary cost] of the members m (1 the host) of the regions z
 %  model.scale(z,H) - scale k measured on the children of the regions holding three packets or more
 %  model.onTrace(e,H) - pairs e run along the trace of the four {111} planes of their host H, numel(e) x 4
+%  model.price(e,on,mi,mj) - boundary cost of the pairs e between the members mi and mj
 %
 
 isChild = job.isChild;
@@ -33,8 +34,8 @@ model.lambda = get_option(varargin,'boundaryCost',8);
 model.twinCost = get_option(varargin,'twinBoundaryCost',[0.25 8]);
 model.traceTol = get_option(varargin,'traceTolerance',20*degree);
 
-% common boundary of neighbouring children along the smoothed boundary
-gB = smoothBoundary(job.grains).boundary;
+% common boundary of neighbouring children
+gB = job.grains.boundary;
 loc = zeros(max(job.grains.id)+1,1); loc(model.id+1) = 1:numel(model.id);
 ind = loc(gB.grainId+1);
 keep = all(ind,2) & ind(:,1) ~= ind(:,2);
@@ -56,17 +57,20 @@ model.f = @(d,k) min((max(d - model.freeZone*k,0)/(sigma*k)).^2, ((model.cap - m
 model.misfit = @(i,H) misfit(model,i,H);
 model.onTrace = @(e,H) onTrace(model,e,H);
 model.E1 = @(z,H,k) energy1(model,z,H,k);
+model.price = @(e,on,mi,mj) price(model,e,on,mi,mj);
 model.E2 = @(z,H,m,k) energy2(model,z,H,m,k);
 model.scale = @(z,H) scale(model,z,H);
 
 end
 
 function D = misfit(model,i,H)
-% smallest angle between the candidates of the children i and every member of H
+% angle between the misorientations from the children i to the members of H and the OR, in blocks
 
-M = H(:) .* model.members;
 D = zeros(numel(i),5);
-for m = 1:5, D(:,m) = min(angle(model.cand(i,:),M(:,m)),[],2); end
+for b = 1:2000:numel(i)
+  r = b:min(b+1999,numel(i));
+  D(r,:) = angle(inv(model.ori(i(r))) .* (H(r) .* model.members),model.p2c);
+end
 
 end
 
@@ -83,15 +87,22 @@ function [E,fid,bnd] = energy2(model,z,H,m,k)
 D = model.misfit(1:numel(z),H(z));
 fid = sum(model.a .* model.f(D(sub2ind(size(D),(1:numel(z)).',m(:))),k));
 
-% boundaries between members of one region, host - twin a priced by the trace of plane a
-i = model.pairs(:,1); j = model.pairs(:,2);
-e = find(z(i) == z(j) & m(i) ~= m(j));
-cost = repmat(model.twinCost(2),size(e));
-ht = min(m(i(e)),m(j(e))) == 1; a = max(m(i(e(ht))),m(j(e(ht)))) - 1;
-on = model.onTrace(e(ht),H(z(i(e(ht)))));
-cost(ht) = model.twinCost(2 - on(sub2ind(size(on),(1:numel(a)).',a)));
-bnd = sum(model.len(e) .* cost);
+% boundaries between the members of one region
+e = find(z(model.pairs(:,1)) == z(model.pairs(:,2)));
+i = model.pairs(e,1); j = model.pairs(e,2);
+bnd = sum(model.price(e,model.onTrace(e,H(z(i))),m(i),m(j)));
 E = fid + bnd;
+
+end
+
+function c = price(model,e,on,mi,mj)
+% boundary cost of the pairs e on the members mi, mj: host and twin t along the trace of plane t
+% at the lower twinBoundaryCost, any other pair of different members at the higher
+
+t = max(mi,mj) - 1; ht = min(mi,mj) == 1 & t > 0;
+c = repmat(model.twinCost(2),size(e));
+c(ht) = model.twinCost(2 - on(sub2ind(size(on),find(ht),t(ht))));
+c = model.len(e) .* c .* (mi ~= mj);
 
 end
 
