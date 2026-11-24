@@ -1,4 +1,4 @@
-function [z,Q] = minimizeFamilies(model,k,z)
+function [z,Q,props] = minimizeFamilies(model,k,z,props)
 % minimiser of E1 by proposing, expanding and refitting hosts (PEARL)
 %
 % A greedy cover of the child grains by area proposes the hosts: a child not yet explained
@@ -13,10 +13,12 @@ function [z,Q] = minimizeFamilies(model,k,z)
 %  model - energyModel
 %  k     - scale of the misfit
 %  z     - start labels, the host of a region is an exact host of its first child
+%  props - seeds and hosts of the proposals, when given the cover is not computed
 %
 % Output
-%  z - region of every child
-%  Q - host @orientation of every region
+%  z     - region of every child
+%  Q     - host @orientation of every region
+%  props - seeds and hosts of the proposals of the cover
 %
 % References
 %
@@ -37,8 +39,8 @@ u = a .* f(min(dg((1:n).',z,K(Q)),[],2));
 
 % progress: the children explained by the cover, then the rounds
 pC = progressCounter(10*n,'caption',sprintf('families at scale %.2f: ',k));
-[seed,Hp] = proposals;
-expandFrom(seed,(1:numel(seed)).',Hp); hosts(0,0);
+if nargin < 4, [props.seed,props.host] = proposals; end
+expandFrom(props.seed,(1:numel(props.seed)).',props.host); hosts(0,0);
 
 % rounds of re-proposal, splits and expansions, a move that raises E1 undone
 for it = 1:8

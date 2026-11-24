@@ -15,7 +15,8 @@ function job = calcParentFromEnergy(job,varargin)
 %
 % The scale k is the area weighted median misfit, over 1.6 degree, of the child grains of the
 % parents holding three packets or more. Starting at k = 1 it is measured at the minimum and the
-% energy minimised again until k moves by less than 0.03, at most four times. Nothing is
+% energy minimised again, from the hosts proposed in the first pass, until k moves by less than
+% 0.03, at most four times. Nothing is
 % transformed, <parentGrainReconstructor.calcTwinsFromEnergy.html calcTwinsFromEnergy> separates
 % host and twins and merges the child grains.
 %
@@ -46,13 +47,13 @@ model = energyModel(job,varargin{:});
 start = (1:numel(model.a)).';
 
 k = get_option(varargin,'scale',1);
-[z,H] = minimizeFamilies(model,k,start);
+[z,H,props] = minimizeFamilies(model,k,start);
 
 % measure k at the minimum and minimise again until k settles
 while ~check_option(varargin,'scale') && numel(k) < 5 && ...
     (numel(k) < 3 || abs(k(end) - k(end-1)) >= 0.03)
   k(end+1) = model.scale(z,H); %#ok<AGROW>
-  [z,H] = minimizeFamilies(model,k(end),start);
+  [z,H] = minimizeFamilies(model,k(end),start,props);
 end
 
 job.familyId = zeros(length(job.grains),1);
