@@ -35,6 +35,8 @@ ptr = [0; cumsum(accumarray(nI,1,[n 1]))];
 [~,first,z] = unique(z); Q = exact(first); Q = Q(1:120:end);
 u = a .* f(min(dg((1:n).',z,K(Q)),[],2));
 
+% progress: the children explained by the cover, then the rounds
+pC = progressCounter(10*n,'caption',sprintf('families at scale %.2f: ',k));
 [seed,Hp] = proposals;
 expandFrom(seed,(1:numel(seed)).',Hp); hosts(0,0);
 
@@ -42,8 +44,10 @@ expandFrom(seed,(1:numel(seed)).',Hp); hosts(0,0);
 for it = 1:8
   E0 = energy;
   phase(@() hosts(2,2)); phase(@splits); phase(@expansions); phase(@() hosts(0,0));
+  pC.show(9*n + it*n/8);
   if E0 - energy < 1e-5 * abs(E0), break; end
 end
+pC.show(10*n);
 
 % the helpers below share only the names of the workspace above, and assign only z, Q and u
 
@@ -62,6 +66,7 @@ end
         if done(b(t)), continue; end
         done(ex{t}) = true; done(b(t)) = true; seed(end+1,1) = b(t); Hp = [Hp; h(t)]; %#ok<AGROW>
       end
+      pC.show(9*nnz(done));
     end
   end
 

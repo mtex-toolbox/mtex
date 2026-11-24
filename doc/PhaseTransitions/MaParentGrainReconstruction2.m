@@ -22,6 +22,7 @@ mtexdata martensite
 
 [grains,ebsd] = calcGrains(ebsd,'angle',3*degree,...
   'minPixel',2,'alpha',12,'closeInnerBoundary');
+grains = smoothBoundary(grains)
 
 plot(ebsd('Iron bcc'),'ipfz','figSize','large')
 hold on
@@ -57,7 +58,7 @@ job.calcParent2Child
 % A misfit below 2 degrees costs nothing, and from 5 degrees on the cost
 % stays constant, so a badly fitting grain cannot dominate the result.
 
-job.calcParentFromEnergy;
+job.calcParentFromEnergy
 
 numFamilies = numel(job.familyHost)
 
