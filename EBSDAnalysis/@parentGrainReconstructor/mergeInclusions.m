@@ -18,6 +18,9 @@ function job = mergeInclusions(job, varargin)
 [job.grains, mergeId] = merge(job.grains, 'inclusions', job.isChild | job.isParent, ... 
   'host', job.isParent, varargin{:});
 job.mergeId = mergeId(job.mergeId); %#ok<*PROPLC>
+if ~isempty(job.familyId)
+  job.familyId = accumarray(job.grains.id2ind(mergeId),job.familyId,[length(job.grains) 1],@max);
+end
 
 % votes and graph were of the grains before the merge
 job.votes = [];

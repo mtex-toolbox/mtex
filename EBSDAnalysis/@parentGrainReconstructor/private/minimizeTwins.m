@@ -27,10 +27,10 @@ V = @(li,lj) model.price(e,on,li + 0*i,lj + 0*j);
 Ul = @(l) U(sub2ind(size(U),(1:n).',l));
 E = @(l) sum(Ul(l)) + sum(V(l(i),l(j)));
 
-[~,lab] = min(U,[],2); best = E(lab);
+[~,lab] = min(U,[],2); best = E(lab); nm = size(U,2);
 for sweep = 1:4
   changed = false;
-  for al = 1:5
+  for al = 1:nm
     A = V(lab(i),lab(j)); B = V(lab(i),al); C = V(al,lab(j));
     q = U(:,al) - Ul(lab) + accumarray(i,C - A,[n 1]) - accumarray(j,C,[n 1]);
     G = digraph([repmat(n+1,n,1); (1:n).'; i],[(1:n).'; repmat(n+2,n,1); j],...
@@ -56,7 +56,7 @@ for sweep = 1:20
   moved = false;
   for c = 1:max(col)
     T = U;
-    for l = 1:5
+    for l = 1:nm
       T(:,l) = T(:,l) + accumarray(i,V(l,lab(j)),[n 1]) + accumarray(j,V(lab(i),l),[n 1]);
     end
     s = find(col == c); [t,b] = min(T(s,:),[],2);

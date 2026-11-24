@@ -28,6 +28,7 @@ classdef parentGrainReconstructor < handle
 %  familyId    - family of every grain, computed by calcParentFromEnergy
 %  familyHost  - host orientation of every family
 %  familyScale - scale of the misfit the families were computed at
+%  familyTwin  - twin of the families, empty for none
 %  numChilds     - number of child grains for each parent grain
 %  isTransformed - child grains that have been reverted from child to parent phase
 %  isChild       - child grains that have been reverted from child to parent phase
@@ -65,6 +66,7 @@ classdef parentGrainReconstructor < handle
     familyId       % family of every grain, computed by calcParentFromEnergy
     familyHost     % host orientation of every family
     familyScale    % scale of the misfit the families were computed at
+    familyTwin     % twin of the families, empty for none
 
     useBoundaryOrientations = false
     reportFit = true
