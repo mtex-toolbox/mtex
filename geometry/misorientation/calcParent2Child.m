@@ -76,15 +76,16 @@ for k = 1:maxIt
 
   % the update is a fixed point step, not a descent step - backtrack until it descends
   % ties are accepted, otherwise rounding at a flat minimum stops the step test early
-  s = 1; ok = fitState.fit * (1 + 1e-9);
-  while true
+  % the full step is always tried, halved steps only down to 0.01 degree
+  s = 1; ok = fitState.fit * (1 + 1e-9); newState = [];
+  while s == 1 || s >= max(2^-7, 0.01*degree / angle(pTrial,p2c))
     pNew = mean([p2c,pTrial],'weights',[1-s s]);
     newState = misfit(mori,pNew,h,tau);
-    if newState.fit <= ok || s < 2^-6, break; end
-    s = s/2;
+    if newState.fit <= ok, break; end
+    s = s/2; newState = [];
   end
 
-  if newState.fit > ok, break; end
+  if isempty(newState), break; end
 
   step = angle(pNew,p2c);
   p2c = pNew; fitState = newState;
@@ -114,14 +115,40 @@ s.c2c = p2c * inv(s.pVariants); %#ok<MINV>
 isId = angle(s.c2c) < 1e-3*degree;
 s.pVariants(isId) = []; s.c2c(isId) = [];
 
-[s.omega, s.variant] = min(angle_outer(mori,s.c2c),[],2);
-r = min(1-cos(s.omega),tau);
+% the residuals are exact below 10 degree; where the trimmed set reaches beyond, all are computed
+[s.omega, s.variant] = nearestCopy(mori,s.c2c,10*degree);
+r = min(1-cos(s.omega),tau); rs = sort(r);
+if rs(min(h,numel(rs))) >= 1 - cos(10*degree)
+  [s.omega, s.variant] = min(angle_outer(mori,s.c2c),[],2);
+  r = min(1-cos(s.omega),tau); rs = sort(r);
+end
 
 % cut on the residual value, not on the rank - ties would make the inlier set order dependent
-rs = sort(r);
 s.ind = r <= rs(min(h,numel(rs)));
 s.fit = mean(r(s.ind));
 s.ind = s.ind & r < tau;
+
+end
+
+% ---------------------------------------------------------------------------------
+
+function [omega,variant] = nearestCopy(mori,c2c,cap)
+% angle of misorientations to the nearest copy g*c*h of the c2c variants, exact below cap: with m
+% turned to the equivalent m*inv(s) nearest the identity, a copy y comes within cap of it only if
+% angle(y,id) <= angle(y,s) + 2 cap for all symmetries s
+
+S = mori.CS.properGroup.rot; Sq = [S.a(:) S.b(:) S.c(:) S.d(:)];
+M = [mori.a(:) mori.b(:) mori.c(:) mori.d(:)];
+[~,j] = max(abs(M * Sq.'),[],2); m = quaternion(M(:,1),M(:,2),M(:,3),M(:,4)) .* inv(S(j));
+y = quaternion(S(:)) .* reshape(quaternion(c2c),1,[]) .* reshape(quaternion(S),1,1,[]);
+k = repmat(1:length(c2c),length(S),1,length(S));
+Y = [y.a(:) y.b(:) y.c(:) y.d(:)];
+near = acos(min(abs(Y(:,1)),1)) <= acos(min(max(abs(Y * Sq.'),[],2),1)) + cap + 1e-9;
+
+% the nearest copy per variant; of variants equal up to symmetry always the first
+D = abs([m.a(:) m.b(:) m.c(:) m.d(:)] * Y(near,:).'); k = k(near);
+D = cell2mat(arrayfun(@(v) max(D(:,k == v),[],2),1:length(c2c),'UniformOutput',false));
+d = max(D,[],2); [~,variant] = max(D >= d - 1e-12,[],2); omega = 2*acos(min(d,1));
 
 end
 
