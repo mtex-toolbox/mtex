@@ -84,15 +84,14 @@ end
 end
 
 function K = copies(model,H,cap)
-% a member m in the fundamental region comes within cap of a candidate there only through the copies
-% m*s with angle(m,inv(s)) <= angle(m,id) + 2 cap; the copies nearest inv(s), padded to one number
+% the 24 symmetric copies of a member m lie in the cells around the symmetries; m*s comes within cap of
+% a candidate in the fundamental region, the cell of the identity, only if its angle to the identity is
+% at most 2 cap above the smallest; these copies, padded to one number for all members
 
-m = project2FundamentalRegion(H(:) .* model.members);
-S = model.p2c.CS.properGroup.rot;
-d = abs([m.a(:) m.b(:) m.c(:) m.d(:)] * [S.a(:) -S.b(:) -S.c(:) -S.d(:)].');
-c = max([1; sum(2*acos(min(d,1)) <= 2*acos(min(abs(m.a(:)),1)) + 2*cap + 1e-9,2)]);
-[~,s] = sort(d,2,'descend');
-x = m(:) .* S(s(:,1:c));
+x = quaternion(H(:)) .* quaternion(model.members) .* reshape(quaternion(model.p2c.CS.properGroup.rot),1,1,[]);
+[d,s] = sort(abs(x.a),3,'descend'); x = reshape(x,[],24);
+c = max([1; reshape(sum(2*acos(min(d,1)) <= 2*acos(min(d(:,:,1),1)) + 2*cap + 1e-9,3),[],1)]);
+x = x(sub2ind(size(x),repmat((1:size(x,1)).',1,c),reshape(s(:,:,1:c),[],c)));
 K = permute(reshape(cat(3,x.a,x.b,x.c,x.d),numel(H),5,c,4),[4 3 2 1]);
 
 end

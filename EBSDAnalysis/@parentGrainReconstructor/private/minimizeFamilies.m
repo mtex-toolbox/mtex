@@ -28,9 +28,9 @@ n = numel(model.a); a = model.a; P = model.pairs; w = model.lambda * model.len;
 cap = model.cap * k; free = model.freeZone * k; f = @(d) model.f(d,k);
 K = @(Q) model.copies(Q,cap);
 
-% neighbours as compressed rows
+% neighbours and the pairs to them as compressed rows
 nbr = [P(:,2);P(:,1)]; [nI,ord] = sort([P(:,1);P(:,2)]); nbr = nbr(ord);
-ptr = [0; cumsum(accumarray(nI,1,[n 1]))];
+eid = [1:size(P,1), 1:size(P,1)].'; eid = eid(ord); ptr = [0; cumsum(accumarray(nI,1,[n 1]))];
 
 [~,first,z] = unique(z); Q = exact(first); Q = Q(1:120:end);
 u = a .* f(min(dg((1:n).',z,K(Q)),[],2));
@@ -112,18 +112,29 @@ pC.show(10*n);
     % for every group g of the children i the candidate host cq of the group cg of lowest fidelity;
     % ranked first on the ten largest children, then on all only the candidates whose fidelity on
     % these ten stays below the full fidelity of the best of them
-    best = zeros(max([g; cg; 0]),1); if isempty(i) || isempty(cg), return; end
-    Kq = K(cq); F = @(r,c) sum(a(r) .* f(reshape(min(model.fit(r,Kq(:,:,:,c)),[],2),numel(r),numel(c))),1);
-    [gs,o] = sort(g); e = [0; find(diff(gs)); numel(gs)];
-    [cs,oc] = sort(cg); ec = [0; find(diff(cs)); numel(cs)]; [~,t2] = ismember(gs(e(2:end)),cs(ec(2:end)));
-    for t = find(t2).'
-      r = i(o(e(t)+1:e(t+1))); c = oc(ec(t2(t))+1:ec(t2(t)+1));
-      [~,big] = sort(a(r),'descend'); r1 = r(big(1:min(10,end))); r2 = r(big(11:end));
-      F1 = F(r1,c); [~,j] = min(F1); Fj = F1(j) + F(r2,c(j));
-      c2 = find(F1 < Fj); [F2,j2] = min(F1(c2) + F(r2,c(c2)));
-      if F2 < Fj, j = c2(j2); end
-      best(gs(e(t+1))) = c(j);
+    G = max([g; cg; 0]); best = zeros(G,1); if isempty(i) || isempty(cg), return; end
+    Kq = K(cq); in1 = rankIn(g,-a(i)) <= 10;
+    F1 = fidPairs(in1,true(size(cg)));
+    [~,o] = sortrows([cg F1]); j = o(diff([0; cg(o)]) ~= 0); best(cg(j)) = j;
+    Fb = zeros(G,1); Fj = F1 + fidPairs(~in1,ismember((1:numel(cg)).',j)); Fb(cg(j)) = Fj(j);
+    keep = F1 < Fb(cg); keep(j) = false;
+    F3 = F1 + fidPairs(~in1,keep); keep = find(keep & F3 < Fb(cg));
+    [~,o] = sortrows([cg(keep) F3(keep)]); o = keep(o); o = o(diff([0; cg(o)]) ~= 0);
+    best(cg(o)) = o;
+
+    function F = fidPairs(rm,cm)
+      % fidelity of the candidates cm on the children rm of their group
+      ri = find(rm); ci = find(cm);
+      [x,y] = find(sparse(g(ri),1:numel(ri),1,G,numel(ri)).' * sparse(cg(ci),1:numel(ci),1,G,numel(ci)));
+      x = ri(x(:)); y = ci(y(:));
+      F = accumarray(y,a(i(x)) .* f(min(model.fit(i(x),Kq,y),[],2)),[numel(cg) 1]);
     end
+  end
+
+  function rk = rankIn(g,key)
+    % rank of every element within its group g by ascending key
+    [~,o] = sortrows([g key]); gs = g(o); fst = find([true; diff(gs) ~= 0]);
+    rk = zeros(size(g)); rk(o) = (1:numel(g)).' - repelem(fst,diff([fst; numel(g)+1]),1) + 1;
   end
 
   function [Q,F] = refit(i,g,Q)
@@ -186,24 +197,25 @@ pC.show(10*n);
     R = numel(Q); Q = [Q; Hp];
     for c = 1:max(col)
       in = col(p) == c; Sc = S(in); pc = p(in); m = numel(Sc); sw0 = a(Sc) .* f(dS(in));
-      loc = zeros(n,1); loc(Sc) = 1:m; li = loc(P(:,1)); lj = loc(P(:,2));
-      A = w .* (z(P(:,1)) ~= z(P(:,2)));
+      E = unique(eid(ranges(Sc))); Pe = P(E,:); we = w(E);
+      loc = zeros(n,1); loc(Sc) = 1:m; li = loc(Pe(:,1)); lj = loc(Pe(:,2));
+      A = we .* (z(Pe(:,1)) ~= z(Pe(:,2)));
       oi = li & ~lj; oj = lj & ~li; bo = li & lj;
       acc = @(l,s,v) accumarray(l(s),v(s),[m 1]);
       keep = u(Sc) + acc(li,oi,A) + acc(lj,oj,A);
-      sw = sw0 + acc(li,oi,w) + acc(lj,oj,w) + acc(li,bo,w-A) - acc(lj,bo,w);
+      sw = sw0 + acc(li,oi,we) + acc(lj,oj,we) + acc(li,bo,we-A) - acc(lj,bo,we);
       lo = min(keep,sw);
       G = digraph([repmat(m+1,m,1); (1:m).'; li(bo)],[(1:m).'; repmat(m+2,m,1); lj(bo)],...
-        [sw-lo; keep-lo; 2*w(bo)-A(bo)],m+2);
+        [sw-lo; keep-lo; 2*we(bo)-A(bo)],m+2);
       [~,~,cs] = maxflow(G,m+1,m+2);
       T = true(m,1); T(cs(cs <= m)) = false;
 
       % change of E1 per proposal
       zn = z; zn(Sc(T)) = R + pc(T); pOf = zeros(n,1); pOf(Sc(T)) = pc(T);
-      e = pOf(P(:,1)) | pOf(P(:,2));
+      e = pOf(Pe(:,1)) | pOf(Pe(:,2));
       dE = accumarray(pc(T),sw0(T) - u(Sc(T)),[np 1]) + ...
-        accumarray(max(pOf(P(e,1)),pOf(P(e,2))),w(e) .* ...
-        ((zn(P(e,1)) ~= zn(P(e,2))) - (z(P(e,1)) ~= z(P(e,2)))),[np 1]);
+        accumarray(max(pOf(Pe(e,1)),pOf(Pe(e,2))),we(e) .* ...
+        ((zn(Pe(e,1)) ~= zn(Pe(e,2))) - (z(Pe(e,1)) ~= z(Pe(e,2)))),[np 1]);
       ok = T & dE(pc) < -1e-6;
       z(Sc(ok)) = R + pc(ok); u(Sc(ok)) = sw0(ok);
     end
@@ -226,9 +238,7 @@ pC.show(10*n);
 
   function s = top(i,key,num)
     % the num children of every region with the smallest key
-    [~,o] = sortrows([z(i) key]); g = z(i(o));
-    fst = find([true; diff(g) ~= 0]); rank = (1:numel(g)).' - repelem(fst,diff([fst; numel(g)+1]),1) + 1;
-    s = i(o(rank <= num));
+    s = i(rankIn(z(i),key) <= num);
   end
 
   function splits
