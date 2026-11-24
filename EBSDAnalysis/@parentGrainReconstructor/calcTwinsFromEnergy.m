@@ -50,7 +50,7 @@ job.grains(job.isChild).meanOrientation = job.familyHost(z) .* model.members(mem
 job.grains = job.grains.update;
 domain = z * 5 + member;
 same = domain(model.pairs(:,1)) == domain(model.pairs(:,2));
-[job.grains, mergeId] = merge(job.grains,model.id(model.pairs(same,:)));
+[job.grains, mergeId] = merge(job.grains,model.id(model.pairs(same,:)),'calcMeanOrientation');
 
 job.familyId = accumarray(job.grains.id2ind(mergeId),job.familyId,[length(job.grains) 1],@max);
 job.mergeId = mergeId(job.mergeId);
