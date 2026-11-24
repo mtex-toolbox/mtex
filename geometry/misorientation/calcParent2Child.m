@@ -177,20 +177,25 @@ seed = [p2c; seed];
 opt = [varargin,{'local','silent'}];
 pSub = subSample(mori,3000);
 
+% progress in candidate fits - a fit on all the data takes about as long as three
+pC = progressCounter(length(seed)+6,'caption',' fitting the orientation relationship: ',varargin{:});
+
 fit = zeros(size(seed));
 for j = 1:length(seed)
   seed(j) = calcParent2Child(pSub,seed(j),opt{:});
   s = misfit(mori,seed(j),h,tau); fit(j) = s.fit;
+  pC.show(j);
 end
 
 % the subsample moves the basins' minima by different amounts, so the two best
 % candidates are refined on all the data before one is chosen
 [~,order] = sort(fit);
 best = inf;
-for j = reshape(order(1:min(2,end)),1,[])
-  pj = calcParent2Child(mori,seed(j),opt{:});
+for i = 1:min(2,length(order))
+  pj = calcParent2Child(mori,seed(order(i)),opt{:});
   s = misfit(mori,pj,h,tau);
   if s.fit < best, best = s.fit; p2c = pj; end
+  pC.show(length(seed)+3*i);
 end
 
 end
