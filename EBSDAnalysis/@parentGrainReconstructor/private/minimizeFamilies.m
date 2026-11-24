@@ -1,4 +1,4 @@
-function [z,Q,props] = minimizeFamilies(model,k,z,props)
+function [z,Q,props] = minimizeFamilies(model,k,z,props,progress)
 % minimiser of E1 by proposing, expanding and refitting hosts (PEARL)
 %
 % A greedy cover of the child grains by area proposes the hosts: a child not yet explained
@@ -14,6 +14,7 @@ function [z,Q,props] = minimizeFamilies(model,k,z,props)
 %  k     - scale of the misfit
 %  z     - start labels, the host of a region is an exact host of its first child
 %  props - seeds and hosts of the proposals, when given the cover is not computed
+%  progress - called with the share of the work done, from 0 to 1
 %
 % Output
 %  z     - region of every child
@@ -37,19 +38,19 @@ eid = [1:size(P,1), 1:size(P,1)].'; eid = eid(ord); ptr = [0; cumsum(accumarray(
 [~,first,z] = unique(z); Q = exact(first); Q = Q(1:120:end);
 u = a .* f(min(dg((1:n).',z,K(Q)),[],2));
 
-% progress: the children explained by the cover, then the rounds
-pC = progressCounter(10*n,'caption',sprintf('families at scale %.2f: ',k));
-if nargin < 4, [props.seed,props.host] = proposals; end
+% progress: the children the cover explains, most of the work when it is computed, then the rounds
+if nargin < 5, progress = @(x) []; end
+share = 0.8 * (nargin < 4 || isempty(props));
+if share > 0, props = struct; [props.seed,props.host] = proposals; end
 expandFrom(props.seed,(1:numel(props.seed)).',props.host); hosts(0,0);
 
 % rounds of re-proposal, splits and expansions, a move that raises E1 undone
 for it = 1:8
   E0 = energy;
   phase(@() hosts(2,2)); phase(@splits); phase(@expansions); phase(@() hosts(0,0));
-  pC.show(9*n + it*n/8);
+  progress(share + (1 - share) * it/8);
   if E0 - energy < 1e-5 * abs(E0), break; end
 end
-pC.show(10*n);
 
 % the helpers below share only the names of the workspace above, and assign only z, Q and u
 
@@ -68,7 +69,7 @@ pC.show(10*n);
         if done(b(t)), continue; end
         done(ex{t}) = true; done(b(t)) = true; seed(end+1,1) = b(t); Hp = [Hp; h(t)]; %#ok<AGROW>
       end
-      pC.show(9*nnz(done));
+      progress(share * nnz(done)/n);
     end
   end
 

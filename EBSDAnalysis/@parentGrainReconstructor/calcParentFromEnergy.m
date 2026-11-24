@@ -46,15 +46,21 @@ function job = calcParentFromEnergy(job,varargin)
 model = energyModel(job,varargin{:});
 start = (1:numel(model.a)).';
 
+% one counter for all passes: the first pass fills half of it, every further pass an eighth
+pC = progressCounter(1000,'caption',' minimising the energy of the families: ',varargin{:});
+lo = [0 500 625 750 875]; w = [500 125 125 125 124];
+
 k = get_option(varargin,'scale',1);
-[z,H,props] = minimizeFamilies(model,k,start);
+[z,H,props] = minimizeFamilies(model,k,start,[],@(x) pC.show(lo(1) + w(1)*x));
 
 % measure k at the minimum and minimise again until k settles
 while ~check_option(varargin,'scale') && numel(k) < 5 && ...
     (numel(k) < 3 || abs(k(end) - k(end-1)) >= 0.03)
   k(end+1) = model.scale(z,H); %#ok<AGROW>
-  [z,H] = minimizeFamilies(model,k(end),start,props);
+  p = numel(k);
+  [z,H] = minimizeFamilies(model,k(end),start,props,@(x) pC.show(lo(p) + w(p)*x));
 end
+pC.show(1000);
 
 job.familyId = zeros(length(job.grains),1);
 job.familyId(job.isChild) = z;
