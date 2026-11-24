@@ -38,7 +38,7 @@ eid = [1:size(P,1), 1:size(P,1)].'; eid = eid(ord); ptr = [0; cumsum(accumarray(
 [~,first,z] = unique(z); Q = exact(first); Q = Q(1:120:end);
 u = a .* f(min(dg((1:n).',z,K(Q)),[],2));
 
-% progress: the children the cover explains, most of the work when it is computed, then the rounds
+% progress: the cover by its position in the area order, most of the work when it is computed, then the rounds
 if nargin < 5, progress = @(x) []; end
 share = 0.8 * (nargin < 4 || isempty(props));
 if share > 0, props = struct; [props.seed,props.host] = proposals; end
@@ -48,7 +48,7 @@ expandFrom(props.seed,(1:numel(props.seed)).',props.host); hosts(0,0);
 for it = 1:8
   E0 = energy;
   phase(@() hosts(2,2)); phase(@splits); phase(@expansions); phase(@() hosts(0,0));
-  progress(share + (1 - share) * it/8);
+  progress(share + (1 - share) * it/(it+1));
   if E0 - energy < 1e-5 * abs(E0), break; end
 end
 
@@ -59,7 +59,7 @@ end
     % are computed for the next 64 children at once and kept in the order of the cover
     [~,order] = sort(a,'descend'); done = false(n,1); seed = zeros(0,1); Hp = Q([]);
     while ~all(done)
-      b = order(~done(order)); b = b(1:min(64,end)); nb = numel(b);
+      rest = find(~done(order)); b = order(rest(1:min(64,end))); nb = numel(b);
       s = [b; nbr(ranges(b))]; g = [(1:nb).'; repelem((1:nb).',ptr(b+1) - ptr(b),1)];
       cq = exact(b); h = refit(s,g,cq(bestHosts(s,g,repelem((1:nb).',120,1),cq)));
       [S,p,dS] = flood(b,(1:nb).',h); x = dS < cap; cnt = accumarray(p(x),1,[nb 1]); x = x & cnt(p) > 1;
@@ -69,7 +69,7 @@ end
         if done(b(t)), continue; end
         done(ex{t}) = true; done(b(t)) = true; seed(end+1,1) = b(t); Hp = [Hp; h(t)]; %#ok<AGROW>
       end
-      progress(share * nnz(done)/n);
+      progress(share * rest(nb)/n);
     end
   end
 

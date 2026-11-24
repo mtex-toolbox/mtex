@@ -46,9 +46,9 @@ function job = calcParentFromEnergy(job,varargin)
 model = energyModel(job,varargin{:});
 start = (1:numel(model.a)).';
 
-% one counter for all passes: the first pass fills half of it, every further pass an eighth
+% one counter for all passes, split as their times are; a further pass is rare
 pC = progressCounter(1000,'caption',' minimising the energy of the families: ',varargin{:});
-lo = [0 500 625 750 875]; w = [500 125 125 125 124];
+lo = [0 450 725 975 990]; w = [450 275 250 15 9];
 
 k = get_option(varargin,'scale',1);
 [z,H,props] = minimizeFamilies(model,k,start,[],@(x) pC.show(lo(1) + w(1)*x));
