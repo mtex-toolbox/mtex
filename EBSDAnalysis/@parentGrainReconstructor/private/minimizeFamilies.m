@@ -25,33 +25,18 @@ function [z,Q] = minimizeFamilies(model,k,z)
 %
 
 n = numel(model.a); a = model.a; P = model.pairs; w = model.lambda * model.len;
-cap = model.cap * k; f = @(d) model.f(d,k);
-d1 = @(i,Q) min(model.misfit(i,Q),[],2);
+cap = model.cap * k; free = model.freeZone * k; f = @(d) model.f(d,k);
+K = @(Q) model.copies(Q,cap);
 
 % neighbours as compressed rows
-[I,o] = sort([P(:,1);P(:,2)]); nbr = [P(:,2);P(:,1)]; nbr = nbr(o);
-ptr = [0; cumsum(accumarray(I,1,[n 1]))];
+nbr = [P(:,2);P(:,1)]; [nI,ord] = sort([P(:,1);P(:,2)]); nbr = nbr(ord);
+ptr = [0; cumsum(accumarray(nI,1,[n 1]))];
 
 [~,first,z] = unique(z); Q = exact(first); Q = Q(1:120:end);
-u = a .* f(d1(1:n,Q(z)));
+u = a .* f(min(dg((1:n).',z,K(Q)),[],2));
 
-% proposals by a greedy cover of the children by area; a proposal does not depend on the state,
-% so they are computed for the next 64 children at once and kept in the order of the cover
-[~,order] = sort(a,'descend'); done = false(n,1); seed = zeros(0,1); Hp = Q([]);
-while ~all(done)
-  b = order(~done(order)); b = b(1:min(64,end)); nb = numel(b);
-  s = [b; nbr(ranges(b))]; g = [(1:nb).'; repelem((1:nb).',ptr(b+1) - ptr(b),1)];
-  cq = exact(b); h = refit(s,g,cq(bestHosts(s,g,repelem((1:nb).',120,1),cq)));
-  [S,p,dS] = flood(b,(1:nb).',h); x = dS < cap; cnt = accumarray(p(x),1,[nb 1]); x = x & cnt(p) > 1;
-  h = refit(S(x),p(x),h); [S,p,dS] = flood(b,(1:nb).',h);
-  ex = accumarray(p,(1:numel(p)).',[nb 1],@(r) {S(r(dS(r) <= model.freeZone * k))});
-  for t = 1:nb
-    if done(b(t)), continue; end
-    done(ex{t}) = true; done(b(t)) = true; seed(end+1,1) = b(t); Hp = [Hp; h(t)]; %#ok<AGROW>
-  end
-end
-[S,p,dS] = flood(seed,(1:numel(seed)).',Hp);
-expand(Hp,S,p,dS); compact; hosts(0,0);
+[seed,Hp] = proposals;
+expandFrom(seed,(1:numel(seed)).',Hp); hosts(0,0);
 
 % rounds of re-proposal, splits and expansions, a move that raises E1 undone
 for it = 1:8
@@ -59,6 +44,31 @@ for it = 1:8
   phase(@() hosts(2,2)); phase(@splits); phase(@expansions); phase(@() hosts(0,0));
   if E0 - energy < 1e-5 * abs(E0), break; end
 end
+
+% the helpers below share only the names of the workspace above, and assign only z, Q and u
+
+  function [seed,Hp] = proposals
+    % a greedy cover of the children by area; a proposal does not depend on the state, so they
+    % are computed for the next 64 children at once and kept in the order of the cover
+    [~,order] = sort(a,'descend'); done = false(n,1); seed = zeros(0,1); Hp = Q([]);
+    while ~all(done)
+      b = order(~done(order)); b = b(1:min(64,end)); nb = numel(b);
+      s = [b; nbr(ranges(b))]; g = [(1:nb).'; repelem((1:nb).',ptr(b+1) - ptr(b),1)];
+      cq = exact(b); h = refit(s,g,cq(bestHosts(s,g,repelem((1:nb).',120,1),cq)));
+      [S,p,dS] = flood(b,(1:nb).',h); x = dS < cap; cnt = accumarray(p(x),1,[nb 1]); x = x & cnt(p) > 1;
+      h = refit(S(x),p(x),h); [S,p,dS] = flood(b,(1:nb).',h);
+      ex = accumarray(p,(1:numel(p)).',[nb 1],@(r) {S(r(dS(r) <= free))});
+      for t = 1:nb
+        if done(b(t)), continue; end
+        done(ex{t}) = true; done(b(t)) = true; seed(end+1,1) = b(t); Hp = [Hp; h(t)]; %#ok<AGROW>
+      end
+    end
+  end
+
+  function expandFrom(seeds,sp,Hp)
+    % the proposals Hp flooded from the seeds of the proposals sp and expanded
+    [S,p,dS] = flood(seeds,sp,Hp); expand(Hp,S,p,dS); compact;
+  end
 
   function e = ranges(v)
     % positions in nbr of the neighbours of the children v
@@ -88,36 +98,54 @@ end
     [~,fst] = unique(c); Q = Q(z(fst)); z = c;
   end
 
-  function best = bestHosts(i,g,cg,cq,num)
-    % for every group g of the children i the num candidate hosts cq of the group cg of lowest
-    % fidelity, best first
-    if nargin < 5, num = 1; end
-    G = max([g; cg]);
-    [r,c] = find(sparse(g,1:numel(g),1,G,numel(g)).' * sparse(cg,1:numel(cg),1,G,numel(cg)));
-    F = accumarray(c,a(i(r)) .* f(d1(i(r),cq(c))),[numel(cg) 1]);
-    [~,o] = sortrows([cg F]); fst = find([true; diff(cg(o)) ~= 0]);
-    rank = (1:numel(o)).' - repelem(fst,diff([fst; numel(o)+1]),1) + 1; s = rank <= num;
-    best = zeros(G,num); best(sub2ind([G num],cg(o(s)),rank(s))) = o(s);
+  function D = dg(i,g,Kq)
+    % misfits of the children i to the members of the hosts of the copies Kq(:,:,:,g)
+    D = model.fit(i,Kq,g);
+  end
+
+  function best = bestHosts(i,g,cg,cq)
+    % for every group g of the children i the candidate host cq of the group cg of lowest fidelity;
+    % ranked first on the ten largest children, then on all only the candidates whose fidelity on
+    % these ten stays below the full fidelity of the best of them
+    best = zeros(max([g; cg; 0]),1); if isempty(i) || isempty(cg), return; end
+    Kq = K(cq); F = @(r,c) sum(a(r) .* f(reshape(min(model.fit(r,Kq(:,:,:,c)),[],2),numel(r),numel(c))),1);
+    [gs,o] = sort(g); e = [0; find(diff(gs)); numel(gs)];
+    [cs,oc] = sort(cg); ec = [0; find(diff(cs)); numel(cs)]; [~,t2] = ismember(gs(e(2:end)),cs(ec(2:end)));
+    for t = find(t2).'
+      r = i(o(e(t)+1:e(t+1))); c = oc(ec(t2(t))+1:ec(t2(t)+1));
+      [~,big] = sort(a(r),'descend'); r1 = r(big(1:min(10,end))); r2 = r(big(11:end));
+      F1 = F(r1,c); [~,j] = min(F1); Fj = F1(j) + F(r2,c(j));
+      c2 = find(F1 < Fj); [F2,j2] = min(F1(c2) + F(r2,c(c2)));
+      if F2 < Fj, j = c2(j2); end
+      best(gs(e(t+1))) = c(j);
+    end
   end
 
   function [Q,F] = refit(i,g,Q)
     % hosts Q of the groups g as the area weighted mean of the votes of their children, kept while
     % the fidelity falls; a child votes for the host that puts a member onto its nearest candidate
-    D = model.misfit(i,Q(g)); F = accumarray(g,a(i) .* f(min(D,[],2)),[numel(Q) 1]);
-    on = true(size(F)) & ~isempty(i);
+    D = dg(i,g,K(Q)); F = accumarray(g,a(i) .* f(min(D,[],2)),[numel(Q) 1]);
+    act = unique(g); loc = zeros(numel(Q),1);
     for iter = 1:5
-      r = find(on(g)); ir = i(r); gr = g(r);
-      [d,m] = min(D(r,:),[],2); hM = Q(gr) .* model.members(m).';
-      [~,v] = min(angle(model.cand(ir,:),hM),[],2);
-      vote = project2FundamentalRegion(model.cand(sub2ind(size(model.cand),ir,v)),hM) .* ...
-        inv(model.members(m).');
-      Qg = Q(gr); wv = a(ir) .* (d < cap) .* sign(vote.a.*Qg.a + vote.b.*Qg.b + vote.c.*Qg.c + vote.d.*Qg.d);
-      S = @(x) accumarray(gr,wv .* x,[numel(Q) 1]);
+      if isempty(act), break; end
+      loc(act) = 1:numel(act); r = find(loc(g)); ir = i(r); gr = loc(g(r)); Qa = Q(act);
+
+      % the candidate nearest a copy x of a member votes for cand * inv(x) * host
+      [d,m] = min(D(r,:),[],2); x = reshape(K(Qa),4,[],5*numel(act));
+      x = x(:,:,sub2ind([5 numel(act)],m,gr)); c = size(x,2);
+      [~,j] = max(reshape(abs(pagemtimes(x,'transpose',model.candFR(:,:,ir),'none')),c*24,[]),[],1);
+      [jc,jv] = ind2sub([c 24],j(:));
+      x = x(:,sub2ind([c numel(ir)],jc,(1:numel(ir)).')); y = model.candFR(:,sub2ind([24 n],jv,ir));
+      q = @(x) quaternion(x(1,:).',x(2,:).',x(3,:).',x(4,:).');
+      vote = q(y) .* inv(q(x)) .* quaternion(Qa(gr));
+      Qg = Qa(gr); wv = a(ir) .* (d < cap) .* sign(vote.a.*Qg.a + vote.b.*Qg.b + vote.c.*Qg.c + vote.d.*Qg.d);
+      S = @(x) accumarray(gr,wv .* x,[numel(act) 1]);
       Q2 = orientation(normalize(quaternion(S(vote.a),S(vote.b),S(vote.c),S(vote.d))),Q.CS);
-      D2 = model.misfit(ir,Q2(gr)); F2 = accumarray(gr,a(ir) .* f(min(D2,[],2)),[numel(Q) 1]);
-      on = on & accumarray(gr,wv ~= 0,[numel(Q) 1]) > 0 & F2 < F - 1e-9;
-      Q(on) = Q2(on); F(on) = F2(on); D(r(on(gr)),:) = D2(on(gr),:);
-      if ~any(on), break; end
+      D2 = dg(ir,gr,K(Q2)); F2 = accumarray(gr,a(ir) .* f(min(D2,[],2)),[numel(act) 1]);
+
+      on = accumarray(gr,wv ~= 0,[numel(act) 1]) > 0 & F2 < F(act) - 1e-9;
+      Q(act(on)) = Q2(on); F(act(on)) = F2(on); D(r(on(gr)),:) = D2(on(gr),:);
+      loc(act) = 0; act = act(on);
     end
   end
 
@@ -125,11 +153,12 @@ end
     % children reached from the seeds of the proposals sp through children within the cap of their
     % host, and the ring around them
     key = unique(seeds(:) + n*(sp(:)-1));
-    S = mod(key-1,n) + 1; p = (key - S)/n + 1; dS = d1(S,Hp(p)); front = find(dS < cap);
+    Kp = K(Hp); dS1 = @(S,p) min(dg(S,p,Kp),[],2);
+    S = mod(key-1,n) + 1; p = (key - S)/n + 1; dS = dS1(S,p); front = find(dS < cap);
     while ~isempty(front)
       new = unique(nbr(ranges(S(front))) + n*(repelem(p(front),ptr(S(front)+1) - ptr(S(front)),1) - 1));
       new = new(~ismember(new,key)); key = [key; new]; %#ok<AGROW>
-      Sn = mod(new-1,n) + 1; pn = (new - Sn)/n + 1; dn = d1(Sn,Hp(pn));
+      Sn = mod(new-1,n) + 1; pn = (new - Sn)/n + 1; dn = dS1(Sn,pn);
       front = numel(S) + find(dn < cap); S = [S; Sn]; p = [p; pn]; dS = [dS; dn]; %#ok<AGROW>
     end
   end
@@ -177,20 +206,17 @@ end
 
   function hosts(nTop,nWorst)
     % every host against the exact hosts of the nTop largest and nWorst worst children of its
-    % region: the three best on its five largest children and the host itself compared on all
-    % children, the best refitted; single children take an exact host
+    % region, the best refitted; single children take an exact host
     R = numel(Q); cnt = accumarray(z,1,[R 1]); F = accumarray(z,u,[R 1]);
     one = find(cnt(z) == 1 & u > 0); X = exact(one); Q(z(one)) = X(1:120:end); u(one) = 0;
 
     i = find(cnt(z) > 1); g = z(i); pay = i(u(i) > 0);
     pick = [top(i,-a(i),nTop); top(pay,-u(pay),nWorst)];
     reg = unique(g); cq = [Q(reg); exact(pick)]; cg = [reg; repelem(z(pick),120,1)];
-    smp = top(i,-a(i),5); best = bestHosts(smp,z(smp),cg,cq,3); best = best(reg,:);
-    c = [(1:numel(reg)).'; best(best > 0)]; best = bestHosts(i,g,cg(c),cq(c));
-    Qb = Q; Qb(reg) = cq(c(best(reg)));
+    best = bestHosts(i,g,cg,cq); Qb = Q; Qb(reg) = cq(best(reg));
     [Qb,Fb] = refit(i,g,Qb);
     better = Fb < F - 1e-9 & cnt > 1; Q(better) = Qb(better);
-    r = find(better(z)); u(r) = a(r) .* f(d1(r,Q(z(r))));
+    r = find(better(z)); u(r) = a(r) .* f(min(dg(r,z(r),K(Q)),[],2));
   end
 
   function s = top(i,key,num)
@@ -206,9 +232,8 @@ end
     if isempty(pay), return; end
     wst = top(pay,-u(pay),1); cq = exact(wst); cg = repelem(z(wst),120,1);
     hs = Q; best = bestHosts(pay,z(pay),cg,cq); hs(z(wst)) = cq(best(z(wst)));
-    ex = pay(d1(pay,hs(z(pay))) < cap); hs = refit(ex,z(ex),hs);
-    [S,p,dS] = flood(wst,(1:numel(wst)).',hs(z(wst)));
-    expand(hs(z(wst)),S,p,dS); compact;
+    ex = pay(min(dg(pay,z(pay),K(hs)),[],2) < cap); hs = refit(ex,z(ex),hs);
+    expandFrom(wst,(1:numel(wst)).',hs(z(wst)));
   end
 
   function expansions
@@ -218,8 +243,7 @@ end
     [mi,mloc] = ismember(z,multi); ci = find(mi);
     seeds = [(1:n).'; repmat(ci,4,1)];
     sp = [z; R + 4*(repmat(mloc(ci),4,1)-1) + repelem((1:4).',numel(ci),1)];
-    [S,p,dS] = flood(seeds,sp,[Q; tw]);
-    expand([Q; tw],S,p,dS); compact; hosts(0,0);
+    expandFrom(seeds,sp,[Q; tw]); hosts(0,0);
   end
 
 end

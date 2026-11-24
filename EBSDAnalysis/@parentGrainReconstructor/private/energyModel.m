@@ -13,6 +13,11 @@ function model = energyModel(job,varargin)
 %  model.n111       - the four {111} planes of the parent, the twin planes
 %  model.members    - the identity and the four Sigma3 twins, members of a host h are h .* model.members
 %  model.misfit(i,H) - misfit of the children i to the five members of the hosts H, numel(i) x 5
+%  model.copies(H,cap) - copies of the members of the hosts H that may come within cap of a
+%                     candidate in the fundamental region, quaternions 4 x c x 5 x numel(H)
+%  model.fit(i,K)   - misfit of the children i to the members of the hosts of the copies K,
+%                     numel(i) x 5 x numel(H), exact below the cap of K
+%  model.fit(i,K,g) - misfit of every child i to the members of its own host g, numel(i) x 5
 %  model.f(d,k)     - cost of the misfit d at the scale k
 %  model.E1(z,H,k)  - [E1,fidelity,boundary length] of the regions z with hosts H
 %  model.E2(z,H,m,k) - [E2,fidelity,boundary cost] of the members m (1 the host) of the regions z
@@ -26,6 +31,8 @@ model.id = job.grains.id(isChild);
 model.ori = job.grains(isChild).meanOrientation;
 model.a = job.grains.numPixel(isChild);
 model.cand = variants(job.p2c,model.ori,'parent');
+c = project2FundamentalRegion(model.cand);
+model.candFR = permute(cat(3,c.a,c.b,c.c,c.d),[3 2 1]);
 model.p2c = job.p2c;
 
 model.freeZone = get_option(varargin,'freeZone',2*degree);
@@ -55,6 +62,8 @@ model.members = orientation.byAxisAngle(model.n111([1 1:4]),[0 60 60 60 60]*degr
 sigma = 2*degree;
 model.f = @(d,k) min((max(d - model.freeZone*k,0)/(sigma*k)).^2, ((model.cap - model.freeZone)/sigma)^2);
 model.misfit = @(i,H) misfit(model,i,H);
+model.copies = @(H,cap) copies(model,H,cap);
+model.fit = @(i,K,varargin) fit(model,i,K,varargin{:});
 model.onTrace = @(e,H) onTrace(model,e,H);
 model.E1 = @(z,H,k) energy1(model,z,H,k);
 model.price = @(e,on,mi,mj) price(model,e,on,mi,mj);
@@ -71,6 +80,46 @@ for b = 1:2000:numel(i)
   r = b:min(b+1999,numel(i));
   D(r,:) = angle(inv(model.ori(i(r))) .* (H(r) .* model.members),model.p2c);
 end
+
+end
+
+function K = copies(model,H,cap)
+% a member m in the fundamental region comes within cap of a candidate there only through the copies
+% m*s with angle(m,inv(s)) <= angle(m,id) + 2 cap; the copies nearest inv(s), padded to one number
+
+m = project2FundamentalRegion(H(:) .* model.members);
+S = model.p2c.CS.properGroup.rot;
+d = abs([m.a(:) m.b(:) m.c(:) m.d(:)] * [S.a(:) -S.b(:) -S.c(:) -S.d(:)].');
+c = max([1; sum(2*acos(min(d,1)) <= 2*acos(min(abs(m.a(:)),1)) + 2*cap + 1e-9,2)]);
+[~,s] = sort(d,2,'descend');
+x = m(:) .* S(s(:,1:c));
+K = permute(reshape(cat(3,x.a,x.b,x.c,x.d),numel(H),5,c,4),[4 3 2 1]);
+
+end
+
+function D = fit(model,i,K,g)
+% largest |dot| between the candidates in the fundamental region and the copies K, in blocks of children
+
+c = size(K,2);
+if nargin > 3
+  D = zeros(numel(i),5);
+  for b = 1:2e4:numel(i)
+    r = b:min(b+2e4-1,numel(i));
+    X = abs(pagemtimes(reshape(K(:,:,:,g(r)),4,5*c,[]),'transpose',model.candFR(:,:,i(r)),'none'));
+    D(r,:) = reshape(max(max(reshape(X,c,5,24,[]),[],1),[],3),5,[]).';
+  end
+  D = 2*acos(min(D,1));
+  return
+end
+
+H = size(K,4); K = reshape(K,4,[]).'; X = zeros(5*H,numel(i));
+nb = max(1,floor(1e7 / numel(K) / 6));
+for b = 1:nb:numel(i)
+  r = b:min(b+nb-1,numel(i));
+  Xb = abs(K * reshape(model.candFR(:,:,i(r)),4,[]));
+  X(:,r) = reshape(max(max(reshape(Xb,c,5*H,24,numel(r)),[],1),[],3),5*H,[]);
+end
+D = permute(2*acos(min(reshape(X,5,H,numel(i)),1)),[3 1 2]);
 
 end
 
