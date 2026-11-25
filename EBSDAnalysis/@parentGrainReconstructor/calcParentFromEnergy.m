@@ -12,6 +12,12 @@ function job = calcParentFromEnergy(job,varargin)
 %
 %   f_k(d) = min((max(d - freeZone k,0) / (2 degree k))^2, ((cap - freeZone) / 2 degree)^2)
 %
+% The boundary cost lambda is 8, or 0.11 D / h from the mean equivalent circle diameter D of the
+% parent grains with their twins, h^2 the area of one pixel, so that families below about a fifth
+% of D merge into their neighbours. A D off by a factor of 0.5 to 2 still scores as well as lambda 8
+% on average over the measured maps, but on parents near 73 pixels across, where the two agree,
+% an error of 30 % already falls behind it.
+%
 % The scale k is the area weighted median misfit, over 1.6 degree, of the child grains of the
 % parents holding three packets or more, each with a tenth of the area; three variants where the OR
 % has no packets, a {111} plane of a cubic parent on a {110} plane of a cubic child. Starting at k = 1 it is
@@ -49,6 +55,9 @@ function job = calcParentFromEnergy(job,varargin)
 %
 %   job.calcParentFromEnergy('boundaryCost',8,'scale',1)
 %
+%   % parent grains of about 50 um across, with the map in um
+%   job.calcParentFromEnergy('parentSize',50)
+%
 % Input
 %  job - @parentGrainReconstructor
 %
@@ -65,7 +74,8 @@ function job = calcParentFromEnergy(job,varargin)
 %  twin         - the twin as a mis@orientation of the parent (default none)
 %  freeZone     - misfit that costs nothing (default 2 degree)
 %  cap          - misfit from which the cost is constant (default 5 degree)
-%  boundaryCost - lambda (default 8)
+%  boundaryCost - lambda (default 8, or from parentSize)
+%  parentSize   - D in the units of the map
 %  scale        - fixes k (default measured on the map)
 %  twinBoundaryCost - lambda_ij on and off the trace (default boundaryCost*[1/32 1])
 %  traceTolerance   - (default 20 degree)
