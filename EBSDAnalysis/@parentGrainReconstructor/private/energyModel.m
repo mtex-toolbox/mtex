@@ -109,8 +109,8 @@ if nargin > 3
   D = zeros(numel(i),nm);
   for b = 1:1000:numel(i)
     r = b:min(b+999,numel(i));
-    X = abs(pagemtimes(reshape(K(:,:,:,g(r)),4,nm*c,[]),'transpose',model.candFR(:,:,i(r)),'none'));
-    D(r,:) = reshape(max(reshape(max(X,[],2),c,nm,[]),[],1),nm,[]).';
+    X = abs(pagemtimes(model.candFR(:,:,i(r)),'transpose',reshape(K(:,:,:,g(r)),4,nm*c,[]),'none'));
+    D(r,:) = reshape(max(reshape(X,nc*c,nm,[]),[],1),nm,[]).';
   end
   D = 2*acos(min(D,1));
   return
