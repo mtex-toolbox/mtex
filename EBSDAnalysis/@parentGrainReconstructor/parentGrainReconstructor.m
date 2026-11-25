@@ -107,6 +107,10 @@ classdef parentGrainReconstructor < handle
     hasGraph
   end
 
+  properties (Hidden=true, Transient=true)
+    familyModel    % energy model, child ids, regions, hosts, members and scale of calcParentFromEnergy
+  end
+
   methods
 
     function job = parentGrainReconstructor(ebsd,varargin)

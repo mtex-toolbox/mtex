@@ -71,7 +71,8 @@ function job = calcParentFromEnergy(job,varargin)
 %  lamellaVote      - weight of the lamella vote (default 1, 0 for none)
 %
 % See also
-% parentGrainReconstructor.mergeSimilar parentGrainReconstructor.calcParentFromVote
+% parentGrainReconstructor.mergeSimilar parentGrainReconstructor.calcEnergyReliability
+% parentGrainReconstructor.calcParentFromVote
 %
 
 job.familyTwin = get_option(varargin,'twin',[]);
@@ -95,7 +96,8 @@ end
 pC.show(1000);
 
 % host and twins, the member holding the most area becomes the host
-member = minimizeTwins(model,z,H,k(end));
+member = minimizeTwins(model,z,H,k(end)); isChild = job.isChild;
+job.familyModel = struct('model',model,'id',job.grains.id(isChild),'z',z,'H',H,'member',member,'k',k(end));
 ori = H(z) .* reshape(model.members(member),[],1);
 [~,best] = max(accumarray([z member],model.a,[numel(H) numel(model.members)]),[],2);
 H = H .* reshape(model.members(best),[],1);
@@ -105,7 +107,6 @@ T = model.members(2:end); nt = numel(T); T = T(:) .* T(:).';
 [~,twinId] = min(angle(ori,H(z) .* [model.members, T(~eye(nt)).']),[],2);
 
 % every child grain to the parent orientation of its variant nearest its member
-isChild = job.isChild;
 [~,v] = min(angle(model.cand,ori),[],2);
 job.grains(isChild).meanOrientation = ...
   project2FundamentalRegion(model.cand(sub2ind(size(model.cand),(1:numel(z)).',v)),ori);
