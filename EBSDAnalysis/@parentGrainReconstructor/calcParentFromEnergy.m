@@ -1,5 +1,5 @@
 function job = calcParentFromEnergy(job,varargin)
-% parent grains modulo twinning by minimising an energy of the child grains
+% parent grains by minimising an energy of the child grains
 %
 % Partitions the child grains into families, connected regions with one host orientation each,
 % by minimising
@@ -15,39 +15,59 @@ function job = calcParentFromEnergy(job,varargin)
 % The scale k is the area weighted median misfit, over 1.6 degree, of the child grains of the
 % parents holding three variants or more, each with a tenth of the area. Starting at k = 1 it is
 % measured at the minimum and the energy minimised again, from the hosts proposed in the first
-% pass, until k moves by less than 0.03, at most four times. Nothing is transformed,
-% <parentGrainReconstructor.calcTwinsFromEnergy.html calcTwinsFromEnergy> separates host and
-% twins and transforms the child grains.
+% pass, until k moves by less than 0.03, at most four times.
+%
+% With a twin, every child grain then takes a member of its family, the host or one of its twins,
+% by minimising
+%
+%   E2 = sum_i a_i f_k(d_i) + sum_ij l_ij lambda_ij
+%
+% where d_i is the misfit of child grain i to its member and the second sum runs over the
+% neighbours i, j of one family on different members, l_ij the length of their common boundary.
+% Where a host child meets a child of the twin on plane m along a boundary within traceTolerance
+% of the trace of that twin plane, and the plane is inclined by 30 degree or more to the section,
+% lambda_ij is the first value of twinBoundaryCost, otherwise the second. The host of a family
+% becomes the member holding the most area.
+%
+% Every child grain is transformed, as by calcParentFromVote, to the parent orientation its own
+% variant of the OR nearest its member predicts, so that the spread of the parent orientation
+% within a domain remains visible; <parentGrainReconstructor.mergeSimilar.html mergeSimilar>
+% merges them into domains.
 %
 % Syntax
 %   job.calcParentFromEnergy
 %
-%   job.calcParentFromEnergy('boundaryCost',8,'scale',1)
+%   % annealing twins of austenite
+%   job.calcParentFromEnergy('twin',CSL(3,job.csParent))
 %
-%   % no twins
-%   job.calcParentFromEnergy('twin',[])
+%   job.calcParentFromEnergy('boundaryCost',8,'scale',1)
 %
 % Input
 %  job - @parentGrainReconstructor
 %
 % Output
-%  job.familyId    - family of every child grain of job.grains, 0 for the other grains
+%  job.grains      - the child grains transformed to parent grains
+%  job.familyId    - family of every grain of job.grains, 0 for the grains of no family
 %  job.familyHost  - host @orientation of every family
 %  job.familyScale - the scale k
 %  job.familyTwin  - the twin
+%  job.grains.twinId - 0 the host, 1 to t the twin on that plane, above t a twin of a twin, NaN
+%                  outside the families; for Sigma3 1-4 and 5-16
 %
 % Options
+%  twin         - the twin as a mis@orientation of the parent (default none)
 %  freeZone     - misfit that costs nothing (default 2 degree)
 %  cap          - misfit from which the cost is constant (default 5 degree)
 %  boundaryCost - lambda (default 8)
 %  scale        - fixes k (default measured on the map)
-%  twin         - the twin as a mis@orientation of the parent, [] for none (default CSL(3))
+%  twinBoundaryCost - lambda_ij on and off the trace (default [0.25 8])
+%  traceTolerance   - (default 20 degree)
 %
 % See also
-% parentGrainReconstructor.calcTwinsFromEnergy
+% parentGrainReconstructor.mergeSimilar parentGrainReconstructor.calcParentFromVote
 %
 
-job.familyTwin = get_option(varargin,'twin',CSL(3,job.csParent));
+job.familyTwin = get_option(varargin,'twin',[]);
 model = energyModel(job,varargin{:});
 start = (1:numel(model.a)).';
 
@@ -67,8 +87,27 @@ while ~check_option(varargin,'scale') && numel(k) < 5 && ...
 end
 pC.show(1000);
 
+% host and twins, the member holding the most area becomes the host
+member = minimizeTwins(model,z,H,k(end));
+ori = H(z) .* reshape(model.members(member),[],1);
+[~,best] = max(accumarray([z member],model.a,[numel(H) numel(model.members)]),[],2);
+H = H .* reshape(model.members(best),[],1);
+
+% twinId says which member of the host a child is on
+T = model.members(2:end); nt = numel(T); T = T(:) .* T(:).';
+[~,twinId] = min(angle(ori,H(z) .* [model.members, T(~eye(nt)).']),[],2);
+
+% every child grain to the parent orientation of its variant nearest its member
+isChild = job.isChild;
+[~,v] = min(angle(model.cand,ori),[],2);
+job.grains(isChild).meanOrientation = ...
+  project2FundamentalRegion(model.cand(sub2ind(size(model.cand),(1:numel(z)).',v)),ori);
+job.grains = job.grains.update;
+job.grains.prop.twinId = nan(length(job.grains),1);
+job.grains.prop.twinId(isChild) = twinId - 1;
+
 job.familyId = zeros(length(job.grains),1);
-job.familyId(job.isChild) = z;
+job.familyId(isChild) = z;
 job.familyHost = H;
 job.familyScale = k(end);
 

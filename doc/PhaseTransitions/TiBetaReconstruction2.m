@@ -27,8 +27,7 @@ plot(ebsd('Ti (alpha)'),'ipfz','figSize','large')
 % Through it every alpha grain has six candidate beta orientations, one
 % for each variant.
 
-beta2alpha = orientation.Burgers(...
-  ebsd('Ti (beta)').CS,ebsd('Ti (alpha)').CS);
+beta2alpha = orientation.Burgers(ebsd('Ti (beta)').CS,ebsd('Ti (alpha)').CS);
 
 %% Segment the child grains
 %
@@ -54,32 +53,30 @@ job.p2c = beta2alpha
 % The partition balances two costs.
 % Every child grain pays for its misfit, weighted by its area.
 % Every family pays for the length of its boundary.
-%
-% A family of austenite holds a host and its annealing twins.
-% The option |'twin',[]| leaves the twins out, so a family here is one
-% beta grain.
+% Without the option |'twin'| a family holds no twins, so a family here is
+% one beta grain.
+% The same call transforms every alpha grain to a beta orientation.
 
-job.calcParentFromEnergy('twin',[])
+job.calcParentFromEnergy
 
 numFamilies = numel(job.familyHost)
 
 %%
-% Nothing has been transformed yet.
-% We colour every alpha grain by the beta orientation of its family and
-% draw the boundaries between families.
+% We colour every transformed alpha grain by the beta orientation of its
+% family and draw the boundaries between families.
 
 ipfKey = ipfColorKey(job.csParent);
 ipfKey.ipfDirection = vector3d.Y;
 
-childGrains = job.grains(job.isChild);
-family = job.familyId(job.isChild);
-plot(childGrains,ipfKey.orientation2color(job.familyHost(family)),...
+isT = job.isTransformed;
+plot(job.grains(isT),ipfKey.orientation2color(job.familyHost(job.familyId(isT))),...
   'figSize','large')
 
 familyOf = zeros(max(job.grains.id),1);
-familyOf(childGrains.id) = family;
-gB = childGrains.boundary('Ti (alpha)','Ti (alpha)');
-gB = gB(familyOf(gB.grainId(:,1)) ~= familyOf(gB.grainId(:,2)));
+familyOf(job.grains.id) = job.familyId;
+gB = job.grains(isT).boundary('Ti (beta)','Ti (beta)');
+f = familyOf(gB.grainId);
+gB = gB(f(:,1) ~= f(:,2) & all(f > 0,2));
 
 hold on
 plot(gB,'lineWidth',2,'lineColor','w')
@@ -103,32 +100,27 @@ k = job.familyScale
 % The alpha grains of this map fit the Burgers OR closely, so |k| is well
 % below one and the limits shrink accordingly.
 
-%% Transform and merge
+%% The transformed alpha grains
 %
-% <parentGrainReconstructor.calcTwinsFromEnergy.html
-% |calcTwinsFromEnergy|> transforms every alpha grain to the beta
-% orientation that its own variant predicts, the candidate nearest the
-% host of its family.
-% <parentGrainReconstructor.mergeSimilar.html |mergeSimilar|> then merges
-% the neighbouring grains of one family into one beta grain.
-% Its orientation is the mean of the orientations of its alpha grains.
+% Every alpha grain has been transformed to the beta orientation that its
+% own variant predicts, the candidate nearest the host of its family.
 
-job.calcTwinsFromEnergy
-job.mergeSimilar
-
-plot(job.parentGrains,ipfKey.orientation2color(...
-  job.parentGrains.meanOrientation),'figSize','large')
+plot(job.parentGrains,'ipfy','figSize','large')
 
 %%
 % The small specks inside the large grains are the measured beta grains of
 % the map, a few pixels each.
 
-%% Merge small inclusions
+%% Merge the beta grains
 %
+% <parentGrainReconstructor.mergeSimilar.html |mergeSimilar|> merges the
+% neighbouring grains of one family into one beta grain.
+% Its orientation is the mean of the orientations of its alpha grains.
 % An inclusion is a grain entirely enclosed by another grain.
 % <parentGrainReconstructor.mergeInclusions.html |mergeInclusions|> merges
 % inclusions of at most 10 pixels into their surrounding parent grains.
 
+job.mergeSimilar
 job.mergeInclusions('maxSize',10)
 
 plot(job.parentGrains,ipfKey.orientation2color(...

@@ -1,5 +1,5 @@
 function model = energyModel(job,varargin)
-% the child grains, their neighbours and the energies of calcParentFromEnergy and calcTwinsFromEnergy
+% the child grains, their neighbours and the energies E1 and E2 of calcParentFromEnergy
 %
 % Syntax
 %   model = energyModel(job,'freeZone',2*degree,'cap',5*degree,'boundaryCost',8)

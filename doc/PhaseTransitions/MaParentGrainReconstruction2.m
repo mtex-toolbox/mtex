@@ -57,26 +57,27 @@ job.calcParent2Child
 % Every family pays for the length of its boundary.
 % A misfit below 2 degrees costs nothing, and from 5 degrees on the cost
 % stays constant, so a badly fitting grain cannot dominate the result.
+% The option |'twin'| names the twin of the families, here $\Sigma 3$.
+% The same call carries out step 2 below as well.
 
-job.calcParentFromEnergy
+job.calcParentFromEnergy('twin',CSL(3,job.csParent))
 
 numFamilies = numel(job.familyHost)
 
 %%
-% Nothing has been transformed yet: |job.familyId| holds the family of
-% every child grain and |job.familyHost| the host of every family.
-% We colour each child grain by the host of its family and draw the
-% boundaries between families.
+% |job.familyId| holds the family of every grain and |job.familyHost| the
+% host of every family.
+% We colour each transformed child grain by the host of its family and draw
+% the boundaries between families.
 
-childGrains = job.grains(job.isChild);
-family = job.familyId(job.isChild);
-
-plot(childGrains,job.familyHost(family),'figSize','large')
+isT = job.isTransformed;
+plot(job.grains(isT),job.familyHost(job.familyId(isT)),'figSize','large')
 
 familyOf = zeros(max(job.grains.id),1);
-familyOf(childGrains.id) = family;
-gB = childGrains.boundary(job.csChild.mineral,job.csChild.mineral);
-gB = gB(familyOf(gB.grainId(:,1)) ~= familyOf(gB.grainId(:,2)));
+familyOf(job.grains.id) = job.familyId;
+gB = job.grains(isT).boundary(job.csParent.mineral,job.csParent.mineral);
+f = familyOf(gB.grainId);
+gB = gB(f(:,1) ~= f(:,2) & all(f > 0,2));
 
 hold on
 plot(gB,'lineWidth',2,'lineColor','w')
@@ -106,16 +107,13 @@ k = job.familyScale
 
 %% Step 2: host and twins
 %
-% <parentGrainReconstructor.calcTwinsFromEnergy.html
-% |calcTwinsFromEnergy|> decides, inside every family, whether a child grain
-% belongs to the host or to one of its four twins.
+% |calcParentFromEnergy| has also decided, inside every family, whether a
+% child grain belongs to the host or to one of its four twins.
 % A boundary between two of them costs less where it runs along the trace
 % of the twin plane, the line in which that {111} plane cuts the section.
 % The member holding the most area of a family is taken as its host.
 % Every child grain is then transformed to the parent orientation that its
 % own variant of the OR predicts, the variant nearest its member.
-
-job.calcTwinsFromEnergy
 
 plot(job.parentGrains,'ipfz','figSize','large')
 
