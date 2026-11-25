@@ -158,31 +158,7 @@ end
   end
 
   function [Q,F] = refit(i,g,Q)
-    % hosts Q of the groups g as the area weighted mean of the votes of their children, kept while
-    % the fidelity falls; a child votes for the host that puts a member onto its nearest candidate
-    D = dg(i,g,K(Q)); F = accumarray(g,a(i) .* f(min(D,[],2)),[numel(Q) 1]);
-    act = unique(g); loc = zeros(numel(Q),1);
-    for iter = 1:5
-      if isempty(act), break; end
-      loc(act) = 1:numel(act); r = find(loc(g)); ir = i(r); gr = loc(g(r)); Qa = Q(act);
-
-      % the candidate nearest a copy x of a member votes for cand * inv(x) * host
-      [d,m] = min(D(r,:),[],2); x = reshape(K(Qa),4,[],nm*numel(act));
-      x = x(:,:,sub2ind([nm numel(act)],m,gr)); c = size(x,2);
-      [~,j] = max(reshape(abs(pagemtimes(x,'transpose',model.candFR(:,:,ir),'none')),c*nc,[]),[],1);
-      [jc,jv] = ind2sub([c nc],j(:));
-      x = x(:,sub2ind([c numel(ir)],jc,(1:numel(ir)).')); y = model.candFR(:,sub2ind([nc n],jv,ir));
-      q = @(x) quaternion(x(1,:).',x(2,:).',x(3,:).',x(4,:).');
-      vote = q(y) .* inv(q(x)) .* quaternion(Qa(gr));
-      Qg = Qa(gr); wv = a(ir) .* (d < cap) .* sign(vote.a.*Qg.a + vote.b.*Qg.b + vote.c.*Qg.c + vote.d.*Qg.d);
-      S = @(x) accumarray(gr,wv .* x,[numel(act) 1]);
-      Q2 = orientation(normalize(quaternion(S(vote.a),S(vote.b),S(vote.c),S(vote.d))),Q.CS);
-      D2 = dg(ir,gr,K(Q2)); F2 = accumarray(gr,a(ir) .* f(min(D2,[],2)),[numel(act) 1]);
-
-      on = accumarray(gr,wv ~= 0,[numel(act) 1]) > 0 & F2 < F(act) - 1e-9;
-      Q(act(on)) = Q2(on); F(act(on)) = F2(on); D(r(on(gr)),:) = D2(on(gr),:);
-      loc(act) = 0; act = act(on);
-    end
+    [Q,F] = model.refit(i,g,Q,k);
   end
 
   function [S,p,dS] = flood(seeds,sp,Hp)
@@ -284,18 +260,10 @@ end
     e = z(P(:,1)) ~= z(P(:,2)); [pr,~,ic] = unique(sort([z(P(e,1)) z(P(e,2))],2),'rows');
     d = inf(size(pr,1),1);
     for m = 1:nm, d = min(d,angle(Q(pr(:,1)) .* model.members(m),Q(pr(:,2)))); end
-    c = find(d < free); [~,o] = sort(d(c)); c = c(o); nq = numel(c); if nq == 0, return; end
+    c = find(d < free); [~,o] = sort(d(c)); c = c(o); if isempty(c), return; end
 
-    % the children of both regions of every candidate pair, grouped by the pair
-    [~,zo] = sort(z); rp = [0; cumsum(accumarray(z,1,[numel(Q) 1]))]; rl = [pr(c,1); pr(c,2)];
-    len = rp(rl+1) - rp(rl); i = zo((1:sum(len)).' + repelem(rp(rl) - cumsum([0; len(1:end-1)]),len,1));
-    g = repelem([1:nq 1:nq].',len,1);
-
-    % fidelity of the union under either host and under a refit from the host of the larger region
-    qa = Q(pr(c,1)); qb = Q(pr(c,2)); ar = accumarray(z,a,[numel(Q) 1]); sw = ar(pr(c,2)) > ar(pr(c,1));
-    q0 = qa; q0(sw) = qb(sw); [qr,Fr] = refit(i,g,q0);
-    fid = @(q) accumarray(g,a(i) .* f(min(dg(i,g,K(q)),[],2)),[nq 1]);
-    [Fu,b] = min([fid(qa) fid(qb) Fr],[],2); Hu = [qa qb qr]; Hu = Hu(sub2ind([nq 3],(1:nq).',b));
+    % the union under the better host or a refit from the host of the larger region
+    [Fu,Hu] = model.join(z,Q,pr(c,:),k,false);
     Fz = accumarray(z,u,[numel(Q) 1]); L = accumarray(ic,w(e)); dE = Fu - Fz(pr(c,1)) - Fz(pr(c,2)) - L(c);
 
     % the pairs in order, each region once

@@ -21,6 +21,15 @@ function model = energyModel(job,varargin)
 %                     numel(i) x members x numel(H), exact below the cap of K
 %  model.fit(i,K,g) - misfit of every child i to the members of its own host g, numel(i) x members
 %  model.f(d,k)     - cost of the misfit d at the scale k
+%  model.refit(i,g,Q,k) - hosts Q of the groups g of the children i refitted, and their fidelity
+%  model.join(z,H,pr,k,better) - fidelity of the union of the regions pr(:,1), pr(:,2) under the
+%                     better of their hosts or a refit from the better (better true) or the larger
+%                     one, and that host
+%  model.unary2(z,H,k) - cost of every child on every member in E2, the lamella vote included
+%  model.margins(z,H,m,k) - per child the rise of E1 when it alone moves to its best neighbouring
+%                     region (move) and the lowest when two regions it borders join, per length
+%                     (boundary); the rise of E2 when its domain takes its best other member (domain);
+%                     and whether it is a possible twin (possibleTwin)
 %  model.E1(z,H,k)  - [E1,fidelity,boundary length] of the regions z with hosts H
 %  model.E2(z,H,m,k) - [E2,fidelity,boundary cost] of the members m (1 the host) of the regions z
 %  model.scale(z,H) - scale k measured on the children of the regions holding three variants or more
@@ -78,6 +87,10 @@ model.E1 = @(z,H,k) energy1(model,z,H,k);
 model.price = @(e,on,mi,mj) price(model,e,on,mi,mj);
 model.E2 = @(z,H,m,k) energy2(model,z,H,m,k);
 model.scale = @(z,H) scale(model,z,H);
+model.refit = @(i,g,Q,k) refit(model,i,g,Q,k);
+model.join = @(z,H,pr,k,better) join(model,z,H,pr,k,better);
+model.unary2 = @(z,H,k) unary2(model,z,H,k);
+model.margins = @(z,H,m,k) margins(model,z,H,m,k);
 
 end
 
@@ -141,8 +154,8 @@ end
 
 function [E,fid,bnd] = energy2(model,z,H,m,k)
 
-D = model.misfit(1:numel(z),H(z));
-fid = sum(model.a .* model.f(D(sub2ind(size(D),(1:numel(z)).',m(:))),k));
+U = unary2(model,z,H,k);
+fid = sum(U(sub2ind(size(U),(1:numel(z)).',m(:))));
 
 % boundaries between the members of one region
 e = find(z(model.pairs(:,1)) == z(model.pairs(:,2)));
@@ -184,5 +197,122 @@ well = well(parent);
 
 [d,o] = sort(d(well)); a = model.a(well); a = cumsum(a(o));
 k = d(find(a >= a(end)/2,1)) / (1.6*degree);
+
+end
+
+function [Q,F] = refit(model,i,g,Q,k)
+% hosts Q of the groups g as the area weighted mean of the votes of their children, kept while the
+% fidelity falls; a child votes for the host that puts a member onto its nearest candidate
+
+a = model.a; cap = model.cap*k; f = @(d) model.f(d,k); nm = numel(model.members);
+nc = size(model.candFR,2); n = size(model.candFR,3);
+K = @(Q) copies(model,Q,cap); dg = @(i,g,Kq) fit(model,i,Kq,g);
+D = dg(i,g,K(Q)); F = accumarray(g,a(i) .* f(min(D,[],2)),[numel(Q) 1]);
+act = unique(g); loc = zeros(numel(Q),1);
+for iter = 1:5
+  if isempty(act), break; end
+  loc(act) = 1:numel(act); r = find(loc(g)); ir = i(r); gr = loc(g(r)); Qa = Q(act);
+
+  % the candidate nearest a copy x of a member votes for cand * inv(x) * host
+  [d,m] = min(D(r,:),[],2); x = reshape(K(Qa),4,[],nm*numel(act));
+  x = x(:,:,sub2ind([nm numel(act)],m,gr)); c = size(x,2);
+  [~,j] = max(reshape(abs(pagemtimes(x,'transpose',model.candFR(:,:,ir),'none')),c*nc,[]),[],1);
+  [jc,jv] = ind2sub([c nc],j(:));
+  x = x(:,sub2ind([c numel(ir)],jc,(1:numel(ir)).')); y = model.candFR(:,sub2ind([nc n],jv,ir));
+  q = @(x) quaternion(x(1,:).',x(2,:).',x(3,:).',x(4,:).');
+  vote = q(y) .* inv(q(x)) .* quaternion(Qa(gr));
+  Qg = Qa(gr); wv = a(ir) .* (d < cap) .* sign(vote.a.*Qg.a + vote.b.*Qg.b + vote.c.*Qg.c + vote.d.*Qg.d);
+  S = @(x) accumarray(gr,wv .* x,[numel(act) 1]);
+  Q2 = orientation(normalize(quaternion(S(vote.a),S(vote.b),S(vote.c),S(vote.d))),Q.CS);
+  D2 = dg(ir,gr,K(Q2)); F2 = accumarray(gr,a(ir) .* f(min(D2,[],2)),[numel(act) 1]);
+
+  on = accumarray(gr,wv ~= 0,[numel(act) 1]) > 0 & F2 < F(act) - 1e-9;
+  Q(act(on)) = Q2(on); F(act(on)) = F2(on); D(r(on(gr)),:) = D2(on(gr),:);
+  loc(act) = 0; act = act(on);
+end
+
+end
+
+function [Fu,Hu] = join(model,z,H,pr,k,better)
+% the children of both regions of every pair grouped by the pair, their fidelity under either host
+% and under a refit from the better or the larger region's host, and the lowest of the three
+
+nq = size(pr,1); a = model.a; cap = model.cap*k;
+[~,zo] = sort(z); rp = [0; cumsum(accumarray(z,1,[numel(H) 1]))]; rl = [pr(:,1); pr(:,2)];
+len = rp(rl+1) - rp(rl); i = zo((1:sum(len)).' + repelem(rp(rl) - cumsum([0; len(1:end-1)]),len,1));
+g = repelem([1:nq 1:nq].',len,1); qa = H(pr(:,1)); qb = H(pr(:,2));
+fid = @(q) accumarray(g,a(i) .* model.f(min(fit(model,i,copies(model,q,cap),g),[],2),k),[nq 1]);
+F2 = [fid(qa) fid(qb)];
+if better, sw = F2(:,2) < F2(:,1); else, ar = accumarray(z,a,[numel(H) 1]); sw = ar(pr(:,2)) > ar(pr(:,1)); end
+q0 = qa; q0(sw) = qb(sw); [qr,Fr] = refit(model,i,g,q0,k);
+[Fu,b] = min([F2 Fr],[],2); Hu = [qa qb qr]; Hu = Hu(sub2ind([nq 3],(1:nq).',b));
+
+end
+
+function [U,D] = unary2(model,z,H,k)
+% the cost a_i f(d) of every child on every member and the lamella vote: a child within the free zone
+% of the host and beyond the cap of twin m, or the reverse, votes for its member at the children of
+% its region, weighted by a Gaussian of their displacement, 6 s along and 0.8 s across the trace of
+% plane m, s the square root of the median child area; where host and twin m both lie within 3
+% degree k and the plane is inclined by 30 degree or more to the section, the cost of twin m changes
+% by -vote a_i (N_twin - N_host) / (1 + N_twin + N_host)
+
+n = numel(z); D = misfit(model,1:n,H(z)); U = model.a .* model.f(D,k);
+if model.vote == 0, return; end
+s = sqrt(median(model.a)); c = model.cen; free = model.freeZone*k; cap = model.cap*k;
+nb = rangesearch(c,c,15*s); i = repelem((1:n).',cellfun(@numel,nb)); j = [nb{:}].';
+in = z(i) == z(j) & i ~= j; i = i(in); j = j(in); dv = c(j,:) - c(i,:);
+for m = 2:size(D,2)
+  v = H(z) * model.planes(m-1); t = atan2(v.x,-v.y); t = t(i);
+  G = exp(-(dv(:,1).*cos(t) + dv(:,2).*sin(t)).^2/(2*(6*s)^2) - (dv(:,1).*sin(t) - dv(:,2).*cos(t)).^2/(2*(0.8*s)^2));
+  Nt = accumarray(i,G .* (D(j,m) <= free & D(j,1) >= cap),[n 1]);
+  Nh = accumarray(i,G .* (D(j,1) <= free & D(j,m) >= cap),[n 1]);
+  on = D(:,1) < 3*degree*k & D(:,m) < 3*degree*k & hypot(v.x,v.y) >= 0.5;
+  U(:,m) = U(:,m) - model.vote * model.a .* on .* (Nt - Nh) ./ (1 + Nt + Nh);
+end
+
+end
+
+function mg = margins(model,z,H,lab,k)
+% per child the margins of the two steps and the possible-twin flag
+
+n = numel(z); a = model.a; P = model.pairs; w = model.lambda * model.len; f = @(d) model.f(d,k);
+fi = a .* f(min(misfit(model,1:n,H(z)),[],2)); in = z(P(:,1)) == z(P(:,2)); o = find(~in);
+
+% step 1: a child alone into its best neighbouring region, bounded by its boundary inside its region
+Ls = accumarray([P(in,1); P(in,2)],[w(in); w(in)],[n 1]);
+[cr,~,ic] = unique([P(o,1) z(P(o,2)); P(o,2) z(P(o,1))],'rows'); Lc = accumarray(ic,[w(o); w(o)]);
+dE = a(cr(:,1)) .* f(min(misfit(model,cr(:,1),H(cr(:,2))),[],2)) - fi(cr(:,1)) + Ls(cr(:,1)) - Lc;
+mg.move = min(Ls - fi,accumarray(cr(:,1),dE,[n 1],@min,inf));
+
+% step 1: two neighbouring regions joined, per length of their boundary, the lowest a child borders
+[pr,~,ip] = unique(sort([z(P(o,1)) z(P(o,2))],2),'rows'); Lp = accumarray(ip,model.len(o));
+F0 = accumarray(z,fi,[numel(H) 1]); m = (join(model,z,H,pr,k,true) - F0(pr(:,1)) - F0(pr(:,2)) - model.lambda*Lp) ./ Lp;
+mg.boundary = accumarray([P(o,1); P(o,2)],[m(ip); m(ip)],[n 1],@min,inf);
+
+% step 2: domains, connected children of one region on one member, each to its best other member
+U = unary2(model,z,H,k); nm = size(U,2); e = find(in); i = P(e,1); j = P(e,2); li = lab(i); lj = lab(j);
+on = onTrace(model,e,H(z(i))); V = @(x,y) price(model,e,on,x + 0*i,y + 0*j); V0 = V(li,lj);
+d = conncomp(graph(i(li == lj),j(li == lj),[],n)).'; x = d(i) ~= d(j);
+T = U - U(sub2ind([n nm],(1:n).',lab(:)));
+for l = 1:nm
+  Ai = V(l,lj) - V0; Aj = V(li,l) - V0;
+  T(:,l) = T(:,l) + accumarray(i(x),Ai(x),[n 1]) + accumarray(j(x),Aj(x),[n 1]);
+end
+Dm = zeros(max(d),nm); for l = 1:nm, Dm(:,l) = accumarray(d,T(:,l)); end
+Dm(sub2ind(size(Dm),d,lab(:))) = inf; mg.domain = min(Dm(d,:),[],2);
+
+% possible twin: on the host, in a connected set preferring twin m whose gain is 0.4 to 1 of the
+% price of turning the set to m
+mg.possibleTwin = false(n,1);
+for l = 2:nm
+  pf = lab(:) == 1 & U(:,l) < U(:,1); kk = pf(i) & pf(j);
+  cc = conncomp(graph(i(kk),j(kk),[],n)).'; cc(~pf) = 0; nc = max([cc; 0]);
+  G = accumarray(cc(pf),U(pf,1) - U(pf,l),[nc 1]); out = cc(i) ~= cc(j);
+  si = out & cc(i) > 0; sj = out & cc(j) > 0; Vi = V(l,lj) - V(1,lj); Vj = V(li,l) - V(li,1);
+  pr2 = accumarray([cc(i(si)); cc(j(sj))],[Vi(si); Vj(sj)],[nc 1]);
+  r = inf(nc,1); r(pr2 > 0) = G(pr2 > 0) ./ pr2(pr2 > 0); rc = zeros(n,1); rc(pf) = r(cc(pf));
+  mg.possibleTwin = mg.possibleTwin | (pf & rc >= 0.4 & rc < 1);
+end
 
 end
