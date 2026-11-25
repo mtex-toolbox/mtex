@@ -107,10 +107,10 @@ function D = fit(model,i,K,g)
 c = size(K,2); nm = numel(model.members); nc = size(model.candFR,2);
 if nargin > 3
   D = zeros(numel(i),nm);
-  for b = 1:2e4:numel(i)
-    r = b:min(b+2e4-1,numel(i));
+  for b = 1:1000:numel(i)
+    r = b:min(b+999,numel(i));
     X = abs(pagemtimes(reshape(K(:,:,:,g(r)),4,nm*c,[]),'transpose',model.candFR(:,:,i(r)),'none'));
-    D(r,:) = reshape(max(max(reshape(X,c,nm,nc,[]),[],1),[],3),nm,[]).';
+    D(r,:) = reshape(max(reshape(max(X,[],2),c,nm,[]),[],1),nm,[]).';
   end
   D = 2*acos(min(D,1));
   return

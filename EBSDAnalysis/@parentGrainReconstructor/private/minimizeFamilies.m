@@ -37,6 +37,7 @@ nbr = [P(:,2);P(:,1)]; [nI,ord] = sort([P(:,1);P(:,2)]); nbr = nbr(ord);
 eid = [1:size(P,1), 1:size(P,1)].'; eid = eid(ord); ptr = [0; cumsum(accumarray(nI,1,[n 1]))];
 
 [~,first,z] = unique(z); Q = exact(first); Q = Q(1:nx:end);
+seenHosts = {}; splitKey = {}; splitHost = Q([]);
 u = a .* f(min(dg((1:n).',z,K(Q)),[],2));
 
 % progress: the cover by its position in the area order, most of the work when it is computed, then the rounds
@@ -126,11 +127,17 @@ end
     % ranked first on the ten largest children, then on all only the candidates whose fidelity on
     % these ten stays below the full fidelity of the best of them
     G = max([g; cg; 0]); best = zeros(G,1); if isempty(i) || isempty(cg), return; end
-    Kq = K(cq); in1 = rankIn(g,-a(i)) <= 10;
+    Kq = K(cq); rk = rankIn(g,-a(i)); in1 = rk <= 10;
     F1 = fidPairs(in1,true(size(cg)));
     [~,o] = sortrows([cg F1]); j = o(diff([0; cg(o)]) ~= 0); best(cg(j)) = j;
     Fb = zeros(G,1); Fj = F1 + fidPairs(~in1,ismember((1:numel(cg)).',j)); Fb(cg(j)) = Fj(j);
     keep = F1 < Fb(cg); keep(j) = false;
+
+    % candidates whose fidelity on the next largest children already exceeds the bound dropped
+    Fp = F1; lim = Fb(cg) + 1e-9*(Fb(cg) + 1);
+    for lo = 10 * 2.^(0:nextpow2(max(rk)/10) - 2)
+      Fp = Fp + fidPairs(rk > lo & rk <= 2*lo,keep); keep = keep & Fp <= lim;
+    end
     F3 = F1 + fidPairs(~in1,keep); keep = find(keep & F3 < Fb(cg));
     [~,o] = sortrows([cg(keep) F3(keep)]); o = keep(o); o = o(diff([0; cg(o)]) ~= 0);
     best(cg(o)) = o;
@@ -180,13 +187,19 @@ end
 
   function [S,p,dS] = flood(seeds,sp,Hp)
     % children reached from the seeds of the proposals sp through children within the cap of their
-    % host, and the ring around them
-    key = unique(seeds(:) + n*(sp(:)-1));
+    % host, and the ring around them; the proposals in chunks of at most 5e7 marks
+    m = max(1,floor(5e7/n));
+    if numel(Hp) > m
+      in = sp > m; [S,p,dS] = flood(seeds(~in),sp(~in),Hp(1:m));
+      [S2,p2,d2] = flood(seeds(in),sp(in) - m,Hp(m+1:end)); S = [S; S2]; p = [p; p2 + m]; dS = [dS; d2];
+      return
+    end
+    key = unique(seeds(:) + n*(sp(:)-1)); seen = false(n*numel(Hp),1); seen(key) = true;
     Kp = K(Hp); dS1 = @(S,p) min(dg(S,p,Kp),[],2);
     S = mod(key-1,n) + 1; p = (key - S)/n + 1; dS = dS1(S,p); front = find(dS < cap);
     while ~isempty(front)
       new = unique(nbr(ranges(S(front))) + n*(repelem(p(front),ptr(S(front)+1) - ptr(S(front)),1) - 1));
-      new = new(~ismember(new,key)); key = [key; new]; %#ok<AGROW>
+      new = new(~seen(new)); seen(new) = true;
       Sn = mod(new-1,n) + 1; pn = (new - Sn)/n + 1; dn = dS1(Sn,pn);
       front = numel(S) + find(dn < cap); S = [S; Sn]; p = [p; pn]; dS = [dS; dn]; %#ok<AGROW>
     end
@@ -236,17 +249,28 @@ end
 
   function hosts(nTop,nWorst)
     % every host against the exact hosts of the nTop largest and nWorst worst children of its
-    % region, the best refitted; single children take an exact host
+    % region, the best refitted; single children take an exact host; a region whose members and
+    % host gave no better host before is skipped
     R = numel(Q); cnt = accumarray(z,1,[R 1]); F = accumarray(z,u,[R 1]);
     one = find(cnt(z) == 1 & u > 0); X = exact(one); Q(z(one)) = X(1:nx:end); u(one) = 0;
 
-    i = find(cnt(z) > 1); g = z(i); pay = i(u(i) > 0);
+    r0 = find(cnt > 1); key = regionKeys(r0,[nTop nWorst]); new = ~ismember(key,seenHosts);
+    act = false(R,1); act(r0(new)) = true;
+    i = find(act(z)); g = z(i); pay = i(u(i) > 0);
     pick = [top(i,-a(i),nTop); top(pay,-u(pay),nWorst)];
     reg = unique(g); cq = [Q(reg); exact(pick)]; cg = [reg; repelem(z(pick),nx,1)];
     best = bestHosts(i,g,cg,cq); Qb = Q; Qb(reg) = cq(best(reg));
     [Qb,Fb] = refit(i,g,Qb);
-    better = Fb < F - 1e-9 & cnt > 1; Q(better) = Qb(better);
+    better = Fb < F - 1e-9 & act; Q(better) = Qb(better);
     r = find(better(z)); u(r) = a(r) .* f(min(dg(r,z(r),K(Q)),[],2));
+    seenHosts = [seenHosts; key(new & ~better(r0))];
+  end
+
+  function key = regionKeys(r,tag)
+    % the members and the host of every region r, and tag, as one char key each
+    mem = accumarray(z,(1:n).',[numel(Q) 1],@(x) {sort(x).'}); q = [Q.a Q.b Q.c Q.d];
+    key = arrayfun(@(j) char([typecast([tag q(j,:)],'uint16') typecast(uint32(mem{j}),'uint16')]),...
+      r(:),'UniformOutput',false);
   end
 
   function s = top(i,key,num)
@@ -255,13 +279,16 @@ end
   end
 
   function splits
-    % from the worst child of every region a host fitted to the children that pay
+    % from the worst child of every region a host fitted to the children that pay, remembered by
+    % the members and the host of the region
     cnt = accumarray(z,1,[numel(Q) 1]); pay = find(u > 0 & cnt(z) > 1);
     if isempty(pay), return; end
-    wst = top(pay,-u(pay),1); cq = exact(wst); cg = repelem(z(wst),nx,1);
-    hs = Q; best = bestHosts(pay,z(pay),cg,cq); hs(z(wst)) = cq(best(z(wst)));
+    wst = top(pay,-u(pay),1); key = regionKeys(z(wst),[]); new = ~ismember(key,splitKey);
+    wn = wst(new); pay = pay(ismember(z(pay),z(wn))); cq = exact(wn); cg = repelem(z(wn),nx,1);
+    hs = Q; best = bestHosts(pay,z(pay),cg,cq); hs(z(wn)) = cq(best(z(wn)));
     ex = pay(min(dg(pay,z(pay),K(hs)),[],2) < cap); hs = refit(ex,z(ex),hs);
-    expandFrom(wst,(1:numel(wst)).',hs(z(wst)));
+    splitKey = [splitKey; key(new)]; splitHost = [splitHost; hs(z(wn))];
+    [~,at] = ismember(key,splitKey); expandFrom(wst,(1:numel(wst)).',splitHost(at));
   end
 
   function expansions
