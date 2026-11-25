@@ -10,6 +10,8 @@ function model = energyModel(job,varargin)
 %  model.cand       - their candidate parent orientations, one column per parent variant
 %  model.pairs      - neighbouring children as indices into model.ori
 %  model.len, dir   - length in steps and direction in [0,pi) of their common boundary
+%  model.cen        - their centroids in steps, numel(ori) x 2
+%  model.vote       - weight of the lamella vote of step 2, 0 for none
 %  model.members    - the identity and the twins, members of a host h are h .* model.members
 %  model.planes     - the twin planes, the axes of the twins
 %  model.misfit(i,H) - misfit of the children i to the members of the hosts H, numel(i) x numel(members)
@@ -40,6 +42,7 @@ model.cap = get_option(varargin,'cap',5*degree);
 model.lambda = get_option(varargin,'boundaryCost',8);
 model.twinCost = get_option(varargin,'twinBoundaryCost',[0.25 8]);
 model.traceTol = get_option(varargin,'traceTolerance',20*degree);
+model.vote = get_option(varargin,'lamellaVote',1);
 
 % common boundary of neighbouring children
 gB = job.grains.boundary;
@@ -54,6 +57,7 @@ c = mean(V,2); d = V(:,1) - V(:,2); w = abs(d);
 S = @(v) accumarray(ic,w.*v) ./ accumarray(ic,w);
 model.len = accumarray(ic,w) ./ job.ebsdPrior.dPos;
 model.dir = mod(angle(S(c.^2 + d.^2/12) - S(c).^2)/2,pi);
+c = job.grains(isChild).centroid; model.cen = [c.x c.y] ./ job.ebsdPrior.dPos;
 
 % the host and the conjugates s*t*inv(s) of the twin t distinct up to the symmetry of the host
 R = quaternion(job.csParent.properGroup.rot);

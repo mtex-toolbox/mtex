@@ -20,10 +20,16 @@ function job = calcParentFromEnergy(job,varargin)
 % With a twin, every child grain then takes a member of its family, the host or one of its twins,
 % by minimising
 %
-%   E2 = sum_i a_i f_k(d_i) + sum_ij l_ij lambda_ij
+%   E2 = sum_i (a_i f_k(d_i) + v_i) + sum_ij l_ij lambda_ij
 %
 % where d_i is the misfit of child grain i to its member and the second sum runs over the
 % neighbours i, j of one family on different members, l_ij the length of their common boundary.
+% The lamella vote v_i lets the children of a family that fit only the host or only twin m decide
+% between the two where a child fits both: each votes for its member at the other children of
+% the family, weighted by a Gaussian of their displacement, 6 s along and 0.8 s across the trace
+% of plane m, s the square root of the median child area; where host and twin m both lie within
+% 3 degree k of a child and the plane is inclined by 30 degree or more to the section, v_i on twin
+% m is -lamellaVote a_i (N_twin - N_host) / (1 + N_twin + N_host).
 % Where a host child meets a child of the twin on plane m along a boundary within traceTolerance
 % of the trace of that twin plane, and the plane is inclined by 30 degree or more to the section,
 % lambda_ij is the first value of twinBoundaryCost, otherwise the second. The host of a family
@@ -62,6 +68,7 @@ function job = calcParentFromEnergy(job,varargin)
 %  scale        - fixes k (default measured on the map)
 %  twinBoundaryCost - lambda_ij on and off the trace (default [0.25 8])
 %  traceTolerance   - (default 20 degree)
+%  lamellaVote      - weight of the lamella vote (default 1, 0 for none)
 %
 % See also
 % parentGrainReconstructor.mergeSimilar parentGrainReconstructor.calcParentFromVote
