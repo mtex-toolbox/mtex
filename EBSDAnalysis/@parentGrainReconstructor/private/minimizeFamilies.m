@@ -5,8 +5,8 @@ function [z,Q,props] = minimizeFamilies(model,k,z,props,progress)
 % proposes the best of its exact hosts on itself and its neighbours, refitted on the
 % children it explains. Every proposal is expanded by a minimal cut over its flood, the children
 % reached through children within the cap of the host and the ring around them. Then, until E1
-% stops falling, the hosts are proposed again, regions split from their worst child and every
-% host and its twins expanded. Expansions whose floods neither overlap nor touch share
+% stops falling, neighbouring regions with hosts within the free zone are joined, the hosts are
+% proposed again, regions split from their worst child and every host and its twins expanded. Expansions whose floods neither overlap nor touch share
 % one cut.
 %
 % Input
@@ -49,7 +49,7 @@ expandFrom(props.seed,props.sp,props.host); hosts(0,0);
 % rounds of re-proposal, splits and expansions, a move that raises E1 undone
 for it = 1:8
   E0 = energy;
-  phase(@() hosts(2,2)); phase(@splits); phase(@expansions); phase(@() hosts(0,0));
+  phase(@merges); phase(@() hosts(2,2)); phase(@splits); phase(@expansions); phase(@() hosts(0,0));
   progress(share + (1 - share) * it/(it+1));
   if E0 - energy < 1e-5 * abs(E0), break; end
 end
@@ -276,6 +276,35 @@ end
   function s = top(i,key,num)
     % the num children of every region with the smallest key
     s = i(rankIn(z(i),key) <= num);
+  end
+
+  function merges
+    % neighbouring regions whose hosts lie within the free zone, host to host or to a twin, joined
+    % under the better of the two hosts or a refit on the union where E1 falls, closest pairs first
+    e = z(P(:,1)) ~= z(P(:,2)); [pr,~,ic] = unique(sort([z(P(e,1)) z(P(e,2))],2),'rows');
+    d = inf(size(pr,1),1);
+    for m = 1:nm, d = min(d,angle(Q(pr(:,1)) .* model.members(m),Q(pr(:,2)))); end
+    c = find(d < free); [~,o] = sort(d(c)); c = c(o); nq = numel(c); if nq == 0, return; end
+
+    % the children of both regions of every candidate pair, grouped by the pair
+    [~,zo] = sort(z); rp = [0; cumsum(accumarray(z,1,[numel(Q) 1]))]; rl = [pr(c,1); pr(c,2)];
+    len = rp(rl+1) - rp(rl); i = zo((1:sum(len)).' + repelem(rp(rl) - cumsum([0; len(1:end-1)]),len,1));
+    g = repelem([1:nq 1:nq].',len,1);
+
+    % fidelity of the union under either host and under a refit from the host of the larger region
+    qa = Q(pr(c,1)); qb = Q(pr(c,2)); ar = accumarray(z,a,[numel(Q) 1]); sw = ar(pr(c,2)) > ar(pr(c,1));
+    q0 = qa; q0(sw) = qb(sw); [qr,Fr] = refit(i,g,q0);
+    fid = @(q) accumarray(g,a(i) .* f(min(dg(i,g,K(q)),[],2)),[nq 1]);
+    [Fu,b] = min([fid(qa) fid(qb) Fr],[],2); Hu = [qa qb qr]; Hu = Hu(sub2ind([nq 3],(1:nq).',b));
+    Fz = accumarray(z,u,[numel(Q) 1]); L = accumarray(ic,w(e)); dE = Fu - Fz(pr(c,1)) - Fz(pr(c,2)) - L(c);
+
+    % the pairs in order, each region once
+    used = false(numel(Q),1);
+    for q = find(dE < -1e-9).'
+      A = pr(c(q),1); B = pr(c(q),2); if used(A) || used(B), continue; end
+      used([A B]) = true; z(z == B) = A; Q(A) = Hu(q);
+    end
+    r = find(used(z)); u(r) = a(r) .* f(min(dg(r,z(r),K(Q)),[],2)); compact;
   end
 
   function splits
