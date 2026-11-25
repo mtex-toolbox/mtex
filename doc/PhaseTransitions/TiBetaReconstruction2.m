@@ -53,11 +53,19 @@ job.p2c = beta2alpha
 % The partition balances two costs.
 % Every child grain pays for its misfit, weighted by its area.
 % Every family pays for the length of its boundary.
+% A misfit below 2 degrees costs nothing, and from 5 degrees on the cost
+% stays constant.
+% By default both limits shrink by a factor measured on the map, from how
+% closely the alpha grains fit their beta grains.
+% The orientation of a large beta grain of this map varies by about 2
+% degrees across it, so the option |'scale',1| keeps the limits at 2 and 5
+% degrees.
+%
 % Without the option |'twin'| a family holds no twins, so a family here is
 % one beta grain.
 % The same call transforms every alpha grain to a beta orientation.
 
-job.calcParentFromEnergy
+job.calcParentFromEnergy('scale',1)
 
 numFamilies = numel(job.familyHost)
 
@@ -85,20 +93,6 @@ hold off
 %%
 % The white boundaries outline the beta grains.
 % They follow the edges of the alpha blocks visible in the first map.
-
-%% The scale of the misfit
-%
-% A misfit below 2 degrees costs nothing, and from 5 degrees on the cost
-% stays constant.
-% Both limits are scaled by a factor |k| measured on the map, the median
-% misfit of the alpha grains of families holding three variants or more,
-% over 1.6 degrees.
-
-k = job.familyScale
-
-%%
-% The alpha grains of this map fit the Burgers OR closely, so |k| is well
-% below one and the limits shrink accordingly.
 
 %% The transformed alpha grains
 %
@@ -148,8 +142,8 @@ plot(job.grains.boundary,'lineWidth',2)
 hold off
 
 %%
-% The median misfit is 1.17 degrees, 90% of the pixels lie below 2.08
-% degrees and 99% below 4.86 degrees.
+% The median misfit is 1.19 degrees, 90% of the pixels lie below 2.14
+% degrees and 99% below 4.73 degrees.
 % Larger misfits collect in one small grain on the right, between two large
 % ones, and not along the boundaries of the beta grains.
 
