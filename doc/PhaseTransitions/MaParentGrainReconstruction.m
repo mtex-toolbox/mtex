@@ -199,6 +199,8 @@ plot(job.parentGrains,'ipfz')
 % Here <parentGrainReconstructor.calcGBVotes.html |calcGBVotes|> instead asks
 % the already reconstructed neighbours to vote for potential parents.
 % |reconsiderAll| also permits an earlier assignment to be replaced.
+% Grains switch to their best fitting parent in rounds of non-neighbouring
+% grains, until no grain can shorten the boundary to disagreeing neighbours.
 
 job.calcGBVotes('p2c','reconsiderAll','threshold',4*degree,...
   'tolerance',1.5*degree)
@@ -211,7 +213,7 @@ plot(job.parentGrains,'ipfz')
 % Earlier versions passed |'tortuosity'| to |calcGBVotes| as well.
 % That function also has no such option, so it had no effect.
 % The new parent fragments fill much of the space left by the strict vote.
-% It leaves 44 child grains, occupying 0.056% of the indexed area.
+% It leaves 40 child grains, occupying 0.052% of the indexed area.
 
 %% Merge compatible parent fragments
 %
@@ -294,7 +296,7 @@ hold off
 
 %%
 % The printed |selectedParentId| is the ID of this grain in the current
-% segmentation, 290 in this run. IDs are not fixed across releases, which is
+% segmentation, 286 in this run. IDs are not fixed across releases, which is
 % why the grain is looked up by location.
 % The child-grain mosaic exactly fills the selected parent outline.
 
