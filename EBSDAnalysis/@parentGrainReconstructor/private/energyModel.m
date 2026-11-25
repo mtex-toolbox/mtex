@@ -40,7 +40,7 @@ model.p2c = job.p2c;
 model.freeZone = get_option(varargin,'freeZone',2*degree);
 model.cap = get_option(varargin,'cap',5*degree);
 model.lambda = get_option(varargin,'boundaryCost',8);
-model.twinCost = get_option(varargin,'twinBoundaryCost',[0.25 8]);
+model.twinCost = get_option(varargin,'twinBoundaryCost',model.lambda*[1/32 1]);
 model.traceTol = get_option(varargin,'traceTolerance',20*degree);
 model.vote = get_option(varargin,'lamellaVote',1);
 

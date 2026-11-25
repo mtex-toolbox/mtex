@@ -66,7 +66,7 @@ function job = calcParentFromEnergy(job,varargin)
 %  cap          - misfit from which the cost is constant (default 5 degree)
 %  boundaryCost - lambda (default 8)
 %  scale        - fixes k (default measured on the map)
-%  twinBoundaryCost - lambda_ij on and off the trace (default [0.25 8])
+%  twinBoundaryCost - lambda_ij on and off the trace (default boundaryCost*[1/32 1])
 %  traceTolerance   - (default 20 degree)
 %  lamellaVote      - weight of the lamella vote (default 1, 0 for none)
 %
