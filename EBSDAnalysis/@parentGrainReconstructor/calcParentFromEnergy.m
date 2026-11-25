@@ -13,7 +13,8 @@ function job = calcParentFromEnergy(job,varargin)
 %   f_k(d) = min((max(d - freeZone k,0) / (2 degree k))^2, ((cap - freeZone) / 2 degree)^2)
 %
 % The scale k is the area weighted median misfit, over 1.6 degree, of the child grains of the
-% parents holding three variants or more, each with a tenth of the area. Starting at k = 1 it is
+% parents holding three packets or more, each with a tenth of the area; three variants where the OR
+% has no packets, a {111} plane of a cubic parent on a {110} plane of a cubic child. Starting at k = 1 it is
 % measured at the minimum and the energy minimised again, from the hosts proposed in the first
 % pass, until k moves by less than 0.03, at most four times.
 %

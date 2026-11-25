@@ -32,7 +32,8 @@ function model = energyModel(job,varargin)
 %                     and whether it is a possible twin (possibleTwin)
 %  model.E1(z,H,k)  - [E1,fidelity,boundary length] of the regions z with hosts H
 %  model.E2(z,H,m,k) - [E2,fidelity,boundary cost] of the members m (1 the host) of the regions z
-%  model.scale(z,H) - scale k measured on the children of the regions holding three variants or more
+%  model.scale(z,H) - scale k measured on the children of the regions holding three packets or more
+%                     (three variants where the OR has no packets)
 %  model.onTrace(e,H) - pairs e run along the trace of the twin planes of their host H, numel(e) x twins
 %  model.price(e,on,mi,mj) - boundary cost of the pairs e between the members mi and mj
 %
@@ -186,12 +187,19 @@ on = abs(mod(trace - model.dir(e) + pi/2,pi) - pi/2) <= model.traceTol & hypot(n
 end
 
 function k = scale(model,z,H)
-% median misfit of the children of the parents holding three variants or more, over 1.6 degree
+% median misfit of the children of the parents holding three packets or more, over 1.6 degree;
+% three variants where the OR has no packets, a {111} plane of a cubic parent on a {110} plane of a
+% cubic child
 
-[d,m] = min(model.misfit(1:numel(z),H(z)),[],2);
-variant = calcVariantId(H(z) .* reshape(model.members(m),[],1),model.ori,model.p2c);
+[d,m] = min(model.misfit(1:numel(z),H(z)),[],2); Hm = H(z) .* reshape(model.members(m),[],1);
+if model.p2c.CS.lattice == 'cubic' && model.p2c.SS.lattice == 'cubic'
+  [~,g] = calcVariantId(Hm,model.ori,model.p2c,'packet',...
+    Miller({1,1,1},{-1,1,1},{1,-1,1},{1,1,-1},model.p2c.CS),Miller(1,0,1,model.p2c.SS));
+else
+  g = calcVariantId(Hm,model.ori,model.p2c);
+end
 [~,~,parent] = unique([z(:) m],'rows');
-w = accumarray([parent variant(:)],model.a);
+w = accumarray([parent g(:)],model.a);
 well = sum(w >= 0.1*sum(w,2),2) >= 3;
 well = well(parent);
 
