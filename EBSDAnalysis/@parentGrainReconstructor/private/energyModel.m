@@ -36,6 +36,8 @@ function model = energyModel(job,varargin)
 %                     (three variants where the OR has no packets)
 %  model.onTrace(e,H) - pairs e run along the trace of the twin planes of their host H, numel(e) x twins
 %  model.price(e,on,mi,mj) - boundary cost of the pairs e between the members mi and mj
+%  model.price(e,on,mi,mj,near) - the same, off the trace half the higher cost where the twin side
+%                     lies near a core of its twin, near(:,t,1) of the second child, (:,t,2) of the first
 %
 
 isChild = job.isChild;
@@ -87,7 +89,7 @@ model.copies = @(H,cap) copies(model,H,cap);
 model.fit = @(i,K,varargin) fit(model,i,K,varargin{:});
 model.onTrace = @(e,H) onTrace(model,e,H);
 model.E1 = @(z,H,k) energy1(model,z,H,k);
-model.price = @(e,on,mi,mj) price(model,e,on,mi,mj);
+model.price = @(e,on,mi,mj,varargin) price(model,e,on,mi,mj,varargin{:});
 model.E2 = @(z,H,m,k) energy2(model,z,H,m,k);
 model.scale = @(z,H) scale(model,z,H);
 model.refit = @(i,g,Q,k) refit(model,i,g,Q,k);
@@ -168,13 +170,15 @@ E = fid + bnd;
 
 end
 
-function c = price(model,e,on,mi,mj)
+function c = price(model,e,on,mi,mj,near)
 % boundary cost of the pairs e on the members mi, mj: host and twin t along the trace of plane t
-% at the lower twinBoundaryCost, any other pair of different members at the higher
+% at the lower twinBoundaryCost, any other pair of different members at the higher, off the trace
+% halved where near says the twin side lies near a core of twin t
 
-t = max(mi,mj) - 1; ht = min(mi,mj) == 1 & t > 0;
+t = max(mi,mj) - 1; ht = find(min(mi,mj) == 1 & t > 0); x = sub2ind(size(on),ht,t(ht));
 c = repmat(model.twinCost(2),size(e));
-c(ht) = model.twinCost(2 - on(sub2ind(size(on),find(ht),t(ht))));
+c(ht) = model.twinCost(2 - on(x));
+if nargin > 5, h = ~on(x) & near(x + numel(on)*(mi(ht) > 1)); c(ht(h)) = c(ht(h)) / 2; end
 c = model.len(e) .* c .* (mi ~= mj);
 
 end

@@ -1,9 +1,16 @@
 function lab = minimizeTwins(model,z,H,k)
-% minimiser of E2 by expansion moves, then single child moves
+% minimiser of E2 by expansion moves, then single child moves, twice
 %
 % The misfit cost of a child on a member carries the lamella vote of its region. Every expansion
-% move is one minimal cut over all children; a move term that is not submodular is truncated. The single child moves run by colour classes of the neighbour graph until none
-% lowers E2.
+% move is one minimal cut over all children; a move term that is not submodular is truncated. The
+% single child moves run by colour classes of the neighbour graph until none lowers E2.
+%
+% The second pass starts from the members of the first. Off the trace a host-twin boundary costs
+% half where the twin side lies in or next to a core, a connected set of three children or more on
+% that twin. With p the area share of the children off the member of most area of their region,
+% every other member costs a_i max(0, log(0.05 / p)) more. A member holding n >= 3 children of a
+% region moves to (1 - rho) h + rho mu, rho = n / (n + 3), mu the area weighted mean of their
+% candidates nearest h, and the misfit is measured against it.
 %
 % Input
 %  model - energyModel
@@ -20,14 +27,58 @@ function lab = minimizeTwins(model,z,H,k)
 % Transactions on Pattern Analysis and Machine Intelligence 23 (2001), 1222-1239.
 %
 
-n = numel(z); U = model.unary2(z,H,k);
+n = numel(z); a = model.a; [U,D] = model.unary2(z,H,k); nm = size(U,2);
 e = find(z(model.pairs(:,1)) == z(model.pairs(:,2)));
 i = model.pairs(e,1); j = model.pairs(e,2); on = model.onTrace(e,H(z(i)));
-V = @(li,lj) model.price(e,on,li + 0*i,lj + 0*j);
+
+% greedy colouring of the neighbour graph
+[I,o] = sort([i;j]); nbr = [j;i]; nbr = nbr(o); ptr = [0; cumsum(accumarray(I,1,[n 1]))];
+col = zeros(n,1);
+for v = 1:n
+  used = col(nbr(ptr(v)+1:ptr(v+1))); c = 1;
+  while any(used == c), c = c + 1; end
+  col(v) = c;
+end
+
+lab = solve(U,@(li,lj) model.price(e,on,li + 0*i,lj + 0*j),i,j,col);
+if nm == 1, return; end
+
+% cores of three children on one twin, and the children in or next to them
+s = lab(i) == lab(j) & lab(i) > 1; cc = conncomp(graph(i(s),j(s),[],n)).'; cnt = accumarray(cc,1);
+core = lab > 1 & cnt(cc) >= 3; ring = false(n,nm-1); r = @(x,t) sub2ind(size(ring),x,lab(t)-1);
+ring(r(find(core),core)) = true; ring(r(j(core(i)),i(core(i)))) = true; ring(r(i(core(j)),j(core(j)))) = true;
+near = cat(3,ring(j,:),ring(i,:));
+
+% the members holding three children or more of a region toward the mean of their candidates
+Q = H(:) .* reshape(model.members,1,[]); h = Q(sub2ind(size(Q),z,lab));
+[~,v] = min(angle(model.cand,h),[],2);
+q = project2FundamentalRegion(model.cand(sub2ind(size(model.cand),(1:n).',v)),h);
+q = [q.a q.b q.c q.d]; h = [h.a h.b h.c h.d]; q = q .* sign(sum(q .* h,2)) .* a;
+[g,~,ig] = unique([z lab],'rows'); m = accumarray(ig,1); mu = zeros(numel(m),4);
+for d = 1:4, mu(:,d) = accumarray(ig,q(:,d)); end
+[~,first] = unique(ig); rho = m ./ (m + 3); x = (1 - rho) .* h(first,:) + rho .* mu ./ vecnorm(mu,2,2);
+x = x(m >= 3,:) ./ vecnorm(x(m >= 3,:),2,2); g = g(m >= 3,:);
+Q(sub2ind(size(Q),g(:,1),g(:,2))) = orientation(quaternion(x(:,1),x(:,2),x(:,3),x(:,4)),Q.CS,Q.SS);
+D2 = zeros(n,nm); for l = 1:nm, D2(:,l) = angle(inv(model.ori) .* Q(z,l),model.p2c); end
+
+% the twin rate of the map
+W = accumarray([z lab],a,[numel(H) nm]); [~,ref] = max(W,[],2); ref = ref(z);
+p = sum(a(lab ~= ref)) / sum(a);
+U = U + a .* (model.f(D2,k) - model.f(D,k) + max(0,log(0.05/max(p,1e-4))) * ((1:nm) ~= ref));
+
+lab = solve(U,@(li,lj) model.price(e,on,li + 0*i,lj + 0*j,near),i,j,col);
+
+end
+
+
+function lab = solve(U,V,i,j,col)
+% expansion moves, then single child moves by colour classes
+
+n = size(U,1); nm = size(U,2);
 Ul = @(l) U(sub2ind(size(U),(1:n).',l));
 E = @(l) sum(Ul(l)) + sum(V(l(i),l(j)));
 
-[~,lab] = min(U,[],2); best = E(lab); nm = size(U,2);
+[~,lab] = min(U,[],2); best = E(lab);
 for sweep = 1:4
   changed = false;
   for al = 1:nm
@@ -42,16 +93,6 @@ for sweep = 1:4
   if ~changed, break; end
 end
 
-% greedy colouring of the neighbour graph
-[I,o] = sort([i;j]); nbr = [j;i]; nbr = nbr(o); ptr = [0; cumsum(accumarray(I,1,[n 1]))];
-col = zeros(n,1);
-for v = 1:n
-  used = col(nbr(ptr(v)+1:ptr(v+1))); c = 1;
-  while any(used == c), c = c + 1; end
-  col(v) = c;
-end
-
-% single child moves, one colour class at a time
 for sweep = 1:20
   moved = false;
   for c = 1:max(col)
@@ -66,4 +107,3 @@ for sweep = 1:20
 end
 
 end
-

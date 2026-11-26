@@ -39,8 +39,15 @@ function job = calcParentFromEnergy(job,varargin)
 % m is -lamellaVote a_i (N_twin - N_host) / (1 + N_twin + N_host).
 % Where a host child meets a child of the twin on plane m along a boundary within traceTolerance
 % of the trace of that twin plane, and the plane is inclined by 30 degree or more to the section,
-% lambda_ij is the first value of twinBoundaryCost, otherwise the second. The host of a family
-% becomes the member holding the most area.
+% lambda_ij is the first value of twinBoundaryCost, otherwise the second.
+%
+% E2 is then minimised once more, from the members found. Off the trace, a host-twin boundary
+% costs half the second value where the twin side lies in or next to a core, three connected child
+% grains or more on that twin. With p the area share of the child grains off the member of most
+% area of their family, every other member costs a_i max(0, log(0.05 / p)) more. A member holding
+% n >= 3 child grains of a family moves to (1 - rho) h + rho mu, rho = n / (n + 3), mu the area
+% weighted mean of their candidate parent orientations nearest h, and d_i is measured against it.
+% The host of a family becomes the member holding the most area.
 %
 % Every child grain is transformed, as by calcParentFromVote, to the parent orientation its own
 % variant of the OR nearest its member predicts, so that the spread of the parent orientation
