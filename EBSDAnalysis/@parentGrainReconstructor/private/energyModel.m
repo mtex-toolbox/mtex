@@ -21,7 +21,7 @@ function model = energyModel(job,varargin)
 %                     numel(i) x members x numel(H), exact below the cap of K
 %  model.fit(i,K,g) - misfit of every child i to the members of its own host g, numel(i) x members
 %  model.f(d,k)     - cost of the misfit d at the scale k in E1
-%  model.f2(d,k)    - the same in E2, the cap at 5 degree
+%  model.f2(d,k)    - the same in E2, with the cap twinCap
 %  model.refit(i,g,Q,k) - hosts Q of the groups g of the children i refitted, and their fidelity
 %  model.join(z,H,pr,k,better) - fidelity of the union of the regions pr(:,1), pr(:,2) under the
 %                     better of their hosts or a refit from the better (better true) or the larger
@@ -52,6 +52,7 @@ model.p2c = job.p2c;
 
 model.freeZone = get_option(varargin,'freeZone',2*degree);
 model.cap = get_option(varargin,'cap',7*degree);
+model.twinCap = get_option(varargin,'twinCap',5*degree);
 % lambda from the mean parent diameter, h the side of a square of one pixel's area
 uC = job.ebsdPrior.unitCell; h = sqrt(norm(sum(cross(uC,uC([2:end 1]))))/2);
 model.lambda = get_option(varargin,'boundaryCost',0.11 * get_option(varargin,'parentSize',8*h/0.11) / h);
@@ -85,7 +86,7 @@ model.planes = normalize(t.axis);
 
 sigma = 2*degree;
 f = @(d,k,cap) min((max(d - model.freeZone*k,0)/(sigma*k)).^2, ((cap - model.freeZone)/sigma)^2);
-model.f = @(d,k) f(d,k,model.cap); model.f2 = @(d,k) f(d,k,5*degree);
+model.f = @(d,k) f(d,k,model.cap); model.f2 = @(d,k) f(d,k,model.twinCap);
 model.misfit = @(i,H) misfit(model,i,H);
 model.copies = @(H,cap) copies(model,H,cap);
 model.fit = @(i,K,varargin) fit(model,i,K,varargin{:});
@@ -275,7 +276,7 @@ function [U,D] = unary2(model,z,H,k)
 
 n = numel(z); D = misfit(model,1:n,H(z)); U = model.a .* model.f2(D,k);
 if model.vote == 0, return; end
-s = sqrt(median(model.a)); c = model.cen; free = model.freeZone*k; cap = 5*degree*k;
+s = sqrt(median(model.a)); c = model.cen; free = model.freeZone*k; cap = model.twinCap*k;
 nb = rangesearch(c,c,15*s); i = repelem((1:n).',cellfun(@numel,nb)); j = [nb{:}].';
 in = z(i) == z(j) & i ~= j; i = i(in); j = j(in); dv = c(j,:) - c(i,:);
 for m = 2:size(D,2)
