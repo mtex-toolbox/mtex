@@ -29,8 +29,9 @@ function job = calcParentFromEnergy(job,varargin)
 %
 %   E2 = sum_i (a_i f_k(d_i) + v_i) + sum_ij l_ij lambda_ij
 %
-% where d_i is the misfit of child grain i to its member and the second sum runs over the
-% neighbours i, j of one family on different members, l_ij the length of their common boundary.
+% where d_i is the misfit of child grain i to its member, f_k has its cap at 5 degree, and the
+% second sum runs over the neighbours i, j of one family on different members, l_ij the length of
+% their common boundary.
 % The lamella vote v_i lets the children of a family that fit only the host or only twin m decide
 % between the two where a child fits both: each votes for its member at the other children of
 % the family, weighted by a Gaussian of their displacement, 6 s along and 0.8 s across the trace
@@ -80,7 +81,7 @@ function job = calcParentFromEnergy(job,varargin)
 % Options
 %  twin         - the twin as a mis@orientation of the parent (default none)
 %  freeZone     - misfit that costs nothing (default 2 degree)
-%  cap          - misfit from which the cost is constant (default 5 degree)
+%  cap          - misfit from which the cost in E1 is constant (default 7 degree)
 %  boundaryCost - lambda (default 8, or from parentSize)
 %  parentSize   - D in the units of the map
 %  scale        - fixes k (default measured on the map)

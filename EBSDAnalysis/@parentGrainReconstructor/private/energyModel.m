@@ -2,7 +2,7 @@ function model = energyModel(job,varargin)
 % the child grains, their neighbours and the energies E1 and E2 of calcParentFromEnergy
 %
 % Syntax
-%   model = energyModel(job,'freeZone',2*degree,'cap',5*degree,'boundaryCost',8)
+%   model = energyModel(job,'freeZone',2*degree,'cap',7*degree,'boundaryCost',8)
 %
 % Output
 %  model.id         - grain ids of the child grains of job.grains
@@ -20,7 +20,8 @@ function model = energyModel(job,varargin)
 %  model.fit(i,K)   - misfit of the children i to the members of the hosts of the copies K,
 %                     numel(i) x members x numel(H), exact below the cap of K
 %  model.fit(i,K,g) - misfit of every child i to the members of its own host g, numel(i) x members
-%  model.f(d,k)     - cost of the misfit d at the scale k
+%  model.f(d,k)     - cost of the misfit d at the scale k in E1
+%  model.f2(d,k)    - the same in E2, the cap at 5 degree
 %  model.refit(i,g,Q,k) - hosts Q of the groups g of the children i refitted, and their fidelity
 %  model.join(z,H,pr,k,better) - fidelity of the union of the regions pr(:,1), pr(:,2) under the
 %                     better of their hosts or a refit from the better (better true) or the larger
@@ -50,7 +51,7 @@ model.candFR = permute(cat(3,c.a,c.b,c.c,c.d),[3 2 1]);
 model.p2c = job.p2c;
 
 model.freeZone = get_option(varargin,'freeZone',2*degree);
-model.cap = get_option(varargin,'cap',5*degree);
+model.cap = get_option(varargin,'cap',7*degree);
 % lambda from the mean parent diameter, h the side of a square of one pixel's area
 uC = job.ebsdPrior.unitCell; h = sqrt(norm(sum(cross(uC,uC([2:end 1]))))/2);
 model.lambda = get_option(varargin,'boundaryCost',0.11 * get_option(varargin,'parentSize',8*h/0.11) / h);
@@ -83,7 +84,8 @@ model.members = orientation([quaternion.id, t],job.csParent,job.csParent);
 model.planes = normalize(t.axis);
 
 sigma = 2*degree;
-model.f = @(d,k) min((max(d - model.freeZone*k,0)/(sigma*k)).^2, ((model.cap - model.freeZone)/sigma)^2);
+f = @(d,k,cap) min((max(d - model.freeZone*k,0)/(sigma*k)).^2, ((cap - model.freeZone)/sigma)^2);
+model.f = @(d,k) f(d,k,model.cap); model.f2 = @(d,k) f(d,k,5*degree);
 model.misfit = @(i,H) misfit(model,i,H);
 model.copies = @(H,cap) copies(model,H,cap);
 model.fit = @(i,K,varargin) fit(model,i,K,varargin{:});
@@ -271,9 +273,9 @@ function [U,D] = unary2(model,z,H,k)
 % degree k and the plane is inclined by 30 degree or more to the section, the cost of twin m changes
 % by -vote a_i (N_twin - N_host) / (1 + N_twin + N_host)
 
-n = numel(z); D = misfit(model,1:n,H(z)); U = model.a .* model.f(D,k);
+n = numel(z); D = misfit(model,1:n,H(z)); U = model.a .* model.f2(D,k);
 if model.vote == 0, return; end
-s = sqrt(median(model.a)); c = model.cen; free = model.freeZone*k; cap = model.cap*k;
+s = sqrt(median(model.a)); c = model.cen; free = model.freeZone*k; cap = 5*degree*k;
 nb = rangesearch(c,c,15*s); i = repelem((1:n).',cellfun(@numel,nb)); j = [nb{:}].';
 in = z(i) == z(j) & i ~= j; i = i(in); j = j(in); dv = c(j,:) - c(i,:);
 for m = 2:size(D,2)
@@ -290,7 +292,7 @@ end
 function mg = margins(model,z,H,lab,k)
 % per child the margins of the two steps and the possible-twin flag
 
-n = numel(z); a = model.a; P = model.pairs; w = model.lambda * model.len; f = @(d) model.f(d,k);
+n = numel(z); a = model.a; P = model.pairs; w = model.lambda * model.len; f = @(d) model.f2(d,k);
 fi = a .* f(min(misfit(model,1:n,H(z)),[],2)); in = z(P(:,1)) == z(P(:,2)); o = find(~in);
 
 % step 1: a child alone into its best neighbouring region, bounded by its boundary inside its region

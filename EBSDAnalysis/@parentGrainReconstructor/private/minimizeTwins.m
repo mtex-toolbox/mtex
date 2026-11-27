@@ -64,7 +64,7 @@ D2 = zeros(n,nm); for l = 1:nm, D2(:,l) = angle(inv(model.ori) .* Q(z,l),model.p
 % the twin rate of the map
 W = accumarray([z lab],a,[numel(H) nm]); [~,ref] = max(W,[],2); ref = ref(z);
 p = sum(a(lab ~= ref)) / sum(a);
-U = U + a .* (model.f(D2,k) - model.f(D,k) + max(0,log(0.05/max(p,1e-4))) * ((1:nm) ~= ref));
+U = U + a .* (model.f2(D2,k) - model.f2(D,k) + max(0,log(0.05/max(p,1e-4))) * ((1:nm) ~= ref));
 
 lab = solve(U,@(li,lj) model.price(e,on,li + 0*i,lj + 0*j,near),i,j,col);
 
