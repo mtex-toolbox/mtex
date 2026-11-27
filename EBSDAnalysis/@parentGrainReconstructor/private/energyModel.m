@@ -187,11 +187,11 @@ c = model.len(e) .* c .* (mi ~= mj);
 end
 
 function on = onTrace(model,e,H)
-% within traceTol of the trace of a twin plane inclined by 30 degree or more to the section
+% within traceTol of the trace of a twin plane inclined by 25 degree or more to the section
 
 n = normalize(H(:) * model.planes);
 trace = atan2(n.x,-n.y);
-on = abs(mod(trace - model.dir(e) + pi/2,pi) - pi/2) <= model.traceTol & hypot(n.x,n.y) >= 0.5;
+on = abs(mod(trace - model.dir(e) + pi/2,pi) - pi/2) <= model.traceTol & hypot(n.x,n.y) >= sin(25*degree);
 
 end
 
@@ -271,7 +271,7 @@ function [U,D] = unary2(model,z,H,k)
 % of the host and beyond the cap of twin m, or the reverse, votes for its member at the children of
 % its region, weighted by a Gaussian of their displacement, 6 s along and 0.8 s across the trace of
 % plane m, s the square root of the median child area; where host and twin m both lie within 3
-% degree k and the plane is inclined by 30 degree or more to the section, the cost of twin m changes
+% degree k and the plane is inclined by 25 degree or more to the section, the cost of twin m changes
 % by -vote a_i (N_twin - N_host) / (1 + N_twin + N_host)
 
 n = numel(z); D = misfit(model,1:n,H(z)); U = model.a .* model.f2(D,k);
@@ -284,7 +284,7 @@ for m = 2:size(D,2)
   G = exp(-(dv(:,1).*cos(t) + dv(:,2).*sin(t)).^2/(2*(6*s)^2) - (dv(:,1).*sin(t) - dv(:,2).*cos(t)).^2/(2*(0.8*s)^2));
   Nt = accumarray(i,G .* (D(j,m) <= free & D(j,1) >= cap),[n 1]);
   Nh = accumarray(i,G .* (D(j,1) <= free & D(j,m) >= cap),[n 1]);
-  on = D(:,1) < 3*degree*k & D(:,m) < 3*degree*k & hypot(v.x,v.y) >= 0.5;
+  on = D(:,1) < 3*degree*k & D(:,m) < 3*degree*k & hypot(v.x,v.y) >= sin(25*degree);
   U(:,m) = U(:,m) - model.vote * model.a .* on .* (Nt - Nh) ./ (1 + Nt + Nh);
 end
 

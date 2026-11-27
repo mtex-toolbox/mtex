@@ -36,10 +36,10 @@ function job = calcParentFromEnergy(job,varargin)
 % between the two where a child fits both: each votes for its member at the other children of
 % the family, weighted by a Gaussian of their displacement, 6 s along and 0.8 s across the trace
 % of plane m, s the square root of the median child area; where host and twin m both lie within
-% 3 degree k of a child and the plane is inclined by 30 degree or more to the section, v_i on twin
+% 3 degree k of a child and the plane is inclined by 25 degree or more to the section, v_i on twin
 % m is -lamellaVote a_i (N_twin - N_host) / (1 + N_twin + N_host).
 % Where a host child meets a child of the twin on plane m along a boundary within traceTolerance
-% of the trace of that twin plane, and the plane is inclined by 30 degree or more to the section,
+% of the trace of that twin plane, and the plane is inclined by 25 degree or more to the section,
 % lambda_ij is the first value of twinBoundaryCost, otherwise the second.
 %
 % E2 is then minimised once more, from the members found. Off the trace, a host-twin boundary
