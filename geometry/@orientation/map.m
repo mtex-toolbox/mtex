@@ -30,7 +30,7 @@ function ori = map(varargin)
 %   nBeta  = Miller({0,1,1},csBeta, 'hkl')
 %   dAlpha = Miller({1,1,1},csAlpha,'uvw')
 %   dBeta  = Miller({0,1,-1},csBeta, 'uvw')
-%   mori = orientation.map(nAlpha,nBeta,dAlpha,dBeta)
+%   mori = orientation.map(nAlpha,dAlpha,nBeta,dBeta)
 %
 %   % an arbitrary orientation that maps h1 onto r1
 %   ori = orientation.map(h1,r1)
