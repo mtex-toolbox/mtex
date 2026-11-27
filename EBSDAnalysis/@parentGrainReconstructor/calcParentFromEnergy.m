@@ -48,7 +48,9 @@ function job = calcParentFromEnergy(job,varargin)
 % area of their family, every other member costs a_i max(0, log(0.05 / p)) more. A member holding
 % n >= 3 child grains of a family moves to (1 - rho) h + rho mu, rho = n / (n + 3), mu the area
 % weighted mean of their candidate parent orientations nearest h, and d_i is measured against it.
-% The host of a family becomes the member holding the most area.
+% Last, every connected set of two child grains or more of one family that fit another member better
+% than their own moves to it at once where E2 falls, the cores taken from the new members, so that a
+% lamella can form as a whole. The host of a family becomes the member holding the most area.
 %
 % Every child grain is transformed, as by calcParentFromVote, to the parent orientation its own
 % variant of the OR nearest its member predicts, so that the spread of the parent orientation
@@ -89,6 +91,7 @@ function job = calcParentFromEnergy(job,varargin)
 %  twinBoundaryCost - lambda_ij on and off the trace (default boundaryCost*[1/32 1])
 %  traceTolerance   - (default 20 degree)
 %  lamellaVote      - weight of the lamella vote (default 1, 0 for none)
+%  lamellaMove      - the moves of whole lamellae at the end of step 2 (default true)
 %
 % See also
 % parentGrainReconstructor.mergeSimilar parentGrainReconstructor.calcEnergyReliability

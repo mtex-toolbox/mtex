@@ -12,6 +12,7 @@ function model = energyModel(job,varargin)
 %  model.len, dir   - length in steps and direction in [0,pi) of their common boundary
 %  model.cen        - their centroids in steps, numel(ori) x 2
 %  model.vote       - weight of the lamella vote of step 2, 0 for none
+%  model.lamellaMove - whether step 2 ends with the lamella moves
 %  model.members    - the identity and the twins, members of a host h are h .* model.members
 %  model.planes     - the twin planes, the axes of the twins
 %  model.misfit(i,H) - misfit of the children i to the members of the hosts H, numel(i) x numel(members)
@@ -59,6 +60,7 @@ model.lambda = get_option(varargin,'boundaryCost',0.11 * get_option(varargin,'pa
 model.twinCost = get_option(varargin,'twinBoundaryCost',model.lambda*[1/32 1]);
 model.traceTol = get_option(varargin,'traceTolerance',20*degree);
 model.vote = get_option(varargin,'lamellaVote',1);
+model.lamellaMove = get_option(varargin,'lamellaMove',true);
 
 % common boundary of neighbouring children
 gB = job.grains.boundary;

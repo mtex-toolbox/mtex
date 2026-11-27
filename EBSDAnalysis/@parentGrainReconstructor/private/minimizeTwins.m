@@ -12,6 +12,10 @@ function lab = minimizeTwins(model,z,H,k)
 % region moves to (1 - rho) h + rho mu, rho = n / (n + 3), mu the area weighted mean of their
 % candidates nearest h, and the misfit is measured against it.
 %
+% Then, with model.lamellaMove, every connected set of two children or more of one region that fit a
+% member better than their own moves to it at once where E2 falls, the cores recomputed from the new
+% members, until none moves, at most five times.
+%
 % Input
 %  model - energyModel
 %  z     - region of every child
@@ -43,11 +47,7 @@ end
 lab = solve(U,@(li,lj) model.price(e,on,li + 0*i,lj + 0*j),i,j,col);
 if nm == 1, return; end
 
-% cores of three children on one twin, and the children in or next to them
-s = lab(i) == lab(j) & lab(i) > 1; cc = conncomp(graph(i(s),j(s),[],n)).'; cnt = accumarray(cc,1);
-core = lab > 1 & cnt(cc) >= 3; ring = false(n,nm-1); r = @(x,t) sub2ind(size(ring),x,lab(t)-1);
-ring(r(find(core),core)) = true; ring(r(j(core(i)),i(core(i)))) = true; ring(r(i(core(j)),j(core(j)))) = true;
-near = cat(3,ring(j,:),ring(i,:));
+near = nearOf(lab,i,j,n,nm);
 
 % the members holding three children or more of a region toward the mean of their candidates
 Q = H(:) .* reshape(model.members,1,[]); h = Q(sub2ind(size(Q),z,lab));
@@ -67,6 +67,35 @@ p = sum(a(lab ~= ref)) / sum(a);
 U = U + a .* (model.f2(D2,k) - model.f2(D,k) + max(0,log(0.05/max(p,1e-4))) * ((1:nm) ~= ref));
 
 lab = solve(U,@(li,lj) model.price(e,on,li + 0*i,lj + 0*j,near),i,j,col);
+if ~model.lamellaMove, return; end
+
+% lamella moves: connected children of one region that fit member l better than their own move to l
+% at once where E2 falls, the cores taken from the new members
+E2 = @(l) sum(U(sub2ind(size(U),(1:n).',l))) + sum(model.price(e,on,l(i),l(j),nearOf(l,i,j,n,nm)));
+E0 = E2(lab);
+for pass = 1:5
+  moved = false;
+  for l = 1:nm
+    want = U(:,l) < U(sub2ind(size(U),(1:n).',lab)) & lab ~= l; w = want(i) & want(j) & lab(i) == lab(j);
+    cc = conncomp(graph(i(w),j(w),[],n)).'; cc(~want) = 0; sz = accumarray(cc + 1,1);
+    for c = find(sz(2:end) >= 2).'
+      new = lab; new(cc == c) = l; E1 = E2(new);
+      if E1 < E0 - 1e-9, lab = new; E0 = E1; moved = true; end
+    end
+  end
+  if ~moved, break; end
+end
+
+end
+
+
+function near = nearOf(lab,i,j,n,nm)
+% the children in or next to a core, three children or more connected on one twin, by twin and side
+
+s = lab(i) == lab(j) & lab(i) > 1; cc = conncomp(graph(i(s),j(s),[],n)).'; cnt = accumarray(cc,1);
+core = lab > 1 & cnt(cc) >= 3; ring = false(n,nm-1); r = @(x,t) sub2ind(size(ring),x,lab(t)-1);
+ring(r(find(core),core)) = true; ring(r(j(core(i)),i(core(i)))) = true; ring(r(i(core(j)),j(core(j)))) = true;
+near = cat(3,ring(j,:),ring(i,:));
 
 end
 
