@@ -1,4 +1,4 @@
-function lab = minimizeTwins(model,z,H,k)
+function [lab,S] = minimizeTwins(model,z,H,k)
 % minimiser of E2 by expansion moves, then single child moves, twice
 %
 % The misfit cost of a child on a member carries the lamella vote of its region. Every expansion
@@ -24,6 +24,10 @@ function lab = minimizeTwins(model,z,H,k)
 %
 % Output
 %  lab - member of every child, 1 the host
+%  S   - the state of the second pass, for minimizePixels: its unary U, the misfits D2 to the
+%        members Q (regions x members) moved toward their children, the hosts H, the pairs e of
+%        model.pairs inside a region and their trace flags on; taken before the lamella moves, which
+%        change none of them, only the members; empty without twins
 %
 % References
 %
@@ -31,7 +35,7 @@ function lab = minimizeTwins(model,z,H,k)
 % Transactions on Pattern Analysis and Machine Intelligence 23 (2001), 1222-1239.
 %
 
-n = numel(z); a = model.a; [U,D] = model.unary2(z,H,k); nm = size(U,2);
+n = numel(z); a = model.a; [U,D] = model.unary2(z,H,k); nm = size(U,2); S = [];
 e = find(z(model.pairs(:,1)) == z(model.pairs(:,2)));
 i = model.pairs(e,1); j = model.pairs(e,2); on = model.onTrace(e,H(z(i)));
 
@@ -65,6 +69,7 @@ D2 = zeros(n,nm); for l = 1:nm, D2(:,l) = angle(inv(model.ori) .* Q(z,l),model.p
 W = accumarray([z lab],a,[numel(H) nm]); [~,ref] = max(W,[],2); ref = ref(z);
 p = sum(a(lab ~= ref)) / sum(a);
 U = U + a .* (model.f2(D2,k) - model.f2(D,k) + max(0,log(0.05/max(p,1e-4))) * ((1:nm) ~= ref));
+if nargout > 1, S = struct('U',U,'D2',D2,'Q',Q,'H',H,'e',e,'on',on); end
 
 lab = solve(U,@(li,lj) model.price(e,on,li + 0*i,lj + 0*j,near),i,j,col);
 if ~model.lamellaMove, return; end

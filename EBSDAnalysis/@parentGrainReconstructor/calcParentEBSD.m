@@ -38,15 +38,16 @@ isNowParent = ebsd.phaseId == job.childPhaseId &...
 % maybe there is nothing to do
 if nnz(isNowParent) == 0, return; end
 
-% compute parent orientation
+% compute parent orientation: the parent grain's, or the pixel's own member where
+% calcParentFromEnergy('pixel') gave one
+ori = job.grains(ebsd.grainId(isNowParent)).meanOrientation;
+fm = job.familyModel;
+if isstruct(fm) && isfield(fm,'pixelParent') && numel(fm.pixelParent) == length(job.ebsdPrior)
+  pp = fm.pixelParent(isNowParent); use = ~isnan(pp.a);
+  ori(use) = pp(use);
+end
 if check_option(varargin,'exactOR')
-
-  ori = calcParent(ebsd(isNowParent).orientations,...
-    job.grains(ebsd.grainId(isNowParent)).meanOrientation, job.p2c);
-else
-
-  ori = job.grains(ebsd.grainId(isNowParent)).meanOrientation;
- 
+  ori = calcParent(ebsd(isNowParent).orientations, ori, job.p2c);
 end
 
 % compute variantId

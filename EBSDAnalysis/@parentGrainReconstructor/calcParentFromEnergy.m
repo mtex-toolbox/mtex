@@ -57,6 +57,22 @@ function job = calcParentFromEnergy(job,varargin)
 % within a domain remains visible; <parentGrainReconstructor.mergeSimilar.html mergeSimilar>
 % merges them into domains.
 %
+% With the flag pixel, step 2 is then refined pixel by pixel: every pixel of the child grains of a
+% family takes a member by minimising
+%
+%   E_px = sum_p u_p(x_p) + sum_pq w_pq V(x_p,x_q)
+%
+% u_p the cost of its child on the member per pixel, corrected by the misfit of the pixel itself
+% (averaged over its child within pixelRadius), plus pixelSupport where neither its child nor a
+% neighbouring child of the family carries that member. Between two child grains the boundary costs
+% what it costs between them in step 2; inside a child grain the boundary between host and twin m
+% costs twinBoundaryCost(2) sqrt(pixelTrace^2 cos^2 phi + sin^2 phi) per unit length, phi its angle
+% to the trace of plane m, through the cut metric of a stencil of pixelStencil steps. A boundary can
+% so run straight along the trace through child grains that hold laths of both host and twin. The
+% child grains and job.grains stay as they are; calcParentEBSD gives every pixel the parent
+% orientation of its own member. Minimised by expansion moves, one minimal cut over all families per
+% member.
+%
 % Syntax
 %   job.calcParentFromEnergy
 %
@@ -79,6 +95,8 @@ function job = calcParentFromEnergy(job,varargin)
 %  job.familyTwin  - the twin
 %  job.grains.twinId - 0 the host, 1 to t the twin on that plane, above t a twin of a twin, NaN
 %                  outside the families; for Sigma3 1-4 and 5-16
+%  job.familyModel.pixelMember, pixelParent - with pixel, the member (1 the host, 0 none) and the
+%                  parent @orientation of every pixel of job.ebsdPrior
 %
 % Options
 %  twin         - the twin as a mis@orientation of the parent (default none)
@@ -92,6 +110,12 @@ function job = calcParentFromEnergy(job,varargin)
 %  traceTolerance   - (default 20 degree)
 %  lamellaVote      - weight of the lamella vote (default 1, 0 for none)
 %  lamellaMove      - the moves of whole lamellae at the end of step 2 (default true)
+%  pixelSupport     - with pixel, price per pixel of a member that no near child carries (default 0.5)
+%  pixelTrace       - with pixel, the price along the trace inside a child grain (default 1/8)
+%  pixelStencil, pixelRadius, pixelMisfit, pixelRounds - (default 3, 2, 1, 2)
+%
+% Flags
+%  pixel - step 2 refined at pixel level (needs a twin and EBSD on a square grid)
 %
 % See also
 % parentGrainReconstructor.mergeSimilar parentGrainReconstructor.calcEnergyReliability
@@ -119,8 +143,16 @@ end
 pC.show(1000);
 
 % host and twins, the member holding the most area becomes the host
-member = minimizeTwins(model,z,H,k(end)); isChild = job.isChild;
+[member,S2] = minimizeTwins(model,z,H,k(end)); isChild = job.isChild;
 job.familyModel = struct('model',model,'id',job.grains.id(isChild),'z',z,'H',H,'member',member,'k',k(end));
+
+% step 2 at pixel level
+if check_option(varargin,'pixel') && ~isempty(S2)
+  [pm,pinfo] = minimizePixels(job,model,z,member,S2,k(end),varargin{:});
+  pp = orientation(quaternion.nan(numel(pm),1),job.csParent); s = pm > 0;
+  pp(s) = H(z(pinfo.child(s))) .* reshape(model.members(pm(s)),[],1);
+  job.familyModel.pixelMember = pm; job.familyModel.pixelParent = pp; job.familyModel.pixelInfo = pinfo;
+end
 ori = H(z) .* reshape(model.members(member),[],1);
 [~,best] = max(accumarray([z member],model.a,[numel(H) numel(model.members)]),[],2);
 H = H .* reshape(model.members(best),[],1);
