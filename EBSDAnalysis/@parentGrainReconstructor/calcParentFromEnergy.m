@@ -95,8 +95,12 @@ function job = calcParentFromEnergy(job,varargin)
 %  job.familyTwin  - the twin
 %  job.grains.twinId - 0 the host, 1 to t the twin on that plane, above t a twin of a twin, NaN
 %                  outside the families; for Sigma3 1-4 and 5-16
-%  job.familyModel.pixelMember, pixelParent - with pixel, the member (1 the host, 0 none) and the
-%                  parent @orientation of every pixel of job.ebsdPrior
+%  job.familyModel.pixelMember, pixelParent, pixelTwinId, pixelFamily - with pixel, the member
+%                  (1 the host of step 1, 0 none), the parent @orientation, the twinId (as
+%                  job.grains.twinId, against the final host) and the family of every pixel of
+%                  job.ebsdPrior; <parentGrainReconstructor.calcParentEBSD.html calcParentEBSD>
+%                  passes them on, <parentGrainReconstructor.calcParentGrainsPixel.html
+%                  calcParentGrainsPixel> makes parent grains of them
 %
 % Options
 %  twin         - the twin as a mis@orientation of the parent (default none)
@@ -160,6 +164,14 @@ H = H .* reshape(model.members(best),[],1);
 % twinId says which member of the host a child is on
 T = model.members(2:end); nt = numel(T); T = T(:) .* T(:).';
 [~,twinId] = min(angle(ori,H(z) .* [model.members, T(~eye(nt)).']),[],2);
+
+% the same for every pixel of the pixel level, and its family
+if isfield(job.familyModel,'pixelMember')
+  s = job.familyModel.pixelMember > 0; zp = z(job.familyModel.pixelInfo.child(s));
+  [~,tp] = min(angle(job.familyModel.pixelParent(s),H(zp) .* [model.members, T(~eye(nt)).']),[],2);
+  job.familyModel.pixelTwinId = nan(size(s)); job.familyModel.pixelTwinId(s) = tp - 1;
+  job.familyModel.pixelFamily = zeros(size(s)); job.familyModel.pixelFamily(s) = zp;
+end
 
 % every child grain to the parent orientation of its variant nearest its member
 [~,v] = min(angle(model.cand,ori),[],2);
