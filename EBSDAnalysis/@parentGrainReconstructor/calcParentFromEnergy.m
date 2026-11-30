@@ -13,16 +13,14 @@ function job = calcParentFromEnergy(job,varargin)
 %   f_k(d) = min((max(d - freeZone k,0) / (2 degree k))^2, ((cap - freeZone) / 2 degree)^2)
 %
 % The boundary cost lambda is 8, or 0.11 D / h from the mean equivalent circle diameter D of the
-% parent grains with their twins, h^2 the area of one pixel, so that families below about a fifth
-% of D merge into their neighbours. A D off by a factor of 0.5 to 2 still scores as well as lambda 8
-% on average over the measured maps, but on parents near 73 pixels across, where the two agree,
-% an error of 30 % already falls behind it.
+% parent grains including their twins, with h^2 the area of one pixel.
 %
 % The scale k is the area weighted median misfit, over 1.6 degree, of the child grains of the
 % parents holding three packets or more, each with a tenth of the area; three variants where the OR
 % has no packets, a {111} plane of a cubic parent on a {110} plane of a cubic child. Starting at k = 1 it is
 % measured at the minimum and the energy minimised again, from the hosts proposed in the first
-% pass, until k moves by less than 0.03, at most four times.
+% pass, until k moves by less than 0.03, at most four times. If no positive median can be
+% measured, the current scale is kept.
 %
 % With a twin, every child grain then takes a member of its family, the host or one of its twins,
 % by minimising
@@ -42,7 +40,7 @@ function job = calcParentFromEnergy(job,varargin)
 % of the trace of that twin plane, and the plane is inclined by 25 degree or more to the section,
 % lambda_ij is the first value of twinBoundaryCost, otherwise the second.
 %
-% E2 is then minimised once more, from the members found. Off the trace, a host-twin boundary
+% E2 is then minimised once more with costs estimated from the members found. Off the trace, a host-twin boundary
 % costs half the second value where the twin side lies in or next to a core, three connected child
 % grains or more on that twin. With p the area share of the child grains off the member of most
 % area of their family, every other member costs a_i max(0, log(0.05 / p)) more. A member holding
@@ -126,11 +124,15 @@ function job = calcParentFromEnergy(job,varargin)
 % parentGrainReconstructor.calcParentFromVote
 %
 
-job.familyTwin = get_option(varargin,'twin',[]);
+twin = get_option(varargin,'twin',[]);
+if check_option(varargin,'pixel')
+  assert(~isempty(twin) && length(job.ebsdPrior.unitCell) == 4,...
+    'Pixel reconstruction needs a twin and a square EBSD grid.');
+end
 model = energyModel(job,varargin{:});
 start = (1:numel(model.a)).';
 
-% one counter for all passes, split as their times are; a further pass is rare
+% share the progress counter across the scale estimates
 pC = progressCounter(1000,'caption',' minimising the energy of the families: ',varargin{:});
 lo = [0 450 725 975 990]; w = [450 275 250 15 9];
 
@@ -140,7 +142,9 @@ k = get_option(varargin,'scale',1);
 % measure k at the minimum and minimise again until k settles
 while ~check_option(varargin,'scale') && numel(k) < 5 && ...
     (numel(k) < 3 || abs(k(end) - k(end-1)) >= 0.03)
-  k(end+1) = model.scale(z,H); %#ok<AGROW>
+  nextScale = model.scale(z,H);
+  if ~(nextScale > 0), break; end
+  k(end+1) = nextScale; %#ok<AGROW>
   p = numel(k);
   [z,H] = minimizeFamilies(model,k(end),start,props,@(x) pC.show(lo(p) + w(p)*x));
 end
@@ -148,29 +152,39 @@ pC.show(1000);
 
 % host and twins, the member holding the most area becomes the host
 [member,S2] = minimizeTwins(model,z,H,k(end)); isChild = job.isChild;
-job.familyModel = struct('model',model,'id',job.grains.id(isChild),'z',z,'H',H,'member',member,'k',k(end));
+familyModel = struct('model',model,'id',model.id,'z',z,'H',H,'member',member,'k',k(end));
 
-% step 2 at pixel level
-if check_option(varargin,'pixel') && ~isempty(S2)
-  [pm,pinfo] = minimizePixels(job,model,z,member,S2,k(end),varargin{:});
-  pp = orientation(quaternion.nan(numel(pm),1),job.csParent); s = pm > 0;
-  pp(s) = H(z(pinfo.child(s))) .* reshape(model.members(pm(s)),[],1);
-  job.familyModel.pixelMember = pm; job.familyModel.pixelParent = pp; job.familyModel.pixelInfo = pinfo;
+% orientations and twin ids of the members relative to the largest member
+members = H(:) .* model.members;
+nm = numel(model.members);
+[~,best] = max(accumarray([z member],model.a,[numel(H) nm]),[],2);
+H = members(sub2ind(size(members),(1:numel(H)).',best));
+twins = model.members(2:end);
+pairs = twins(:) .* twins(:).';
+references = H(:) .* [model.members, pairs(~eye(numel(twins))).'];
+twinId = zeros(size(members));
+for m = 1:nm
+  [~,id] = min(angle(members(:,m),references),[],2);
+  twinId(:,m) = id - 1;
 end
-ori = H(z) .* reshape(model.members(member),[],1);
-[~,best] = max(accumarray([z member],model.a,[numel(H) numel(model.members)]),[],2);
-H = H .* reshape(model.members(best),[],1);
+grainMember = sub2ind(size(members),z,member);
+ori = reshape(members(grainMember),[],1);
 
-% twinId says which member of the host a child is on
-T = model.members(2:end); nt = numel(T); T = T(:) .* T(:).';
-[~,twinId] = min(angle(ori,H(z) .* [model.members, T(~eye(nt)).']),[],2);
-
-% the same for every pixel of the pixel level, and its family
-if isfield(job.familyModel,'pixelMember')
-  s = job.familyModel.pixelMember > 0; zp = z(job.familyModel.pixelInfo.child(s));
-  [~,tp] = min(angle(job.familyModel.pixelParent(s),H(zp) .* [model.members, T(~eye(nt)).']),[],2);
-  job.familyModel.pixelTwinId = nan(size(s)); job.familyModel.pixelTwinId(s) = tp - 1;
-  job.familyModel.pixelFamily = zeros(size(s)); job.familyModel.pixelFamily(s) = zp;
+if check_option(varargin,'pixel')
+  [pm,info] = minimizePixels(job,model,z,member,S2,k(end),varargin{:});
+  use = pm > 0;
+  family = zeros(size(pm));
+  family(use) = z(info.child(use));
+  pixelMember = sub2ind(size(members),family(use),pm(use));
+  parent = orientation(quaternion.nan(numel(pm),1),job.csParent);
+  parent(use) = members(pixelMember);
+  pixelTwinId = nan(size(pm));
+  pixelTwinId(use) = twinId(pixelMember);
+  familyModel.pixelMember = pm;
+  familyModel.pixelParent = parent;
+  familyModel.pixelFamily = family;
+  familyModel.pixelTwinId = pixelTwinId;
+  familyModel.pixelInfo = info;
 end
 
 % every child grain to the parent orientation of its variant nearest its member
@@ -179,11 +193,13 @@ job.grains(isChild).meanOrientation = ...
   project2FundamentalRegion(model.cand(sub2ind(size(model.cand),(1:numel(z)).',v)),ori);
 job.grains = job.grains.update;
 job.grains.prop.twinId = nan(length(job.grains),1);
-job.grains.prop.twinId(isChild) = twinId - 1;
+job.grains.prop.twinId(isChild) = twinId(grainMember);
 
 job.familyId = zeros(length(job.grains),1);
 job.familyId(isChild) = z;
 job.familyHost = H;
 job.familyScale = k(end);
+job.familyTwin = twin;
+job.familyModel = familyModel;
 
 end

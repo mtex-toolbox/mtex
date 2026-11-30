@@ -12,6 +12,8 @@ function job = calcEnergyReliability(job)
 %  domainMargin   - rise of E2 when its domain, the connected child grains of its family on its
 %                   member, takes its best other member
 %
+% Both E1 margins use the cap of E2 used to calibrate the logistic model.
+%
 % A possible twin lies on the host, in a connected set of child grains that prefers a twin and
 % whose gain is 0.4 to 1 of the price of turning it to that twin; such grains are often twins put
 % on the host. Whether a child grain is on the right member, host against twin, has no calibrated

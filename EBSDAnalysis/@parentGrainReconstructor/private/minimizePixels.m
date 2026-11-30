@@ -22,9 +22,7 @@ function [pm,info] = minimizePixels(job,model,z,lab,S,k,varargin)
 % move kept per family where E falls; a move to a member is tried again only on the families whose
 % pixels changed since their last move to it, the others would give the same cut. Then once more
 % with the support taken from the members carried by a tenth of the pixels of a child or more and
-% the cores from the member most of its pixels carry (pixelRounds). On mtexdata martensite (274013
-% child pixels, 3.3 million edges) 18 cuts, about 12 s, the pixel members of the Python prototype
-% of the research reconstruction (pixel-step2/pixstep2.py) but on 2 pixels.
+% the cores from the member most of its pixels carry (pixelRounds).
 %
 % Input
 %  job   - @parentGrainReconstructor
@@ -63,10 +61,10 @@ alpha = get_option(varargin,'pixelMisfit',1);
 rho = get_option(varargin,'pixelRadius',2);
 R = get_option(varargin,'pixelStencil',3);
 epsT = get_option(varargin,'pixelTrace',1/8);
-n = numel(z); nm = numel(model.members); nt = nm - 1; a = model.a;
+n = numel(z); nm = numel(model.members); a = model.a;
 
 % the grid: child of every pixel, 0 none
-[eg,newId] = gridify(job.ebsdPrior);
+[eg,newId] = gridify(job.ebsdPrior,'columnMajor');
 gid = eg.grainId; gid(isnan(gid)) = 0; sz = size(gid);
 loc = zeros(max(job.grains.id)+1,1); loc(model.id+1) = 1:n;
 c = zeros(sz); s = gid > 0 & reshape(eg.phaseId,sz) == job.childPhaseId;
@@ -76,111 +74,177 @@ id = zeros(sz); id(P) = 1:np;
 
 % misfit of every pixel to the members of its family, averaged over its child within rho
 rot = eg.rotations(P); ok = ~isnan(rot.a);
-D = nan(sz(1),sz(2),nm);
+u0 = S.U(cp,:) ./ a(cp);
 if alpha > 0 && any(ok)
   o = orientation(rot(ok),job.csChild); r = rp(ok); Pk = P(ok); d = zeros(numel(r),nm);
   for b = 1:50000:numel(r)
     x = b:min(b+49999,numel(r));
-    for m = 1:nm, d(x,m) = angle(inv(o(x)) .* S.Q(sub2ind(size(S.Q),r(x),m+0*x(:))),model.p2c); end
+    childInv = inv(o(x));
+    for m = 1:nm
+      d(x,m) = angle(childInv .* S.Q(r(x),m),model.p2c);
+    end
   end
-  for m = 1:nm, Dm = nan(sz); Dm(Pk) = d(:,m); D(:,:,m) = Dm; end
-  D = smoothInChild(D,c,rho);
+  D = nan(prod(sz),nm);
+  D(Pk,:) = d;
+  D = smoothInChild(reshape(D,[sz nm]),c,rho);
+  D = reshape(D,[],nm);
+  has = ~isnan(D(P,1));
+  u0(has,:) = u0(has,:) + alpha * (model.f2(D(P(has),:),k) - model.f2(S.D2(cp(has),:),k));
 end
-Dp = reshape(D,[],nm); Dp = Dp(P,:); has = ~isnan(Dp(:,1));
-u0 = S.U(cp,:) ./ a(cp);
-u0(has,:) = u0(has,:) + alpha * (model.f2(Dp(has,:),k) - model.f2(S.D2(cp(has),:),k));
 
-% the neighbours: the primitive offsets of the stencil, both pixels in one family
-[ox,oy] = meshgrid(0:R,-R:R); keep = (ox > 0 | oy > 0) & gcd(ox,oy) == 1; E = [ox(keep) oy(keep)];
-wIso = cutWeights(E,0,1); wAn = zeros(180,size(E,1));
-for t = 0:179, wAn(t+1,:) = cutWeights(E,t*degree,epsT); end
-[py,px] = ind2sub(sz,P); ei = []; ej = []; kk = [];
-for q = 1:size(E,1)
-  qy = py + E(q,2); qx = px + E(q,1); in = qy >= 1 & qy <= sz(1) & qx >= 1 & qx <= sz(2);
-  j = zeros(np,1); j(in) = id(sub2ind(sz,qy(in),qx(in))); in = j > 0; in(in) = rp(in) == rp(j(in));
-  ei = [ei; find(in)]; ej = [ej; j(in)]; kk = [kk; repmat(q,nnz(in),1)]; %#ok<AGROW>
-end
-ci = cp(ei); cj = cp(ej); inside = ci == cj; re = rp(ei);
-
-% between children: the pair of step 2, its pixel length scaled to the length of their boundary
-pr = model.pairs(S.e,:); [pk,o] = sort(min(pr,[],2)*n + max(pr,[],2));
-key = min(ci,cj)*n + max(ci,cj); [fd,at] = ismember(key,pk); pe = zeros(size(key)); pe(fd) = o(at(fd));
-drop = ~inside & pe == 0; ei(drop) = []; ej(drop) = []; kk(drop) = []; ci(drop) = []; cj(drop) = [];
-inside(drop) = []; re(drop) = []; pe(drop) = [];
-b = ~inside; pixLen = accumarray(pe(b),wIso(kk(b)),[numel(S.e) 1]);
-cal = ones(size(ei)); cal(b) = model.len(S.e(pe(b))) ./ max(pixLen(pe(b)),eps);
-
-% the prices of host - twin t per edge: inside along the cut metric of the trace of plane t
-v = reshape(S.H,[],1) * model.planes; tr = mod(atan2(v.x,-v.y),pi);
-inc = hypot(v.x,v.y) >= sin(25*degree); ti = mod(round(tr/degree),180) + 1;
-W = zeros(numel(ei),nt,'single'); onE = false(numel(ei),nt);
-for t = 1:nt
-  w = wIso(kk); a1 = inside & inc(re,t); w(a1) = wAn(sub2ind(size(wAn),ti(re(a1),t),kk(a1)));
-  onE(b,t) = S.on(pe(b),t);
-  W(:,t) = w .* cal .* model.twinCost(2 - onE(:,t)).';
-end
-TT = model.twinCost(2) * wIso(kk) .* cal;
+% edges of the pixel graph and the prices shared by equal stencil steps between the same children
+[ei,ej,edgeType,prices] = pixelEdges(eg,id,cp,z,model,S,R,epsT);
+re = rp(ei);
 i2 = model.pairs(S.e,1); j2 = model.pairs(S.e,2);
-ring = ringOf(lab,i2,j2,n,nm); halfQ = ~onE & ring(cj,:); halfP = ~onE & ring(ci,:);
+[left,right] = corePrices(lab);
 
 % expansion moves on all families at once, kept per family; a move to al is tried again only on the
 % families whose labels changed since their last move to al, the others would give the same cut
-L = lab(cp); nR = max(z); info.u0 = u0; info.P = P; eAll = (1:numel(ei)).';
-info.Eb0 = accumarray(re,price(L(ei),L(ej),eAll),[nR 1]); info.Eu0 = accumarray(rp,u0(sub2ind([np nm],(1:np).',L)),[nR 1]);
+L = lab(cp); nR = max(z); info.u0 = u0; info.P = P;
+info.Eb0 = accumarray(re,price(L(ei),L(ej),edgeType),[nR 1]); info.Eu0 = accumarray(rp,u0(sub2ind([np nm],(1:np).',L)),[nR 1]);
+boundary = info.Eb0;
+nonnegative = all(model.twinCost >= 0);
 info.moves = zeros(rounds,1); info.cuts = zeros(rounds,1); info.nodes = 0; A0 = false(n,nm);
 A0(sub2ind([n nm],(1:n).',lab(:))) = true; Adj = sparse([i2; j2],[j2; i2],1,n,n);
 for rd = 1:rounds
   A = A0 | (Adj * double(A0)) > 0;
   u = u0 + soft * ~A(cp,:);
-  Ecur = accumarray(rp,u(sub2ind([np nm],(1:np).',L)),[nR 1]) + accumarray(re,price(L(ei),L(ej),eAll),[nR 1]);
+  unary = u(sub2ind([np nm],(1:np).',L));
+  Ecur = accumarray(rp,unary,[nR 1]) + boundary;
   stamp = ones(nR,1); tried = zeros(nR,nm); clock = 1;
   for sweep = 1:5
     changed = false;
     for al = 1:nm
-      clock = clock + 1; act = find(stamp > tried(:,al)); tried(act,al) = clock;
-      if isempty(act), continue; end
-      fam = false(nR,1); fam(act) = true; pp = find(fam(rp)); ee = find(fam(re));
+      clock = clock + 1;
+      fam = stamp > tried(:,al);
+      tried(fam,al) = clock;
+      if ~any(fam), continue; end
+
+      % a family at its unary lower bound cannot gain from this expansion
+      if nonnegative
+        lower = accumarray(rp,min(unary,u(:,al)),[nR 1]);
+        fam = fam & lower < Ecur - 1e-9;
+      end
+      if ~any(fam), continue; end
+      pp = find(fam(rp)); ee = find(fam(re));
       m = numel(pp); map = zeros(np,1); map(pp) = 1:m; ii = map(ei(ee)); jj = map(ej(ee));
       li = L(ei(ee)); lj = L(ej(ee)); fa = repmat(al,size(ee));
-      Aq = price(li,lj,ee); B = price(li,fa,ee); C = price(fa,lj,ee);
-      q = u(pp,al) - u(sub2ind([np nm],pp,L(pp))) + accumarray(ii,C - Aq,[m 1]) - accumarray(jj,C,[m 1]);
-      w = max(B + C - Aq,0); sp = q > 0; sn = q < 0; pw = w > 0;
-      G = digraph([repmat(m+1,nnz(sp),1); find(sn); ii(pw)],[find(sp); repmat(m+2,nnz(sn),1); jj(pw)],...
-        [q(sp); -q(sn); w(pw)],m+2);
-      [~,~,cs] = maxflow(G,m+1,m+2,'searchtrees'); info.cuts(rd) = info.cuts(rd) + 1; info.nodes = info.nodes + m;
-      new = L; new(pp) = al; kp = cs(cs <= m); new(pp(kp)) = L(pp(kp));
-      Enew = accumarray(rp(pp),u(sub2ind([np nm],pp,new(pp))),[nR 1]) + accumarray(re(ee),price(new(ei(ee)),new(ej(ee)),ee),[nR 1]);
+      t = edgeType(ee);
+      Aq = price(li,lj,t); B = price(li,fa,t); C = price(fa,lj,t);
+      q = u(pp,al) - unary(pp) + accumarray(ii,C - Aq,[m 1]) - accumarray(jj,C,[m 1]);
+      move = expansionCut(q,ii,jj,max(B + C - Aq,0));
+      info.cuts(rd) = info.cuts(rd) + 1; info.nodes = info.nodes + m;
+      new = L(pp); new(move) = al;
+      Enew = accumarray(rp(pp),u(sub2ind([np nm],pp,new)),[nR 1]) + ...
+        accumarray(re(ee),price(new(ii),new(jj),t),[nR 1]);
       better = fam & Enew < Ecur - 1e-9;
       if any(better)
-        mv = better(rp); L(mv) = new(mv); Ecur(better) = Enew(better); changed = true;
+        mv = pp(move & better(rp(pp)));
+        L(mv) = al; unary(mv) = u(mv,al);
+        Ecur(better) = Enew(better); changed = true;
         stamp(better) = clock; info.moves(rd) = info.moves(rd) + nnz(better);
       end
     end
     if ~changed, break; end
   end
-  % the next round: the support from the members on a tenth of the pixels of a child or more, the
-  % cores from the member most of its pixels carry
+  if rd == rounds, break; end
+
+  % update the support and cores from the pixel members of each child
   Wc = accumarray([cp L],1,[n nm]); e0 = sum(Wc,2) == 0; A0 = Wc >= 0.1 * sum(Wc,2);
   A0(e0,:) = false; A0(sub2ind([n nm],find(e0),lab(e0))) = true;
   [~,maj] = max(Wc,[],2); maj(e0) = lab(e0);
-  ring = ringOf(maj,i2,j2,n,nm); halfQ = ~onE & ring(cj,:); halfP = ~onE & ring(ci,:);
+  [left,right] = corePrices(maj);
+  boundary = accumarray(re,price(L(ei),L(ej),edgeType),[nR 1]);
 end
 
 pmGrid = zeros(sz); pmGrid(P) = L;
-pm = pmGrid(newId(:)); pm(isnan(pm)) = 0;
+pm = pmGrid(newId(:));
 info.c = c; info.member = pmGrid; info.np = np; info.edges = numel(ei);
-cPrior = c(newId(:)); cPrior(isnan(cPrior)) = 0; info.child = cPrior;
+info.child = c(newId(:));
 
-  function pc = price(li,lj,ix)
-    % the boundary cost of the edges ix on the members li, lj (the core halving of the current round)
-    pc = zeros(size(li)); dif = li ~= lj;
-    hh = find(dif & li == 1); xx = sub2ind(size(W),ix(hh),lj(hh)-1); pc(hh) = W(xx) .* (1 - 0.5*halfQ(xx));
-    hh = find(dif & lj == 1); xx = sub2ind(size(W),ix(hh),li(hh)-1); pc(hh) = W(xx) .* (1 - 0.5*halfP(xx));
-    hh = dif & li > 1 & lj > 1; pc(hh) = TT(ix(hh));
+  function [left,right] = corePrices(members)
+    ring = twinCoreNeighbours(members,i2,j2,nm);
+    left = prices.hostTwin .* (1 - 0.5*(~prices.on & ring(prices.children(:,1),:)));
+    right = prices.hostTwin .* (1 - 0.5*(~prices.on & ring(prices.children(:,2),:)));
+  end
+
+  function pc = price(li,lj,t)
+    pc = zeros(size(li));
+    use = li == 1 & lj > 1;
+    pc(use) = right(sub2ind(size(right),t(use),lj(use)-1));
+    use = lj == 1 & li > 1;
+    pc(use) = left(sub2ind(size(left),t(use),li(use)-1));
+    use = li ~= lj & li > 1 & lj > 1;
+    pc(use) = prices.twinTwin(t(use));
   end
 
 end
 
+function [ei,ej,edgeType,prices] = pixelEdges(eg,id,cp,z,model,S,R,epsT)
+% an edge type is one stencil offset and one ordered pair of children
+
+[ox,oy] = meshgrid(0:R,-R:R);
+use = (ox > 0 | oy > 0) & gcd(ox,oy) == 1;
+offset = [ox(use) oy(use)];
+wIso = cutWeights(offset,0,1);
+
+% pairs within a family in both directions, including each child with itself
+n = numel(z); child = (1:n).'; pairs = model.pairs(S.e,:);
+children = [child child; pairs; fliplr(pairs)];
+pairId = sparse(children(:,1),children(:,2),1:size(children,1),n,n);
+edges = cell(size(offset,1),1); types = edges; nTypes = 0;
+[ny,nx] = size(id);
+for q = 1:size(offset,1)
+  dx = offset(q,1); dy = offset(q,2);
+  x = 1:nx-dx; y = max(1,1-dy):min(ny,ny-dy);
+  i = id(y,x); j = id(y+dy,x+dx); use = i > 0 & j > 0;
+  i = i(use); j = j(use);
+  pair = full(pairId(sub2ind([n n],cp(i),cp(j))));
+  use = pair > 0;
+  [types{q},~,t] = unique(reshape(pair(use),[],1));
+  edges{q} = [reshape(i(use),[],1) reshape(j(use),[],1) nTypes+t(:)];
+  nTypes = nTypes + numel(types{q});
+end
+edges = vertcat(edges{:});
+ei = edges(:,1); ej = edges(:,2); edgeType = edges(:,3);
+q = repelem((1:size(offset,1)).',cellfun(@numel,types));
+pair = vertcat(types{:});
+prices.children = children(pair,:);
+
+% match the total pixel edge length between children to their measured boundary
+inside = pair <= n;
+boundary = [zeros(n,1); (1:numel(S.e)).'; (1:numel(S.e)).'];
+b = boundary(pair);
+cross = ~inside(edgeType);
+pixLen = accumarray(b(edgeType(cross)),wIso(q(edgeType(cross))),[numel(S.e) 1]);
+cal = ones(size(pair));
+cal(~inside) = model.len(S.e(b(~inside))) ./ max(pixLen(b(~inside)),eps);
+
+% trace discounts apply within children and on measured inter-child boundaries
+v = S.H(:) * model.planes;
+trace = mod(atan2(v.x,-v.y),pi);
+if nx > 1
+  xDir = eg.d2;
+  trace = trace - atan2(xDir.y,xDir.x);
+end
+angleId = mod(round(trace/degree),180) + 1;
+inclined = hypot(v.x,v.y) >= sin(25*degree);
+wAn = zeros(180,size(offset,1));
+for t = reshape(unique(angleId(inclined)),1,[])
+  wAn(t,:) = cutWeights(offset,(t-1)*degree,epsT);
+end
+family = z(prices.children(:,1)); nt = numel(model.planes);
+prices.hostTwin = zeros(nTypes,nt,'single');
+prices.on = false(nTypes,nt);
+for t = 1:nt
+  w = wIso(q);
+  use = inside & inclined(family,t);
+  w(use) = wAn(sub2ind(size(wAn),angleId(family(use),t),q(use)));
+  prices.on(~inside,t) = S.on(b(~inside),t);
+  prices.hostTwin(:,t) = w .* cal .* model.twinCost(2-prices.on(:,t)).';
+end
+prices.twinTwin = model.twinCost(2) * wIso(q) .* cal;
+end
 
 function D = smoothInChild(D,c,rho)
 % the mean of D over the pixels of the same child within the radius rho that carry a value
@@ -197,7 +261,7 @@ for dy = -rho:rho
     cnt(ys,xs) = cnt(ys,xs) + same;
   end
 end
-D = acc ./ cnt; D(repmat(cnt == 0,1,1,nm)) = NaN;
+D = acc ./ cnt;
 
 end
 
@@ -210,17 +274,5 @@ function w = cutWeights(E,t,epsT)
 phi = (0:719).'/720*pi; nu = [-sin(phi) cos(phi)];
 target = sqrt((epsT*cos(phi - t)).^2 + sin(phi - t).^2);
 w = lsqnonneg(abs(nu * E.') ./ target,ones(720,1));
-
-end
-
-
-function ring = ringOf(lab,i,j,n,nm)
-% the children in or next to a core, three children or more connected on one twin, by twin
-
-s = lab(i) == lab(j) & lab(i) > 1; cc = conncomp(graph(i(s),j(s),[],n)).'; cnt = accumarray(cc,1);
-core = lab > 1 & cnt(cc) >= 3; ring = false(n,nm-1);
-ring(sub2ind(size(ring),find(core),lab(core)-1)) = true;
-x = core(i); ring(sub2ind(size(ring),j(x),lab(i(x))-1)) = true;
-x = core(j); ring(sub2ind(size(ring),i(x),lab(j(x))-1)) = true;
 
 end

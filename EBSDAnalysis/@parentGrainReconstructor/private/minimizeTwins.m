@@ -5,7 +5,7 @@ function [lab,S] = minimizeTwins(model,z,H,k)
 % move is one minimal cut over all children; a move term that is not submodular is truncated. The
 % single child moves run by colour classes of the neighbour graph until none lowers E2.
 %
-% The second pass starts from the members of the first. Off the trace a host-twin boundary costs
+% The second pass uses costs estimated from the members of the first. Off the trace a host-twin boundary costs
 % half where the twin side lies in or next to a core, a connected set of three children or more on
 % that twin. With p the area share of the children off the member of most area of their region,
 % every other member costs a_i max(0, log(0.05 / p)) more. A member holding n >= 3 children of a
@@ -35,7 +35,13 @@ function [lab,S] = minimizeTwins(model,z,H,k)
 % Transactions on Pattern Analysis and Machine Intelligence 23 (2001), 1222-1239.
 %
 
-n = numel(z); a = model.a; [U,D] = model.unary2(z,H,k); nm = size(U,2); S = [];
+n = numel(z); nm = numel(model.members); S = [];
+if nm == 1
+  lab = ones(n,1);
+  return
+end
+a = model.a;
+[U,D] = model.unary2(z,H,k);
 e = find(z(model.pairs(:,1)) == z(model.pairs(:,2)));
 i = model.pairs(e,1); j = model.pairs(e,2); on = model.onTrace(e,H(z(i)));
 
@@ -49,12 +55,12 @@ for v = 1:n
 end
 
 lab = solve(U,@(li,lj) model.price(e,on,li + 0*i,lj + 0*j),i,j,col);
-if nm == 1, return; end
 
-near = nearOf(lab,i,j,n,nm);
+near = nearOf(lab,i,j,nm);
 
 % the members holding three children or more of a region toward the mean of their candidates
-Q = H(:) .* reshape(model.members,1,[]); h = Q(sub2ind(size(Q),z,lab));
+Q = H(:) .* model.members;
+h = reshape(Q(sub2ind(size(Q),z,lab)),[],1);
 [~,v] = min(angle(model.cand,h),[],2);
 q = project2FundamentalRegion(model.cand(sub2ind(size(model.cand),(1:n).',v)),h);
 q = [q.a q.b q.c q.d]; h = [h.a h.b h.c h.d]; q = q .* sign(sum(q .* h,2)) .* a;
@@ -76,14 +82,14 @@ if ~model.lamellaMove, return; end
 
 % lamella moves: connected children of one region that fit member l better than their own move to l
 % at once where E2 falls, the cores taken from the new members
-E2 = @(l) sum(U(sub2ind(size(U),(1:n).',l))) + sum(model.price(e,on,l(i),l(j),nearOf(l,i,j,n,nm)));
+E2 = @(l) sum(U(sub2ind(size(U),(1:n).',l))) + sum(model.price(e,on,l(i),l(j),nearOf(l,i,j,nm)));
 E0 = E2(lab);
 for pass = 1:5
   moved = false;
   for l = 1:nm
     want = U(:,l) < U(sub2ind(size(U),(1:n).',lab)) & lab ~= l; w = want(i) & want(j) & lab(i) == lab(j);
     cc = conncomp(graph(i(w),j(w),[],n)).'; cc(~want) = 0; sz = accumarray(cc + 1,1);
-    for c = find(sz(2:end) >= 2).'
+    for c = reshape(find(sz(2:end) >= 2),1,[])
       new = lab; new(cc == c) = l; E1 = E2(new);
       if E1 < E0 - 1e-9, lab = new; E0 = E1; moved = true; end
     end
@@ -94,12 +100,10 @@ end
 end
 
 
-function near = nearOf(lab,i,j,n,nm)
+function near = nearOf(lab,i,j,nm)
 % the children in or next to a core, three children or more connected on one twin, by twin and side
 
-s = lab(i) == lab(j) & lab(i) > 1; cc = conncomp(graph(i(s),j(s),[],n)).'; cnt = accumarray(cc,1);
-core = lab > 1 & cnt(cc) >= 3; ring = false(n,nm-1); r = @(x,t) sub2ind(size(ring),x,lab(t)-1);
-ring(r(find(core),core)) = true; ring(r(j(core(i)),i(core(i)))) = true; ring(r(i(core(j)),j(core(j)))) = true;
+ring = twinCoreNeighbours(lab,i,j,nm);
 near = cat(3,ring(j,:),ring(i,:));
 
 end
@@ -118,11 +122,10 @@ for sweep = 1:4
   for al = 1:nm
     A = V(lab(i),lab(j)); B = V(lab(i),al); C = V(al,lab(j));
     q = U(:,al) - Ul(lab) + accumarray(i,C - A,[n 1]) - accumarray(j,C,[n 1]);
-    G = digraph([repmat(n+1,n,1); (1:n).'; i],[(1:n).'; repmat(n+2,n,1); j],...
-      [max(q,0); max(-q,0); max(B + C - A,0)],n+2);
-    [~,~,cs] = maxflow(G,n+1,n+2);
-    new = repmat(al,n,1); new(cs(cs <= n)) = lab(cs(cs <= n));
-    if E(new) < best - 1e-9, lab = new; best = E(new); changed = true; end
+    move = expansionCut(q,i,j,max(B + C - A,0));
+    new = lab; new(move) = al;
+    value = E(new);
+    if value < best - 1e-9, lab = new; best = value; changed = true; end
   end
   if ~changed, break; end
 end
