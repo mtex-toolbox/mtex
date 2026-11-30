@@ -15,11 +15,16 @@ function job = mergeInclusions(job, varargin)
 %  maxSize - maximum pixel size of an inclusion to be merged
 %
 
+prior = job.grains;
 [job.grains, mergeId] = merge(job.grains, 'inclusions', job.isChild | job.isParent, ... 
   'host', job.isParent, varargin{:});
 job.mergeId = mergeId(job.mergeId); %#ok<*PROPLC>
 if ~isempty(job.familyId)
-  job.familyId = accumarray(job.grains.id2ind(mergeId),job.familyId,[length(job.grains) 1],@max);
+  % inherit both labels from the host used by merge for the orientation
+  [~,order] = sort(prior.boundarySize,'descend');
+  [~,first] = unique(mergeId(order));
+  job.familyId = job.familyId(order(first));
+  job.grains.prop.twinId = prior.twinId(order(first));
 end
 
 % votes and graph were of the grains before the merge

@@ -29,6 +29,10 @@ function job = revert(job,doRevert)
 job.votes = [];
 job.graph = [];
 job.familyId = [];
+job.familyModel = [];
+job.familyHost = [];
+job.familyScale = [];
+job.familyTwin = [];
 
 % revert everything
 if nargin == 1, doRevert = true(size(job.grains)); end

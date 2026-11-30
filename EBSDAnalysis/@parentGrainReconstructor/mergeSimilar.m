@@ -28,6 +28,7 @@ function job = mergeSimilar(job, varargin)
 %
 
 family = job.familyId;
+prior = job.grains;
 if ~isempty(family) && ~check_option(varargin,'threshold')
 
   % neighbours of one family on one member of its host
@@ -36,14 +37,17 @@ if ~isempty(family) && ~check_option(varargin,'threshold')
   same = all(gB.grainId > 0,2) & family(id(:,1)) > 0 & ...
     family(id(:,1)) == family(id(:,2)) & twin(id(:,1)) == twin(id(:,2));
   [job.grains, mergeId] = merge(job.grains,gB(same),'calcMeanOrientation');
-  job.grains.prop.twinId = accumarray(job.grains.id2ind(mergeId),twin,[length(job.grains) 1],@max);
 
 else
   [job.grains, mergeId] = merge(job.grains, 'threshold',5*degree, varargin{:});
 end
 
 if ~isempty(family)
-  job.familyId = accumarray(job.grains.id2ind(mergeId),family,[length(job.grains) 1],@max);
+  % the largest constituent supplies both labels of the merged grain
+  [~,order] = sort(prior.numPixel,'descend');
+  [~,first] = unique(mergeId(order));
+  job.familyId = family(order(first));
+  job.grains.prop.twinId = prior.twinId(order(first));
 end
 job.mergeId = mergeId(job.mergeId); %#ok<*PROPLC>
 
@@ -54,5 +58,5 @@ job.graph = [];
 % compute cluster size
 clusterSize = accumarray(job.grains.id2ind(job.mergeId),1,[length(job.grains) 1]);
 job.grains.prop.clusterSize = clusterSize;
- 
+
 end
