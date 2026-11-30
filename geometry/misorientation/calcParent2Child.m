@@ -57,9 +57,6 @@ moriAll = mori;
 mori = subSample(mori,get_option(varargin,'maxSample',50000));
 h = ceil(quant * length(mori));
 
-vdisp(' ',varargin{:});
-vdisp(' optimizing parent to child orientation relationship',varargin{:});
-
 % the iteration is local, so a bad p2c0 costs more than the scan does
 if ~check_option(varargin,'local')
   p2c = globalSearch(mori,p2c,h,tau,varargin{:});
@@ -171,7 +168,7 @@ g = reshape(orientation(equispacedSO3Grid(p2c.CS,p2c.SS,'resolution',res)),[],1)
 S = p2c.CS.properGroup.rot;
 S = reshape(S(angle(S) > 1e-3*degree),1,[]);
 
-vdisp(['  scanning ' int2str(length(g)) ' orientations'],varargin{:});
+%vdisp(['  scanning ' int2str(length(g)) ' orientations'],varargin{:});
 
 % grid points in blocks, sized so that the residual matrix stays a few million entries
 fit = zeros(length(g),1);
@@ -180,7 +177,7 @@ for a = 1:block:length(g)
 
   b = min(a+block-1,length(g));
   q = reshape(quaternion(g(a:b)),[],1);
-  c2c = orientation(reshape(q .* inv(S) .* inv(q),[],1),p2c.SS,p2c.SS); %#ok<MINV>
+  c2c = orientation(reshape(q .* inv(S) .* inv(q),[],1),p2c.SS,p2c.SS);
 
   omega = min(reshape(angle_outer(sub,c2c),length(sub),b-a+1,[]),[],3);
   r = sort(min(1-cos(omega),tau),1);
