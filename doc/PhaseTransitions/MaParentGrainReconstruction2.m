@@ -20,7 +20,7 @@ mtexdata martensite
 % A 3-degree threshold separates the child grains, as on
 % <MaParentGrainReconstruction.html Parent Austenite Reconstruction>.
 
-[grains,ebsd] = calcGrains(ebsd,'angle',3*degree,...
+[grains,ebsd] = calcGrains(ebsd,'angle',2*degree,...
   'minPixel',2,'alpha',12,'closeInnerBoundary');
 grains = smoothBoundary(grains)
 
@@ -92,7 +92,7 @@ hold off
 %
 % How well child grains fit their parent depends on the map: on its
 % deformation, its indexing and how exactly one OR describes it.
-% The free zone of 2 degrees and the cap of 5 degrees are therefore scaled
+% The free zone of 2 degrees and the cap of 7 degrees are therefore scaled
 % by a factor |k| measured on the map itself.
 % |k| is the median misfit of the child grains of well supported families,
 % those holding three packets or more, divided by 1.6 degrees.
@@ -117,6 +117,9 @@ k = job.familyScale
 % own variant of the OR predicts, the variant nearest its member.
 
 plot(job.parentGrains,'ipfz','figSize','large')
+hold on
+plot(gB,'linewidth',2,'LineColor','w')
+hold off
 
 %%
 % Every transformed child grain keeps its own parent orientation, so the
@@ -132,6 +135,7 @@ plot(job.parentGrains,'ipfz','figSize','large')
 % The orientation of a domain is the mean of the orientations of its grains.
 
 job.mergeSimilar
+job.mergeSimilar('threshold',3*degree)
 
 parentGrains = smoothBoundary(job.parentGrains);
 
@@ -234,6 +238,148 @@ hold off
 % orientation.
 % Inside a domain the colour varies slightly, because every pixel keeps the
 % parent orientation that its own child orientation predicts.
+
+%% Alternative: step 2 pixel by pixel
+%
+% A host and its twin share the packet on the twin plane, whose variants lie
+% only a degree or two apart. The segmentation can therefore merge laths of
+% that packet on both sides of a twin boundary into one child grain, and no
+% choice per child grain can put the twin boundary where it is.
+% The flag |'pixel'| refines step 2 pixel by pixel: every pixel of a family
+% takes the host or a twin, the boundary inside a child grain is cheap along
+% the trace of the twin plane and expensive across it, and between child
+% grains it costs as in step 2. A twin boundary can then run straight along
+% its trace through the child grains that straddle it.
+% A pixel pays extra for a member that neither its child grain nor a
+% neighbouring one carries, so that no new twin is invented far from the
+% twins of step 2.
+
+job2 = parentGrainReconstructor(ebsd,grains);
+job2.p2c = job.p2c;
+job2.calcParentFromEnergy('twin',CSL(3,job2.csParent),'pixel')
+
+%%
+% <parentGrainReconstructor.calcParentEBSD.html |calcParentEBSD|> now gives
+% every pixel the parent orientation of its own member.
+% We colour every pixel by its parent orientation and let its opacity show
+% the fit of its child orientation to the OR, |parentEBSD.fit|, the angle
+% between the misorientation from the parent to the child and the nearest
+% variant of the OR: opaque for a perfect fit, fading out towards 5 degrees.
+
+parentEBSD2 = job2.calcParentEBSD;
+
+%%
+ebsdP = parentEBSD2('Iron fcc');
+
+color = ipfColorKey(ebsdP).orientation2color(ebsdP.orientations);
+alpha = max(0,1 - ebsdP.fit / (5*degree));
+alpha(isnan(alpha)) = 0;
+
+plot(ebsdP,color,'faceAlpha',alpha,'figSize','large','micronbar','off')
+
+%%
+% <parentGrainReconstructor.calcParentGrainsPixel.html |calcParentGrainsPixel|>
+% makes parent grains of the pixel members: the connected pixels of one
+% family and one member form a host or a twin domain. Pixels that fit the OR
+% worse than 3.5 degrees, and parent pixels without orientation, are filled,
+% and the boundaries are drawn straight through them. A boundary between two
+% domains of one family is a twin boundary; we draw it in red.
+
+[grainsP,ebsdP2] = job2.calcParentGrainsPixel('maxFit',3.5*degree,'alphaCrack',15);
+grainsP = smoothBoundary(grainsP,100);
+
+gBP = grainsP.boundary('Iron fcc','Iron fcc');
+famP = reshape(grainsP.familyId(grainsP.id2ind(gBP.grainId)),[],2);
+isTwinB = famP(:,1) == famP(:,2);
+
+hold on
+plot(grainsP.boundary,'linewidth',2)
+plot(gBP(isTwinB),'linewidth',3,'lineColor','r')
+hold off
+
+%%
+% The twin fraction of the pixel domains, as for the domains of the grain
+% route above:
+
+isTwinP = grainsP.twinId > 0; areaP = grainsP.area;
+twinFractionPixel = sum(areaP(isTwinP)) / sum(areaP(grainsP.familyId > 0))
+
+%% The parent orientation within the pixel domains
+%
+% With the option |'exactOR'|, every pixel gets the parent orientation that
+% its own child orientation predicts under the exact OR.
+% Of the 24 candidates, it takes the one nearest the orientation of its
+% member.
+% We keep the pixel domains of |grainsP| as grains of this map.
+
+parentX = job2.calcParentEBSD('exactOR');
+parentX.grainId = ebsdP2.grainId;
+ebsdX = parentX('Iron fcc');
+
+plot(ebsdX,'ipfz','figSize','large')
+hold on
+plot(gBP(isTwinB),'linewidth',2,'lineColor','r')
+plot(gBP(~isTwinB),'linewidth',3)
+hold off
+
+%%
+% The colour varies inside a domain.
+% The misorientation angle between every pixel and the orientation of its
+% domain measures this variation.
+
+inDomain = ebsdX.grainId > 0;
+omega = nan(size(ebsdX));
+omega(inDomain) = angle(ebsdX(inDomain).orientations,...
+  grainsP('id',ebsdX(inDomain).grainId).meanOrientation);
+
+plot(ebsdX,omega./degree,'figSize','large')
+setColorRange([0 5])
+mtexColorbar('title','misorientation to the domain (degree)')
+hold on
+%plot(grainsP.boundary,'linewidth',2)
+plot(gBP(isTwinB),'linewidth',2,'lineColor','r')
+plot(gBP(~isTwinB),'linewidth',3)
+hold off
+
+%%
+% Most pixels lie 1 to 2 degrees from the orientation of their domain.
+% The larger deviations form streaks along the laths, so the variation
+% follows the individual laths rather than a smooth gradient across a grain.
+% Along the red twin boundaries the deviation is no larger than inside the
+% domains: the pixels on both sides fit the member they were given.
+% The median deviation from the orientation of the domain:
+
+medianDeviation = median(omega(~isnan(omega))) / degree
+
+%%
+
+plot(job2.parentGrains,'ipfz')
+
+%%
+% Most pixels fit the OR within two degrees. Pale pixels run along the
+% boundaries between laths and between parent domains, where the orientations
+% of the martensite are least certain. Two long straight pale lines cross the
+% map regardless of its grains, most likely scratches.
+%
+% The pixels whose parent orientation differs from the grain route by more
+% than 5 degrees have taken another member than their child grain. We mark
+% them in black.
+
+isFcc = parentEBSD.phaseId == parentEBSD.cs2phaseId(job.csParent) & ...
+  parentEBSD2.phaseId == parentEBSD2.cs2phaseId(job.csParent);
+moved = false(size(parentEBSD2));
+moved(isFcc) = angle(parentEBSD(isFcc).orientations,parentEBSD2(isFcc).orientations) > 5*degree;
+movedFraction = nnz(moved) / nnz(isFcc)
+
+plot(parentEBSD2('Iron fcc'),'ipfz','figSize','large')
+hold on
+plot(parentEBSD2(moved),'faceColor','k')
+hold off
+
+%%
+% The moved pixels form thin strips along the twin traces: there the pixel
+% route has shifted a twin boundary through the child grains, or cut off
+% the part of a child grain that lies across it.
 
 %% References
 %

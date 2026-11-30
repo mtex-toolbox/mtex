@@ -69,31 +69,6 @@ job.calcParentFromEnergy('scale',1)
 
 numFamilies = numel(job.familyHost)
 
-%%
-% We colour every transformed alpha grain by the beta orientation of its
-% family and draw the boundaries between families.
-
-ipfKey = ipfColorKey(job.csParent);
-ipfKey.ipfDirection = vector3d.Y;
-
-isT = job.isTransformed;
-plot(job.grains(isT),ipfKey.orientation2color(job.familyHost(job.familyId(isT))),...
-  'figSize','large')
-
-familyOf = zeros(max(job.grains.id),1);
-familyOf(job.grains.id) = job.familyId;
-gB = job.grains(isT).boundary('Ti (beta)','Ti (beta)');
-f = familyOf(gB.grainId);
-gB = gB(f(:,1) ~= f(:,2) & all(f > 0,2));
-
-hold on
-plot(gB,'lineWidth',2,'lineColor','w')
-hold off
-
-%%
-% The white boundaries outline the beta grains.
-% They follow the edges of the alpha blocks visible in the first map.
-
 %% The transformed alpha grains
 %
 % Every alpha grain has been transformed to the beta orientation that its
@@ -117,8 +92,9 @@ plot(job.parentGrains,'ipfy','figSize','large')
 job.mergeSimilar
 job.mergeInclusions('maxSize',10)
 
-plot(job.parentGrains,ipfKey.orientation2color(...
-  job.parentGrains.meanOrientation),'figSize','large')
+hold on
+plot(job.parentGrains.boundary,'LineColor','w','LineWidth',2)
+hold off
 
 %% Reconstruct a parent orientation at every pixel
 %
