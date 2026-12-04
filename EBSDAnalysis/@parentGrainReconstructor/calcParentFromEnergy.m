@@ -75,10 +75,11 @@ function job = calcParentFromEnergy(job,varargin)
 %
 % u_p the cost of its child on the member per pixel, corrected by the misfit of the pixel itself
 % (averaged over its child within pixelRadius), plus pixelSupport where neither its child nor a
-% neighbouring child of the family carries that member. Between two child grains the boundary costs
-% what it costs between them in step 2; inside a child grain the boundary between host and twin m
-% costs twinBoundaryCost(2) sqrt(pixelTrace^2 cos^2 phi + sin^2 phi) per unit length, phi its angle
-% to the trace of plane m, through the cut metric of a stencil of pixelStencil steps. A boundary can
+% neighbouring child of the family carries that member. The boundary between host and twin m costs
+% twinBoundaryCost(2) sqrt(e^2 cos^2 phi + sin^2 phi) per unit length, phi its angle to the trace of
+% plane m, through the cut metric of a stencil of pixelStencil steps, with e = pixelTrace inside a
+% child grain and e = twinBoundaryCost(1) / twinBoundaryCost(2) between two child grains, so that a
+% step across the trace pays wherever it lies. A boundary can
 % so run straight along the trace through child grains that hold laths of both host and twin. The
 % child grains and job.grains stay as they are; calcParentEBSD gives every pixel the parent
 % orientation of its own member. Minimised by expansion moves, one minimal cut over all families per
