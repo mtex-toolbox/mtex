@@ -78,7 +78,8 @@ ebsd.prop.fit(isNowParent) = fit;
 if isPixel && isfield(fm,'pixelTwinId')
   ebsd.prop.familyId = reshape(fm.pixelFamily,size(ebsd));
   ebsd.prop.twinId = reshape(fm.pixelTwinId,size(ebsd));
-  ebsd.prop.familyId(~isNowParent) = 0; ebsd.prop.twinId(~isNowParent) = NaN;
+  keep = isNowParent | ebsd.phaseId == job.parentPhaseId;
+  ebsd.prop.familyId(~keep) = 0; ebsd.prop.twinId(~keep) = NaN;
 end
 
 end

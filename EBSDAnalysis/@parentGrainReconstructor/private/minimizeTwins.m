@@ -69,7 +69,7 @@ for d = 1:4, mu(:,d) = accumarray(ig,q(:,d)); end
 [~,first] = unique(ig); rho = m ./ (m + 3); x = (1 - rho) .* h(first,:) + rho .* mu ./ vecnorm(mu,2,2);
 x = x(m >= 3,:) ./ vecnorm(x(m >= 3,:),2,2); g = g(m >= 3,:);
 Q(sub2ind(size(Q),g(:,1),g(:,2))) = orientation(quaternion(x(:,1),x(:,2),x(:,3),x(:,4)),Q.CS,Q.SS);
-D2 = zeros(n,nm); for l = 1:nm, D2(:,l) = angle(inv(model.ori) .* Q(z,l),model.p2c); end
+D2 = model.dist(1:n,Q(z,:));
 
 % the twin rate of the map
 W = accumarray([z lab],a,[numel(H) nm]); [~,ref] = max(W,[],2); ref = ref(z);

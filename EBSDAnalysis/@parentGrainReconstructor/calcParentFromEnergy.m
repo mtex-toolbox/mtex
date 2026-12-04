@@ -12,6 +12,11 @@ function job = calcParentFromEnergy(job,varargin)
 %
 %   f_k(d) = min((max(d - freeZone k,0) / (2 degree k))^2, ((cap - freeZone) / 2 degree)^2)
 %
+% Retained parent grains take part as grains whose only candidate parent orientation is their own:
+% their misfit d_i is the angle to the nearest member of the host, and the boundary between a child
+% and a retained grain counts in L like any other, so that the children next to a retained grain
+% join its family where they fit it. They keep their orientation and only take a family and a member.
+%
 % The boundary cost lambda is 8, or 0.11 D / h from the mean equivalent circle diameter D of the
 % parent grains including their twins, with h^2 the area of one pixel.
 %
@@ -102,6 +107,7 @@ function job = calcParentFromEnergy(job,varargin)
 %
 % Options
 %  twin         - the twin as a mis@orientation of the parent (default none)
+%  retained     - whether the parent grains of the map take part (default true)
 %  freeZone     - misfit that costs nothing (default 2 degree)
 %  cap          - misfit from which the cost in E1 is constant (default 7 degree)
 %  twinCap      - the same in E2 (default 5 degree)
@@ -151,7 +157,8 @@ end
 pC.show(1000);
 
 % host and twins, the member holding the most area becomes the host
-[member,S2] = minimizeTwins(model,z,H,k(end)); isChild = job.isChild;
+[member,S2] = minimizeTwins(model,z,H,k(end)); isChild = job.isChild; nC = model.nChild;
+node = job.grains.id2ind(model.id);
 familyModel = struct('model',model,'id',model.id,'z',z,'H',H,'member',member,'k',k(end));
 
 % orientations and twin ids of the members relative to the largest member
@@ -180,6 +187,11 @@ if check_option(varargin,'pixel')
   parent(use) = members(pixelMember);
   pixelTwinId = nan(size(pm));
   pixelTwinId(use) = twinId(pixelMember);
+  % the pixels of the retained parent grains keep their orientation and take the member of their grain
+  gid = job.ebsdPrior.grainId(:); r = find(job.ebsdPrior.phaseId(:) == job.parentPhaseId & gid > 0);
+  loc = zeros(max(job.grains.id)+1,1); loc(model.id+1) = 1:numel(model.id);
+  nr = loc(job.grains.id(job.mergeId(job.grainsPrior.id2ind(gid(r))))+1); r = r(nr > 0); nr = nr(nr > 0);
+  family(r) = z(nr); parent(r) = job.ebsdPrior(r).orientations; pixelTwinId(r) = twinId(grainMember(nr));
   familyModel.pixelMember = pm;
   familyModel.pixelParent = parent;
   familyModel.pixelFamily = family;
@@ -188,15 +200,15 @@ if check_option(varargin,'pixel')
 end
 
 % every child grain to the parent orientation of its variant nearest its member
-[~,v] = min(angle(model.cand,ori),[],2);
+[~,v] = min(angle(model.cand(1:nC,:),ori(1:nC)),[],2);
 job.grains(isChild).meanOrientation = ...
-  project2FundamentalRegion(model.cand(sub2ind(size(model.cand),(1:numel(z)).',v)),ori);
+  project2FundamentalRegion(model.cand(sub2ind(size(model.cand),(1:nC).',v)),ori(1:nC));
 job.grains = job.grains.update;
 job.grains.prop.twinId = nan(length(job.grains),1);
-job.grains.prop.twinId(isChild) = twinId(grainMember);
+job.grains.prop.twinId(node) = twinId(grainMember);
 
 job.familyId = zeros(length(job.grains),1);
-job.familyId(isChild) = z;
+job.familyId(node) = z;
 job.familyHost = H;
 job.familyScale = k(end);
 job.familyTwin = twin;

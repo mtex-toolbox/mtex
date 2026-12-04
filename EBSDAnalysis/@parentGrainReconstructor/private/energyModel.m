@@ -5,9 +5,14 @@ function model = energyModel(job,varargin)
 %   model = energyModel(job,'freeZone',2*degree,'cap',7*degree,'boundaryCost',8)
 %
 % Output
-%  model.id         - grain ids of the child grains of job.grains
-%  model.ori, a     - their mean orientations and areas in pixels
-%  model.cand       - their candidate parent orientations, one column per parent variant
+%  model.id         - grain ids of the nodes: the child grains of job.grains, then the retained
+%                     parent grains
+%  model.nChild     - number of child grains among the nodes
+%  model.ori        - mean orientations of the child grains
+%  model.oriParent  - mean orientations of the retained parent grains
+%  model.a          - areas of the nodes in pixels
+%  model.cand       - their candidate parent orientations, one column per parent variant, for a
+%                     retained parent grain its own orientation in every column
 %  model.pairs      - neighbouring children as indices into model.ori
 %  model.len, dir   - length in steps and direction in [0,pi) of their common boundary
 %  model.cen        - their centroids in steps, numel(ori) x 2
@@ -15,7 +20,8 @@ function model = energyModel(job,varargin)
 %  model.lamellaMove - whether step 2 ends with the lamella moves
 %  model.members    - the identity and the twins, members of a host h are h .* model.members
 %  model.planes     - the twin planes, the axes of the twins
-%  model.misfit(i,H) - misfit of the children i to the members of the hosts H, numel(i) x numel(members)
+%  model.dist(i,Q)  - misfit of the nodes i to the parent orientations Q, numel(i) x size(Q,2)
+%  model.misfit(i,H) - misfit of the nodes i to the members of the hosts H, numel(i) x numel(members)
 %  model.copies(H,cap) - copies of the members of the hosts H that may come within cap of a
 %                     candidate in the fundamental region, quaternions 4 x c x members x numel(H)
 %  model.fit(i,K)   - misfit of the children i to the members of the hosts of the copies K,
@@ -43,11 +49,15 @@ function model = energyModel(job,varargin)
 %                     lies near a core of its twin, near(:,t,1) of the second child, (:,t,2) of the first
 %
 
-isChild = job.isChild;
-model.id = job.grains.id(isChild);
+isChild = job.isChild; isRet = job.isParent & get_option(varargin,'retained',true);
+model.id = [job.grains.id(isChild); job.grains.id(isRet)];
+model.nChild = nnz(isChild);
 model.ori = job.grains(isChild).meanOrientation;
-model.a = job.grains.numPixel(isChild);
+model.oriParent = orientation.id(job.csParent); model.oriParent = model.oriParent([]);
+if any(isRet), model.oriParent = job.grains(isRet).meanOrientation; end
+model.a = [job.grains.numPixel(isChild); job.grains.numPixel(isRet)];
 model.cand = variants(job.p2c,model.ori,'parent');
+model.cand = [model.cand; repmat(model.oriParent(:),1,size(model.cand,2))];
 c = project2FundamentalRegion(model.cand);
 model.candFR = permute(cat(3,c.a,c.b,c.c,c.d),[3 2 1]);
 model.p2c = job.p2c;
@@ -77,7 +87,7 @@ len = accumarray(ic,w);
 S = @(v) accumarray(ic,w.*v) ./ len;
 model.len = len ./ job.ebsdPrior.dPos;
 model.dir = mod(angle(S(c.^2 + d.^2/12) - S(c).^2)/2,pi);
-c = job.grains(isChild).centroid; model.cen = [c.x c.y] ./ job.ebsdPrior.dPos;
+c = [job.grains(isChild).centroid; job.grains(isRet).centroid]; model.cen = [c.x c.y] ./ job.ebsdPrior.dPos;
 
 % the host and the conjugates s*t*inv(s) of the twin t distinct up to the symmetry of the host
 R = quaternion(job.csParent.properGroup.rot);
@@ -91,6 +101,7 @@ model.planes = normalize(t.axis);
 sigma = 2*degree;
 f = @(d,k,cap) min((max(d - model.freeZone*k,0)/(sigma*k)).^2, ((cap - model.freeZone)/sigma)^2);
 model.f = @(d,k) f(d,k,model.cap); model.f2 = @(d,k) f(d,k,model.twinCap);
+model.dist = @(i,Q) dist(model,i,Q);
 model.misfit = @(i,H) misfit(model,i,H);
 model.copies = @(H,cap) copies(model,H,cap);
 model.fit = @(i,K,varargin) fit(model,i,K,varargin{:});
@@ -107,12 +118,21 @@ model.margins = @(z,H,m,k) margins(model,z,H,m,k);
 end
 
 function D = misfit(model,i,H)
-% angle between the misorientations from the children i to the members of H and the OR, in blocks
+% misfit of the nodes i to the members of the hosts H
 
-D = zeros(numel(i),numel(model.members));
+D = dist(model,i,H(:) .* model.members);
+
+end
+
+function D = dist(model,i,Q)
+% for a child the angle between its misorientations to Q and the OR, for a retained parent grain
+% its angle to Q, in blocks
+
+D = zeros(numel(i),size(Q,2)); i = i(:); c = i <= model.nChild;
 for b = 1:2000:numel(i)
-  r = b:min(b+1999,numel(i));
-  D(r,:) = angle(inv(model.ori(i(r))) .* (H(r) .* model.members),model.p2c);
+  r = b:min(b+1999,numel(i)); rc = r(c(r)); rp = r(~c(r));
+  if ~isempty(rc), D(rc,:) = angle(inv(model.ori(i(rc))) .* Q(rc,:),model.p2c); end
+  if ~isempty(rp), D(rp,:) = angle(inv(model.oriParent(i(rp) - model.nChild)) .* Q(rp,:)); end
 end
 
 end
@@ -208,8 +228,9 @@ end
 function k = scale(model,z,H)
 % median misfit of the children of the parents holding three packets or more, over 1.6 degree;
 % three variants where the OR has no packets, a {111} plane of a cubic parent on a {110} plane of a
-% cubic child
+% cubic child; retained parent grains do not count
 
+z = z(1:model.nChild); a = model.a(1:model.nChild);
 [d,m] = min(model.misfit(1:numel(z),H(z)),[],2); Hm = H(z) .* reshape(model.members(m),[],1);
 if model.p2c.CS.lattice == 'cubic' && model.p2c.SS.lattice == 'cubic'
   [~,g] = calcVariantId(Hm,model.ori,model.p2c,'packet',...
@@ -218,11 +239,11 @@ else
   g = calcVariantId(Hm,model.ori,model.p2c);
 end
 [~,~,parent] = unique([z(:) m],'rows');
-w = accumarray([parent g(:)],model.a);
+w = accumarray([parent g(:)],a);
 well = sum(w >= 0.1*sum(w,2),2) >= 3;
 well = well(parent);
 
-[d,o] = sort(d(well)); a = model.a(well); a = cumsum(a(o));
+[d,o] = sort(d(well)); a = a(well); a = cumsum(a(o));
 k = NaN;
 if ~isempty(a), k = d(find(a >= a(end)/2,1)) / (1.6*degree); end
 

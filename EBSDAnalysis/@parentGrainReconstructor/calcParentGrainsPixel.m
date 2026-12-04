@@ -48,7 +48,8 @@ maxFit = get_option(varargin,'maxFit',3.5*degree);
 isParent = ebsd.phaseId == ebsd.cs2phaseId(job.csParent);
 e = ebsd(isParent);
 parent = fm.pixelParent(isParent);
-good = e.prop.familyId > 0 & e.prop.fit <= maxFit;
+retained = job.ebsdPrior.phaseId(isParent) == job.parentPhaseId;
+good = e.prop.familyId > 0 & (e.prop.fit <= maxFit | retained) & ~isnan(parent.a);
 e(good).orientations = parent(good);
 e(~good) = 'notIndexed';
 
