@@ -24,8 +24,10 @@ function job = calcParentFromEnergy(job,varargin)
 % parents holding three packets or more, each with a tenth of the area; three variants where the OR
 % has no packets, a {111} plane of a cubic parent on a {110} plane of a cubic child. Starting at k = 1 it is
 % measured at the minimum and the energy minimised again, from the hosts proposed in the first
-% pass, until k moves by less than 0.03, at most four times. If no positive median can be
-% measured, the current scale is kept.
+% pass, until k moves by less than 0.03, at most four times. A pass that measures a larger k, or
+% none, bounds k from below, one that measures a smaller k from above, and a measured k outside
+% these bounds is replaced by their midpoint. If none can be measured and no pass bounds k from
+% above, the current scale is kept.
 %
 % With a twin, every child grain then takes a member of its family, the host or one of its twins,
 % by minimising
@@ -145,12 +147,15 @@ lo = [0 450 725 975 990]; w = [450 275 250 15 9];
 k = get_option(varargin,'scale',1);
 [z,H,props] = minimizeFamilies(model,k,start,[],@(x) pC.show(lo(1) + w(1)*x));
 
-% measure k at the minimum and minimise again until k settles
+% measure k at the minimum and minimise again until k settles, within the bounds of the passes
+kLo = 0; kHi = inf;
 while ~check_option(varargin,'scale') && numel(k) < 5 && ...
     (numel(k) < 3 || abs(k(end) - k(end-1)) >= 0.03)
-  nextScale = model.scale(z,H);
-  if ~(nextScale > 0), break; end
-  k(end+1) = nextScale; %#ok<AGROW>
+  g = model.scale(z,H);
+  if ~(g < k(end)), kLo = k(end); else, kHi = k(end); end
+  if isnan(g) && isinf(kHi), break; end
+  if ~(g >= kLo && g <= kHi && g > 0), g = (kLo + kHi)/2; end
+  k(end+1) = g; %#ok<AGROW>
   p = numel(k);
   [z,H] = minimizeFamilies(model,k(end),start,props,@(x) pC.show(lo(p) + w(p)*x));
 end
