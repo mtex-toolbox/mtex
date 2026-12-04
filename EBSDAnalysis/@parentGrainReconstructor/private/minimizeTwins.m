@@ -81,17 +81,22 @@ lab = solve(U,@(li,lj) model.price(e,on,li + 0*i,lj + 0*j,near),i,j,col);
 if ~model.lamellaMove, return; end
 
 % lamella moves: connected children of one region that fit member l better than their own move to l
-% at once where E2 falls, the cores taken from the new members
-E2 = @(l) sum(U(sub2ind(size(U),(1:n).',l))) + sum(model.price(e,on,l(i),l(j),nearOf(l,i,j,nm)));
-E0 = E2(lab);
+% at once where E2 falls, the cores taken from the new members; pairs and cores stay inside a region,
+% so a move changes the energy of its own region only
+[~,oc] = sort(z); nc = [0; cumsum(accumarray(z,1,[numel(H) 1]))];
+[~,oe] = sort(z(i)); ne = [0; cumsum(accumarray(z(i),1,[numel(H) 1]))];
+loc = zeros(n,1);
 for pass = 1:5
   moved = false;
   for l = 1:nm
     want = U(:,l) < U(sub2ind(size(U),(1:n).',lab)) & lab ~= l; w = want(i) & want(j) & lab(i) == lab(j);
     cc = conncomp(graph(i(w),j(w),[],n)).'; cc(~want) = 0; sz = accumarray(cc + 1,1);
     for c = reshape(find(sz(2:end) >= 2),1,[])
-      new = lab; new(cc == c) = l; E1 = E2(new);
-      if E1 < E0 - 1e-9, lab = new; E0 = E1; moved = true; end
+      s = find(cc == c); r = z(s(1)); cr = oc(nc(r)+1:nc(r+1)); f = oe(ne(r)+1:ne(r+1));
+      loc(cr) = 1:numel(cr); il = loc(i(f)); jl = loc(j(f));
+      Er = @(m) sum(U(sub2ind(size(U),cr,m))) + sum(model.price(e(f),on(f,:),m(il),m(jl),nearOf(m,il,jl,nm)));
+      old = lab(cr); new = old; new(loc(s)) = l;
+      if Er(new) < Er(old) - 1e-9, lab(s) = l; moved = true; end
     end
   end
   if ~moved, break; end
