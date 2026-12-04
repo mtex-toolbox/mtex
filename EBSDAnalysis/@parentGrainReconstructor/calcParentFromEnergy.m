@@ -196,7 +196,7 @@ if check_option(varargin,'pixel')
   gid = job.ebsdPrior.grainId(:); r = find(job.ebsdPrior.phaseId(:) == job.parentPhaseId & gid > 0);
   loc = zeros(max(job.grains.id)+1,1); loc(model.id+1) = 1:numel(model.id);
   nr = loc(job.grains.id(job.mergeId(job.grainsPrior.id2ind(gid(r))))+1); r = r(nr > 0); nr = nr(nr > 0);
-  family(r) = z(nr); parent(r) = job.ebsdPrior(r).orientations; pixelTwinId(r) = twinId(grainMember(nr));
+  family(r) = z(nr); parent(r) = orientation(job.ebsdPrior.rotations(r),job.csParent); pixelTwinId(r) = twinId(grainMember(nr));
   familyModel.pixelMember = pm;
   familyModel.pixelParent = parent;
   familyModel.pixelFamily = family;
