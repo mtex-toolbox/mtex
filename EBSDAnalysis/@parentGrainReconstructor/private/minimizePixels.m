@@ -158,14 +158,11 @@ for rd = 1:rounds
 end
 
 % twin islands: 4-connected pixels on one twin, touching no other family and no retained grain on that twin
-s = gid > 0 & reshape(eg.phaseId,sz) == job.parentPhaseId; N = c;
-N(s) = loc(job.grains.id(job.mergeId(job.grainsPrior.id2ind(gid(s))))+1); N(N > 0 & c == 0 & N <= model.nChild) = 0;
-[py,px] = ind2sub(sz,P); out = false(np,1); I = []; J = [];
+[py,px] = ind2sub(sz,P); out = cp > model.nChild; I = []; J = [];
 for d = [0 1; 0 -1; 1 0; -1 0].'
   y = py + d(1); x = px + d(2); v = find(y >= 1 & y <= sz(1) & x >= 1 & x <= sz(2)); g = sub2ind(sz,y(v),x(v));
   q = id(g); h = q > 0 & L(v) > 1; h(h) = L(v(h)) == L(q(h)) & rp(v(h)) == rp(q(h)); I = [I; v(h)]; J = [J; q(h)]; %#ok<AGROW>
-  nb = N(g); h = nb > 0; v = v(h); nb = nb(h);
-  out(v) = out(v) | z(nb) ~= rp(v) | (nb > model.nChild & lab(nb) == L(v));
+  nb = c(g); h = nb > 0; out(v(h)) = out(v(h)) | z(nb(h)) ~= rp(v(h));
 end
 cc = conncomp(graph(I,J,[],np)).'; cc(L == 1) = 0;
 first = [0; cumsum(accumarray(cc + 1,1))]; anchored = accumarray(cc + 1,out) > 0 | diff(first) == 0;
