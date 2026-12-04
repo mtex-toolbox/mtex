@@ -11,8 +11,6 @@ function model = energyModel(job,varargin)
 %  model.ori        - mean orientations of the child grains
 %  model.oriParent  - mean orientations of the retained parent grains
 %  model.a          - areas of the nodes in pixels
-%  model.measured   - the child grains and the retained parent grains a neighbouring child fits
-%                     within twinCap
 %  model.cand       - their candidate parent orientations, one column per parent variant, for a
 %                     retained parent grain its own orientation in every column
 %  model.pairs      - neighbouring children as indices into model.ori
@@ -108,7 +106,7 @@ d = min(misfit(model,model.pairs(e,1),model.oriParent(model.pairs(e,2) - model.n
 model.len(e) = model.len(e) .* (1 + 4 * max(0,1 - d/model.cap));
 % a retained grain that no neighbouring child fits within twinCap is misindexed and pays no misfit
 dR = accumarray(model.pairs(e,2) - model.nChild,d,[numel(model.oriParent) 1],@min,inf);
-w = [true(model.nChild,1); dR < model.twinCap]; model.measured = w;
+w = [true(model.nChild,1); dR < model.twinCap];
 
 sigma = 2*degree;
 % a retained parent grain pays its misfit without free zone and cap

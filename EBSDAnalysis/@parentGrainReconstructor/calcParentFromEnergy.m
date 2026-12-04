@@ -58,9 +58,7 @@ function job = calcParentFromEnergy(job,varargin)
 % grains or more on that twin. With p the area share of the child grains off the member of most
 % area of their family, every other member costs a_i max(0, log(0.05 / p)) more. A member holding
 % n >= 3 child grains of a family moves to (1 - rho) h + rho mu, rho = n / (n + 3), mu the area
-% weighted mean of their candidate parent orientations nearest h, and d_i is measured against it;
-% a member holding retained parent grains that a neighbouring child fits takes their area weighted
-% mean orientation, measured rather than inferred through the OR.
+% weighted mean of their candidate parent orientations nearest h, and d_i is measured against it.
 % Last, every connected set of two child grains or more of one family that fit another member better
 % than their own moves to it at once where E2 falls, the cores taken from the new members, so that a
 % lamella can form as a whole. The host of a family becomes the member holding the most area.
