@@ -107,8 +107,9 @@ model.len(e) = model.len(e) .* (1 + 4 * max(0,1 - d/model.cap));
 % prototype: retained grains that no neighbouring child fits within the cap pay no misfit (retainedFree)
 model.w = ones(numel(model.id),1);
 if check_option(varargin,'retainedFree')
+  thr = get_option(varargin,'retainedFree',model.cap,'double');
   dR = accumarray(model.pairs(e,2) - model.nChild,d,[numel(model.oriParent) 1],@min,inf);
-  model.w(model.nChild + find(dR >= model.cap)) = 0;
+  model.w(model.nChild + find(dR >= thr)) = 0;
 end
 
 sigma = 2*degree;
