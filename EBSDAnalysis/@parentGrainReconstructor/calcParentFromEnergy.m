@@ -82,8 +82,10 @@ function job = calcParentFromEnergy(job,varargin)
 % step across the trace pays wherever it lies. A boundary can
 % so run straight along the trace through child grains that hold laths of both host and twin. The
 % child grains and job.grains stay as they are; calcParentEBSD gives every pixel the parent
-% orientation of its own member. Minimised by expansion moves, one minimal cut over all families per
-% member.
+% orientation of its own member. The pixels of the retained parent grains take part at the cost of
+% their grain, which keeps them on its member, so that the boundary between a child and a retained
+% grain costs what it costs in step 2. Minimised by expansion moves, one minimal cut over all
+% families per member.
 %
 % Syntax
 %   job.calcParentFromEnergy

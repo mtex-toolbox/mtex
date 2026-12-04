@@ -10,6 +10,8 @@ function [pm,info] = minimizePixels(job,model,z,lab,S,k,varargin)
 % u_p(m) = U_im / a_i + alpha (f(d_pm) - f(d_im)), with d_pm the misfit of the pixel to the member,
 % averaged over the pixels of its child within pixelRadius, and a member that neither the pixel's
 % child nor a neighbouring child of its family carries costs pixelSupport more per pixel.
+% The pixels of a retained parent grain are pixels of the graph too, at the cost of their grain per
+% pixel, which keeps them on its member.
 % Neighbours are the pixels within pixelStencil steps in both directions (16 offsets for 3).
 % The boundary between the host and twin m costs, per unit of length,
 % twinBoundaryCost(2) sqrt(e^2 cos^2 phi + sin^2 phi), phi its angle to the trace of plane m, through
@@ -39,11 +41,12 @@ function [pm,info] = minimizePixels(job,model,z,lab,S,k,varargin)
 %  k     - scale of the misfit
 %
 % Output
-%  pm    - member of every pixel of job.ebsdPrior, 0 off the child grains of the families
-%  info  - the grid (c, child per pixel), the pixel members on it (member), the child of every pixel
-%          of job.ebsdPrior (child, 0 none), per round the families whose move was kept (moves) and
-%          the cuts (cuts); for checks the pixels of the grid in the children (P), their unary
-%          (u0) and per family the unary and boundary energy of the members of the children (Eu0, Eb0)
+%  pm    - member of every pixel of job.ebsdPrior, 0 off the grains of the families
+%  info  - the grid (c, child or retained grain per pixel), the pixel members on it (member), the
+%          child of every pixel of job.ebsdPrior (child, 0 none), per round the families whose move
+%          was kept (moves) and the cuts (cuts); for checks the pixels of the grid in the children
+%          (P), their unary (u0) and per family the unary and boundary energy of the members of the
+%          children (Eu0, Eb0)
 %
 % Options
 %  pixelSupport - price per pixel of a member without support (default 0.5)
@@ -70,17 +73,17 @@ epsT = get_option(varargin,'pixelTrace',1/8);
 gamma = get_option(varargin,'pixelIsland',2) * model.twinCost(2) * sqrt(median(model.a(1:model.nChild)));
 n = numel(z); nm = numel(model.members); a = model.a;
 
-% the grid: child of every pixel, 0 none
+% the grid: child or retained parent grain of every pixel, 0 none
 [eg,newId] = gridify(job.ebsdPrior,'columnMajor');
 gid = eg.grainId; gid(isnan(gid)) = 0; sz = size(gid);
 loc = zeros(max(job.grains.id)+1,1); loc(model.id+1) = 1:n;
-c = zeros(sz); s = gid > 0 & reshape(eg.phaseId,sz) == job.childPhaseId;
+c = zeros(sz); s = gid > 0 & ismember(reshape(eg.phaseId,sz),[job.childPhaseId job.parentPhaseId]);
 gi = job.mergeId(job.grainsPrior.id2ind(gid(s))); c(s) = loc(job.grains.id(gi)+1);
 P = find(c > 0); np = numel(P); cp = c(P); rp = z(cp);
 id = zeros(sz); id(P) = 1:np;
 
 % misfit of every pixel to the members of its family, averaged over its child within rho
-rot = eg.rotations(P); ok = ~isnan(rot.a);
+rot = eg.rotations(P); ok = ~isnan(rot.a) & cp <= model.nChild;
 u0 = S.U(cp,:) ./ a(cp);
 if alpha > 0 && any(ok)
   o = orientation(rot(ok),job.csChild); r = rp(ok); Pk = P(ok); d = zeros(numel(r),nm);
