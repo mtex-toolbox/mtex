@@ -77,8 +77,8 @@ rot = eg.rotations(P); ok = ~isnan(rot.a);
 u0 = S.U(cp,:) ./ a(cp);
 if alpha > 0 && any(ok)
   o = orientation(rot(ok),job.csChild); r = rp(ok); Pk = P(ok); d = zeros(numel(r),nm);
-  for b = 1:50000:numel(r)
-    x = b:min(b+49999,numel(r));
+  for b = 1:2000:numel(r)
+    x = b:min(b+1999,numel(r));
     childInv = inv(o(x));
     for m = 1:nm
       d(x,m) = angle(childInv .* S.Q(r(x),m),model.p2c);
@@ -94,9 +94,10 @@ end
 
 % edges of the pixel graph and the prices shared by equal stencil steps between the same children
 [ei,ej,edgeType,prices] = pixelEdges(eg,id,cp,z,model,S,R,epsT);
-re = rp(ei);
+[re,o] = sort(rp(ei)); ei = ei(o); ej = ej(o); edgeType = edgeType(o);
 i2 = model.pairs(S.e,1); j2 = model.pairs(S.e,2);
-[left,right] = corePrices(lab);
+W = corePrices(lab);
+nt = nm - 1; code = (2*nt + 1) * ~eye(nm); code(1,2:nm) = 1:nt; code(2:nm,1) = nt + (1:nt);
 
 % expansion moves on all families at once, kept per family; a move to al is tried again only on the
 % families whose labels changed since their last move to al, the others would give the same cut
@@ -128,9 +129,8 @@ for rd = 1:rounds
       if ~any(fam), continue; end
       pp = find(fam(rp)); ee = find(fam(re));
       m = numel(pp); map = zeros(np,1); map(pp) = 1:m; ii = map(ei(ee)); jj = map(ej(ee));
-      li = L(ei(ee)); lj = L(ej(ee)); fa = repmat(al,size(ee));
-      t = edgeType(ee);
-      Aq = price(li,lj,t); B = price(li,fa,t); C = price(fa,lj,t);
+      li = L(ei(ee)); lj = L(ej(ee)); t = edgeType(ee);
+      Aq = price(li,lj,t); B = price(li,al,t); C = price(al,lj,t);
       q = u(pp,al) - unary(pp) + accumarray(ii,C - Aq,[m 1]) - accumarray(jj,C,[m 1]);
       move = expansionCut(q,ii,jj,max(B + C - Aq,0));
       info.cuts(rd) = info.cuts(rd) + 1; info.nodes = info.nodes + m;
@@ -153,7 +153,7 @@ for rd = 1:rounds
   Wc = accumarray([cp L],1,[n nm]); e0 = sum(Wc,2) == 0; A0 = Wc >= 0.1 * sum(Wc,2);
   A0(e0,:) = false; A0(sub2ind([n nm],find(e0),lab(e0))) = true;
   [~,maj] = max(Wc,[],2); maj(e0) = lab(e0);
-  [left,right] = corePrices(maj);
+  W = corePrices(maj);
   boundary = accumarray(re,price(L(ei),L(ej),edgeType),[nR 1]);
 end
 
@@ -162,20 +162,16 @@ pm = pmGrid(newId(:));
 info.c = c; info.member = pmGrid; info.np = np; info.edges = numel(ei);
 info.child = c(newId(:));
 
-  function [left,right] = corePrices(members)
+  function W = corePrices(members)
+    % the price of every edge type, the columns of code(li,lj): none, host to twin, twin to host, twin to twin
     ring = twinCoreNeighbours(members,i2,j2,nm);
     left = prices.hostTwin .* (1 - 0.5*(~prices.on & ring(prices.children(:,1),:)));
     right = prices.hostTwin .* (1 - 0.5*(~prices.on & ring(prices.children(:,2),:)));
+    W = [zeros(size(prices.twinTwin)) double(right) double(left) prices.twinTwin];
   end
 
   function pc = price(li,lj,t)
-    pc = zeros(size(li));
-    use = li == 1 & lj > 1;
-    pc(use) = right(sub2ind(size(right),t(use),lj(use)-1));
-    use = lj == 1 & li > 1;
-    pc(use) = left(sub2ind(size(left),t(use),li(use)-1));
-    use = li ~= lj & li > 1 & lj > 1;
-    pc(use) = prices.twinTwin(t(use));
+    pc = W(t + size(W,1) * code(li + nm*(lj - 1)));
   end
 
 end
