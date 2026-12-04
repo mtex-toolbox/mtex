@@ -260,6 +260,8 @@ well = well(parent);
 [d,o] = sort(d(well)); a = a(well); a = cumsum(a(o));
 k = NaN;
 if ~isempty(a), k = d(find(a >= a(end)/2,1)) / (1.6*degree); end
+% a median beyond the cap, of children that fit no member, measures nothing
+k(k > model.cap / (1.6*degree)) = NaN;
 
 end
 
