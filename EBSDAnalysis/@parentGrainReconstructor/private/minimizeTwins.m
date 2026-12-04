@@ -10,7 +10,8 @@ function [lab,S] = minimizeTwins(model,z,H,k)
 % that twin. With p the area share of the children off the member of most area of their region,
 % every other member costs a_i max(0, log(0.05 / p)) more. A member holding n >= 3 children of a
 % region moves to (1 - rho) h + rho mu, rho = n / (n + 3), mu the area weighted mean of their
-% candidates nearest h, and the misfit is measured against it.
+% candidates nearest h, and the misfit is measured against it. A member holding retained parent grains
+% that a neighbouring child fits takes their area weighted mean orientation instead.
 %
 % Then, with model.lamellaMove, every connected set of two children or more of one region that fit a
 % member better than their own moves to it at once where E2 falls, the cores recomputed from the new
@@ -68,6 +69,12 @@ q = [q.a q.b q.c q.d]; h = [h.a h.b h.c h.d]; q = q .* sign(sum(q .* h,2)) .* a;
 for d = 1:4, mu(:,d) = accumarray(ig,q(:,d)); end
 [~,first] = unique(ig); rho = m ./ (m + 3); x = (1 - rho) .* h(first,:) + rho .* mu ./ vecnorm(mu,2,2);
 x = x(m >= 3,:) ./ vecnorm(x(m >= 3,:),2,2); g = g(m >= 3,:);
+Q(sub2ind(size(Q),g(:,1),g(:,2))) = orientation(quaternion(x(:,1),x(:,2),x(:,3),x(:,4)),Q.CS,Q.SS);
+% the members holding measured retained grains to their mean orientation
+r = find(model.measured(1:n) & (1:n).' > model.nChild);
+[g,~,ig] = unique([z(r) lab(r)],'rows'); x = zeros(size(g,1),4);
+for d = 1:4, x(:,d) = accumarray(ig,q(r,d),[size(g,1) 1]); end
+x = x ./ vecnorm(x,2,2);
 Q(sub2ind(size(Q),g(:,1),g(:,2))) = orientation(quaternion(x(:,1),x(:,2),x(:,3),x(:,4)),Q.CS,Q.SS);
 D2 = model.dist(1:n,Q(z,:));
 
