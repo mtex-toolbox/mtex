@@ -28,7 +28,7 @@ function [z,Q,props] = minimizeFamilies(model,k,z,props,progress)
 %
 
 n = numel(model.a); a = model.a; P = model.pairs; w = model.lambda * model.len;
-cap = model.cap * k; free = model.freeZone * k; f = @(d) model.f(d,k);
+cap = model.cap * k; free = model.freeZone * k; f = @(d,i) model.f(d,k,i);
 nm = numel(model.members); nc = size(model.cand,2); nx = nm * nc;
 K = @(Q) model.copies(Q,cap);
 
@@ -38,7 +38,7 @@ eid = [1:size(P,1), 1:size(P,1)].'; eid = eid(ord); ptr = [0; cumsum(accumarray(
 
 [~,first,z] = unique(z); Q = model.cand(first,1);
 seenHosts = {}; splitKey = {}; splitHost = Q([]);
-u = a .* f(bestFit((1:n).',z,K(Q)));
+u = a .* f(bestFit((1:n).',z,K(Q)),1:n);
 
 % progress: the cover by its position in the area order, most of the work when it is computed, then the rounds
 if nargin < 5, progress = @(x) []; end
@@ -155,7 +155,7 @@ end
       ri = find(rm); ci = find(cm);
       [x,y] = find(sparse(g(ri),1:numel(ri),1,G,numel(ri)).' * sparse(cg(ci),1:numel(ci),1,G,numel(ci)));
       x = ri(x(:)); y = ci(y(:));
-      F = accumarray(y,a(i(x)) .* f(bestFit(i(x),y,Kq)),[numel(cg) 1]);
+      F = accumarray(y,a(i(x)) .* f(bestFit(i(x),y,Kq),i(x)),[numel(cg) 1]);
     end
   end
 
@@ -210,7 +210,7 @@ end
     [cp,o] = sort(col(p)); S = S(o); p = p(o); dS = dS(o);
     cb = [0; cumsum(accumarray(cp,1,[max(col) 1]))]; loc = zeros(n,1);
     for c = 1:max(col)
-      in = cb(c)+1:cb(c+1); Sc = S(in); pc = p(in); m = numel(Sc); sw0 = a(Sc) .* f(dS(in));
+      in = cb(c)+1:cb(c+1); Sc = S(in); pc = p(in); m = numel(Sc); sw0 = a(Sc) .* f(dS(in),Sc);
       [~,~,pl] = unique(pc); npc = max([pl; 0]);
       E = unique(eid(ranges(Sc))); Pe = P(E,:); we = w(E);
       loc(Sc) = 1:m; li = loc(Pe(:,1)); lj = loc(Pe(:,2)); loc(Sc) = 0;
@@ -254,7 +254,7 @@ end
     [Qb,Fb] = refit(i,g,Qb);
     better = Fb < F - 1e-9 & act; Q(better) = Qb(better);
     r = find(better(z));
-    if ~isempty(r), u(r) = a(r) .* f(bestFit(r,z(r),K(Q))); end
+    if ~isempty(r), u(r) = a(r) .* f(bestFit(r,z(r),K(Q)),r); end
     seenHosts = [seenHosts; key(new & ~better(r0))];
   end
 
@@ -288,7 +288,7 @@ end
       A = pr(c(q),1); B = pr(c(q),2); if used(A) || used(B), continue; end
       used([A B]) = true; z(z == B) = A; Q(A) = Hu(q);
     end
-    r = find(used(z)); u(r) = a(r) .* f(bestFit(r,z(r),K(Q))); compact;
+    r = find(used(z)); u(r) = a(r) .* f(bestFit(r,z(r),K(Q)),r); compact;
   end
 
   function splits

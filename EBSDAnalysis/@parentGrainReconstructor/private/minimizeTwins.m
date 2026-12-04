@@ -74,7 +74,7 @@ D2 = model.dist(1:n,Q(z,:));
 % the twin rate of the map
 W = accumarray([z lab],a,[numel(H) nm]); [~,ref] = max(W,[],2); ref = ref(z);
 p = sum(a(lab ~= ref)) / sum(a);
-U = U + a .* (model.f2(D2,k) - model.f2(D,k) + max(0,log(0.05/max(p,1e-4))) * ((1:nm) ~= ref));
+U = U + a .* (model.f2(D2,k,1:n) - model.f2(D,k,1:n) + max(0,log(0.05/max(p,1e-4))) * ((1:nm) ~= ref));
 if nargout > 1, S = struct('U',U,'D2',D2,'Q',Q,'H',H,'e',e,'on',on); end
 
 lab = solve(U,@(li,lj) model.price(e,on,li + 0*i,lj + 0*j,near),i,j,col);

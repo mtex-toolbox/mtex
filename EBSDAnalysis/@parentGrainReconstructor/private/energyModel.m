@@ -28,8 +28,9 @@ function model = energyModel(job,varargin)
 %                     numel(i) x members x numel(H), exact below the cap of K
 %  model.fit(i,K,g) - misfit of every child i to the members of its own host g, numel(i) x members
 %  model.fit(i,K,g,true) - smallest misfit over the members of each child's host
-%  model.f(d,k)     - cost of the misfit d at the scale k in E1
-%  model.f2(d,k)    - the same in E2, with the cap twinCap
+%  model.f(d,k,i)   - cost of the misfit d of the nodes i at the scale k in E1, uncapped for a
+%                     retained parent grain
+%  model.f2(d,k,i)  - the same in E2, with the cap twinCap
 %  model.refit(i,g,Q,k) - hosts Q of the groups g of the children i refitted, and their fidelity
 %  model.join(z,H,pr,k,better) - fidelity of the union of the regions pr(:,1), pr(:,2) under the
 %                     better of their hosts or a refit from the better (better true) or the larger
@@ -99,8 +100,8 @@ model.members = orientation([quaternion.id, t],job.csParent,job.csParent);
 model.planes = normalize(t.axis);
 
 sigma = 2*degree;
-f = @(d,k,cap) min((max(d - model.freeZone*k,0)/(sigma*k)).^2, ((cap - model.freeZone)/sigma)^2);
-model.f = @(d,k) f(d,k,model.cap); model.f2 = @(d,k) f(d,k,model.twinCap);
+f = @(d,k,cap,i) min((max(d - model.freeZone*k,0)/(sigma*k)).^2, ((cap - model.freeZone)/sigma)^2 ./ (i(:) <= model.nChild));
+model.f = @(d,k,i) f(d,k,model.cap,i); model.f2 = @(d,k,i) f(d,k,model.twinCap,i);
 model.dist = @(i,Q) dist(model,i,Q);
 model.misfit = @(i,H) misfit(model,i,H);
 model.copies = @(H,cap) copies(model,H,cap);
@@ -184,7 +185,7 @@ end
 
 function [E,fid,L] = energy1(model,z,H,k)
 
-fid = sum(model.a .* model.f(min(model.misfit(1:numel(z),H(z)),[],2),k));
+fid = sum(model.a .* model.f(min(model.misfit(1:numel(z),H(z)),[],2),k,1:numel(z)));
 L = sum(model.len(z(model.pairs(:,1)) ~= z(model.pairs(:,2))));
 E = fid + model.lambda * L;
 
@@ -253,11 +254,11 @@ function [Q,F] = refit(model,i,g,Q,k)
 % hosts Q of the groups g as the area weighted mean of the votes of their children, kept while the
 % fidelity falls; a child votes for the host that puts a member onto its nearest candidate
 
-a = model.a; cap = model.cap*k; f = @(d) model.f(d,k); nm = numel(model.members);
+a = model.a; cap = model.cap*k; f = @(d,i) model.f(d,k,i); nm = numel(model.members);
 nc = size(model.candFR,2); n = size(model.candFR,3);
 K = copies(model,Q,cap);
 D = fit(model,i,K,g);
-F = accumarray(g,a(i) .* f(min(D,[],2)),[numel(Q) 1]);
+F = accumarray(g,a(i) .* f(min(D,[],2),i),[numel(Q) 1]);
 act = find(F > 1e-9); loc = zeros(numel(Q),1);
 K = K(:,:,:,act);
 for iter = 1:5
@@ -276,7 +277,7 @@ for iter = 1:5
   S = @(x) accumarray(gr,wv .* x,[numel(act) 1]);
   Q2 = orientation(normalize(quaternion(S(vote.a),S(vote.b),S(vote.c),S(vote.d))),Q.CS);
   K = copies(model,Q2,cap);
-  D2 = fit(model,ir,K,gr); F2 = accumarray(gr,a(ir) .* f(min(D2,[],2)),[numel(act) 1]);
+  D2 = fit(model,ir,K,gr); F2 = accumarray(gr,a(ir) .* f(min(D2,[],2),ir),[numel(act) 1]);
 
   on = accumarray(gr,wv ~= 0,[numel(act) 1]) > 0 & F2 < F(act) - 1e-9;
   Q(act(on)) = Q2(on); F(act(on)) = F2(on); D(r(on(gr)),:) = D2(on(gr),:);
@@ -293,7 +294,7 @@ nq = size(pr,1); a = model.a; cap = model.cap*k;
 [~,zo] = sort(z); rp = [0; cumsum(accumarray(z,1,[numel(H) 1]))]; rl = [pr(:,1); pr(:,2)];
 len = rp(rl+1) - rp(rl); i = zo((1:sum(len)).' + repelem(rp(rl) - cumsum([0; len(1:end-1)]),len,1));
 g = repelem([1:nq 1:nq].',len,1); qa = H(pr(:,1)); qb = H(pr(:,2));
-fid = @(q) accumarray(g,a(i) .* model.f(min(fit(model,i,copies(model,q,cap),g),[],2),k),[nq 1]);
+fid = @(q) accumarray(g,a(i) .* model.f(min(fit(model,i,copies(model,q,cap),g),[],2),k,i),[nq 1]);
 F2 = [fid(qa) fid(qb)];
 if better, sw = F2(:,2) < F2(:,1); else, ar = accumarray(z,a,[numel(H) 1]); sw = ar(pr(:,2)) > ar(pr(:,1)); end
 q0 = qa; q0(sw) = qb(sw); [qr,Fr] = refit(model,i,g,q0,k);
@@ -309,7 +310,7 @@ function [U,D] = unary2(model,z,H,k)
 % degree k and the plane is inclined by 25 degree or more to the section, the cost of twin m changes
 % by -vote a_i (N_twin - N_host) / (1 + N_twin + N_host)
 
-n = numel(z); D = misfit(model,1:n,H(z)); U = model.a .* model.f2(D,k);
+n = numel(z); D = misfit(model,1:n,H(z)); U = model.a .* model.f2(D,k,1:n);
 if model.vote == 0 || size(D,2) == 1, return; end
 s = sqrt(median(model.a)); c = model.cen; free = model.freeZone*k; cap = model.twinCap*k;
 nb = rangesearch(c,c,15*s); i = repelem((1:n).',cellfun(@numel,nb)); j = [nb{:}].';
@@ -331,8 +332,8 @@ function mg = margins(model,z,H,lab,k)
 % reliability is calibrated with the step 2 cap for both margins of step 1
 model.cap = model.twinCap;
 model.f = model.f2;
-n = numel(z); a = model.a; P = model.pairs; w = model.lambda * model.len; f = @(d) model.f(d,k);
-fi = a .* f(min(misfit(model,1:n,H(z)),[],2)); in = z(P(:,1)) == z(P(:,2)); o = find(~in);
+n = numel(z); a = model.a; P = model.pairs; w = model.lambda * model.len; f = @(d,i) model.f(d,k,i);
+fi = a .* f(min(misfit(model,1:n,H(z)),[],2),1:n); in = z(P(:,1)) == z(P(:,2)); o = find(~in);
 
 % step 1: a child alone into its best neighbouring region, bounded by its boundary inside its region
 Ls = accumarray([P(in,1); P(in,2)],[w(in); w(in)],[n 1]);
@@ -340,7 +341,7 @@ mg.move = Ls - fi;
 mg.boundary = inf(n,1);
 if ~isempty(o)
   [cr,~,ic] = unique([P(o,1) z(P(o,2)); P(o,2) z(P(o,1))],'rows'); Lc = accumarray(ic,[w(o); w(o)]);
-  dE = a(cr(:,1)) .* f(min(misfit(model,cr(:,1),H(cr(:,2))),[],2)) - fi(cr(:,1)) + Ls(cr(:,1)) - Lc;
+  dE = a(cr(:,1)) .* f(min(misfit(model,cr(:,1),H(cr(:,2))),[],2),cr(:,1)) - fi(cr(:,1)) + Ls(cr(:,1)) - Lc;
   mg.move = min(mg.move,accumarray(cr(:,1),dE,[n 1],@min,inf));
 
   % step 1: two neighbouring regions joined, per length of their boundary, the lowest a child borders

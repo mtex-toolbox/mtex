@@ -89,7 +89,7 @@ if alpha > 0 && any(ok)
   D = smoothInChild(reshape(D,[sz nm]),c,rho);
   D = reshape(D,[],nm);
   has = ~isnan(D(P,1));
-  u0(has,:) = u0(has,:) + alpha * (model.f2(D(P(has),:),k) - model.f2(S.D2(cp(has),:),k));
+  u0(has,:) = u0(has,:) + alpha * (model.f2(D(P(has),:),k,cp(has)) - model.f2(S.D2(cp(has),:),k,cp(has)));
 end
 
 % edges of the pixel graph and the prices shared by equal stencil steps between the same children
