@@ -18,8 +18,8 @@ function [pm,info] = minimizePixels(job,model,z,lab,S,k,varargin)
 % plane m, through the cut metric of the stencil (Boykov and Kolmogorov 2003), and off the trace
 % half that next to a core of twin m, as in step 2; two twins cost twinBoundaryCost(2).
 %
-% Minimised by expansion moves, one minimal cut (Boykov-Kolmogorov) over all families per member, a
-% move kept per family where E falls; a move to a member is tried again only on the families whose
+% Minimised by expansion moves, a minimal cut (Boykov-Kolmogorov) per family and member, the move
+% kept where E of the family falls; a move to a member is tried again only on the families whose
 % pixels changed since their last move to it, the others would give the same cut. Then once more
 % with the support taken from the members carried by a tenth of the pixels of a child or more and
 % the cores from the member most of its pixels carry (pixelRounds).
@@ -99,8 +99,8 @@ i2 = model.pairs(S.e,1); j2 = model.pairs(S.e,2);
 W = corePrices(lab);
 nt = nm - 1; code = (2*nt + 1) * ~eye(nm); code(1,2:nm) = 1:nt; code(2:nm,1) = nt + (1:nt);
 
-% expansion moves on all families at once, kept per family; a move to al is tried again only on the
-% families whose labels changed since their last move to al, the others would give the same cut
+% expansion moves family by family; a move to al is tried again only on the families whose labels
+% changed since their last move to al, the others would give the same cut
 L = lab(cp); nR = max(z); info.u0 = u0; info.P = P;
 info.Eb0 = accumarray(re,price(L(ei),L(ej),edgeType),[nR 1]); info.Eu0 = accumarray(rp,u0(sub2ind([np nm],(1:np).',L)),[nR 1]);
 boundary = info.Eb0;
@@ -127,19 +127,9 @@ for rd = 1:rounds
         fam = fam & lower < Ecur - 1e-9;
       end
       if ~any(fam), continue; end
-      pp = find(fam(rp)); ee = find(fam(re));
-      m = numel(pp); map = zeros(np,1); map(pp) = 1:m; ii = map(ei(ee)); jj = map(ej(ee));
-      li = L(ei(ee)); lj = L(ej(ee)); t = edgeType(ee);
-      Aq = price(li,lj,t); B = price(li,al,t); C = price(al,lj,t);
-      q = u(pp,al) - unary(pp) + accumarray(ii,C - Aq,[m 1]) - accumarray(jj,C,[m 1]);
-      move = expansionCut(q,ii,jj,max(B + C - Aq,0));
-      info.cuts(rd) = info.cuts(rd) + 1; info.nodes = info.nodes + m;
-      new = L(pp); new(move) = al;
-      Enew = accumarray(rp(pp),u(sub2ind([np nm],pp,new)),[nR 1]) + ...
-        accumarray(re(ee),price(new(ii),new(jj),t),[nR 1]);
-      better = fam & Enew < Ecur - 1e-9;
+      [mv,better,Enew] = expansionMove(al,fam,L,unary,u,rp,re,ei,ej,edgeType,W,code,Ecur);
+      info.cuts(rd) = info.cuts(rd) + 1; info.nodes = info.nodes + nnz(fam(rp));
       if any(better)
-        mv = pp(move & better(rp(pp)));
         L(mv) = al; unary(mv) = u(mv,al);
         Ecur(better) = Enew(better); changed = true;
         stamp(better) = clock; info.moves(rd) = info.moves(rd) + nnz(better);
