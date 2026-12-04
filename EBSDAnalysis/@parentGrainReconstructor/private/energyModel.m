@@ -104,12 +104,20 @@ model.planes = normalize(t.axis);
 e = find(model.pairs(:,1) <= model.nChild & model.pairs(:,2) > model.nChild);
 d = min(misfit(model,model.pairs(e,1),model.oriParent(model.pairs(e,2) - model.nChild)),[],2);
 model.len(e) = model.len(e) .* (1 + 4 * max(0,1 - d/model.cap));
+% prototype: retained grains that no neighbouring child fits within the cap pay no misfit (retainedFree)
+model.w = ones(numel(model.id),1);
+if check_option(varargin,'retainedFree')
+  dR = accumarray(model.pairs(e,2) - model.nChild,d,[numel(model.oriParent) 1],@min,inf);
+  model.w(model.nChild + find(dR >= model.cap)) = 0;
+end
 
 sigma = 2*degree;
 % a retained parent grain pays its misfit without free zone and cap
 isC = @(i) i(:) <= model.nChild;
 f = @(d,k,cap,i) min((max(d - model.freeZone*k*isC(i),0)/(sigma*k)).^2, ((cap - model.freeZone)/sigma)^2 ./ isC(i));
-model.f = @(d,k,i) f(d,k,model.cap,i); model.f2 = @(d,k,i) f(d,k,model.twinCap,i);
+% prototype: retainedCap caps the misfit of a retained grain in E1 at retainedCap k
+rc = get_option(varargin,'retainedCap',inf);
+model.f = @(d,k,i) min(f(d,k,model.cap,i),(rc/sigma)^2) .* model.w(i(:)); model.f2 = @(d,k,i) f(d,k,model.twinCap,i) .* model.w(i(:));
 model.dist = @(i,Q) dist(model,i,Q);
 model.misfit = @(i,H) misfit(model,i,H);
 model.copies = @(H,cap) copies(model,H,cap);
