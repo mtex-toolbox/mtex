@@ -15,10 +15,10 @@ function [pm,info] = minimizePixels(job,model,z,lab,S,k,varargin)
 % Neighbours are the pixels within pixelStencil steps in both directions (16 offsets for 3).
 % The boundary between the host and twin m costs, per unit of length,
 % twinBoundaryCost(2) sqrt(e^2 cos^2 phi + sin^2 phi), phi its angle to the trace of plane m, through
-% the cut metric of the stencil (Boykov and Kolmogorov 2003), with e = pixelTrace inside a child and
-% e = twinBoundaryCost(1) / twinBoundaryCost(2) between two children, there with the length measured
-% on the pixels scaled to the length of their common boundary; off the trace of their boundary in
-% step 2 it costs half next to a core of twin m, as in step 2; two twins cost twinBoundaryCost(2).
+% the cut metric of the stencil (Boykov and Kolmogorov 2003), e = pixelTrace, between two children
+% with the length measured on the pixels scaled to the length of their common boundary; off the
+% trace of their boundary in step 2 it costs half next to a core of twin m, as in step 2; two twins
+% cost twinBoundaryCost(2).
 %
 % Minimised by expansion moves, a minimal cut (Boykov-Kolmogorov) per family and member, the move
 % kept where E of the family falls; a move to a member is tried again only on the families whose
@@ -248,10 +248,9 @@ if nx > 1
 end
 angleId = mod(round(trace/degree),180) + 1;
 inclined = hypot(v.x,v.y) >= sin(25*degree);
-% the weights inside a child and between two children
-wAn = zeros(180,size(offset,1),2); epsB = model.twinCost(1) / model.twinCost(2);
+wAn = zeros(180,size(offset,1));
 for t = reshape(unique(angleId(inclined)),1,[])
-  wAn(t,:,1) = cutWeights(offset,(t-1)*degree,epsT); wAn(t,:,2) = cutWeights(offset,(t-1)*degree,epsB);
+  wAn(t,:) = cutWeights(offset,(t-1)*degree,epsT);
 end
 family = z(prices.children(:,1)); nt = numel(model.planes);
 prices.hostTwin = zeros(nTypes,nt,'single');
@@ -259,7 +258,7 @@ prices.on = false(nTypes,nt);
 for t = 1:nt
   w = wIso(q);
   use = inclined(family,t);
-  w(use) = wAn(sub2ind(size(wAn),angleId(family(use),t),q(use),2 - inside(use)));
+  w(use) = wAn(sub2ind(size(wAn),angleId(family(use),t),q(use)));
   prices.on(~inside,t) = S.on(b(~inside),t);
   prices.hostTwin(:,t) = w .* cal .* model.twinCost(2);
 end

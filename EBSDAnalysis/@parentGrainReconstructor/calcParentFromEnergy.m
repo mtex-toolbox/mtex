@@ -77,9 +77,8 @@ function job = calcParentFromEnergy(job,varargin)
 % (averaged over its child within pixelRadius), plus pixelSupport where neither its child nor a
 % neighbouring child of the family carries that member. The boundary between host and twin m costs
 % twinBoundaryCost(2) sqrt(e^2 cos^2 phi + sin^2 phi) per unit length, phi its angle to the trace of
-% plane m, through the cut metric of a stencil of pixelStencil steps, with e = pixelTrace inside a
-% child grain and e = twinBoundaryCost(1) / twinBoundaryCost(2) between two child grains, so that a
-% step across the trace pays wherever it lies. A boundary can
+% plane m, through the cut metric of a stencil of pixelStencil steps, e = pixelTrace, inside a child
+% grain and between two child grains alike, so that a step across the trace pays wherever it lies. A boundary can
 % so run straight along the trace through child grains that hold laths of both host and twin. The
 % child grains and job.grains stay as they are; calcParentEBSD gives every pixel the parent
 % orientation of its own member. The pixels of the retained parent grains take part at the cost of
@@ -130,7 +129,7 @@ function job = calcParentFromEnergy(job,varargin)
 %  lamellaVote      - weight of the lamella vote (default 1, 0 for none)
 %  lamellaMove      - the moves of whole lamellae at the end of step 2 (default true)
 %  pixelSupport     - with pixel, price per pixel of a member that no near child carries (default 0.5)
-%  pixelTrace       - with pixel, the price along the trace inside a child grain (default 1/8)
+%  pixelTrace       - with pixel, the price along the trace of a host-twin boundary (default 1/8)
 %  pixelStencil, pixelRadius, pixelMisfit, pixelRounds - (default 3, 2, 1, 2)
 %
 % Flags
