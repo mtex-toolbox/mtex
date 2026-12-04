@@ -196,26 +196,31 @@ end
     % greedy colouring of the floods, the largest first
     np = numel(Hp); [p,o] = sort(p); S = S(o); dS = dS(o);
     bnd = [0; cumsum(accumarray(p,1,[np 1]))]; [~,big] = sort(diff(bnd),'descend');
-    col = zeros(np,1); claim = false(n,0);
+    col = zeros(np,1); claim = false(n,1); nc = 0;
     for q = big.'
       Sq = S(bnd(q)+1:bnd(q+1));
-      c = find(~any(claim(Sq,:),1),1);
-      if isempty(c), c = size(claim,2) + 1; claim(:,c) = false; end
+      c = find(~any(claim(Sq,1:nc),1),1);
+      if isempty(c), nc = nc + 1; c = nc; end
+      if c > size(claim,2), claim(:,2*c) = false; end
       col(q) = c; claim([Sq; nbr(ranges(Sq))],c) = true;
     end
 
+    % the floods of one colour after another, pl their proposals numbered within the colour
     R = numel(Q); Q = [Q; Hp];
+    [cp,o] = sort(col(p)); S = S(o); p = p(o); dS = dS(o);
+    cb = [0; cumsum(accumarray(cp,1,[max(col) 1]))]; loc = zeros(n,1);
     for c = 1:max(col)
-      in = col(p) == c; Sc = S(in); pc = p(in); m = numel(Sc); sw0 = a(Sc) .* f(dS(in));
+      in = cb(c)+1:cb(c+1); Sc = S(in); pc = p(in); m = numel(Sc); sw0 = a(Sc) .* f(dS(in));
+      [~,~,pl] = unique(pc); npc = max([pl; 0]);
       E = unique(eid(ranges(Sc))); Pe = P(E,:); we = w(E);
-      loc = zeros(n,1); loc(Sc) = 1:m; li = loc(Pe(:,1)); lj = loc(Pe(:,2));
+      loc(Sc) = 1:m; li = loc(Pe(:,1)); lj = loc(Pe(:,2)); loc(Sc) = 0;
       A = we .* (z(Pe(:,1)) ~= z(Pe(:,2)));
       oi = li & ~lj; oj = lj & ~li; bo = li & lj;
       acc = @(l,v,n) accumarray(l(:),v(:),[n 1]);
       delta = sw0 - u(Sc) + acc(li(oi),we(oi)-A(oi),m) + acc(lj(oj),we(oj)-A(oj),m);
 
       % the most a proposal can save is its unary gain and the old cuts within its flood
-      gain = acc(pc,max(-delta,0),np) + acc(pc(li(bo)),A(bo),np);
+      gain = acc(pl,max(-delta,0),npc) + acc(pl(li(bo)),A(bo),npc);
       if ~any(gain > 1e-6), continue; end
       q = delta + acc(li(bo),we(bo)-A(bo),m) - acc(lj(bo),we(bo),m);
       T = expansionCut(q,li(bo),lj(bo),2*we(bo)-A(bo));
@@ -223,8 +228,8 @@ end
       % an interior edge is cut when exactly one end moves
       iMoves = T(li(bo)); jMoves = T(lj(bo));
       change = we(bo) .* xor(iMoves,jMoves) - A(bo) .* (iMoves | jMoves);
-      dE = acc(pc(T),delta(T),np) + acc(pc(li(bo)),change,np);
-      ok = T & dE(pc) < -1e-6;
+      dE = acc(pl(T),delta(T),npc) + acc(pl(li(bo)),change,npc);
+      ok = T & dE(pl) < -1e-6;
       z(Sc(ok)) = R + pc(ok); u(Sc(ok)) = sw0(ok);
     end
   end
