@@ -13,10 +13,13 @@ function job = calcParentFromEnergy(job,varargin)
 %   f_k(d) = min((max(d - freeZone k,0) / (2 degree k))^2, ((cap - freeZone) / 2 degree)^2)
 %
 % Retained parent grains take part as grains whose only candidate parent orientation is their own:
-% their misfit d_i is the angle to the nearest member of the host, priced by f_k without its cap in
-% both steps so that a retained grain stays on the member of its own orientation, and the boundary
-% between a child and a retained grain counts in L like any other, so that the children next to a
-% retained grain join its family and its member where they fit it. They keep their orientation and only take a family and a member.
+% their misfit d_i is the angle to the nearest member of the host, priced by f_k without its free
+% zone and its cap in both steps, since it is measured and not inferred through the OR, so that a
+% retained grain stays on the member of its own orientation. The boundary between a child and a
+% retained grain counts in L up to five times, by 1 + 4 max(0, 1 - d/cap) with d the misfit of the
+% child to the retained grain under the OR, so that the children next to a retained grain join its
+% family and its member where they fit it. They keep their orientation and only take a family and
+% a member.
 %
 % The boundary cost lambda is 8, or 0.11 D / h from the mean equivalent circle diameter D of the
 % parent grains including their twins, with h^2 the area of one pixel.

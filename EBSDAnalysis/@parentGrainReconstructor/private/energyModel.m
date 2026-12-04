@@ -99,8 +99,16 @@ same = reshape(max(abs(dot_outer(reshape(inv(t) .* t.',[],1),R)),[],2),numel(t),
 model.members = orientation([quaternion.id, t],job.csParent,job.csParent);
 model.planes = normalize(t.axis);
 
+% a boundary between a child and a retained grain counts up to five times, as the child fits the
+% retained grain under the OR, falling linearly to once at the cap
+e = find(model.pairs(:,1) <= model.nChild & model.pairs(:,2) > model.nChild);
+d = min(misfit(model,model.pairs(e,1),model.oriParent(model.pairs(e,2) - model.nChild)),[],2);
+model.len(e) = model.len(e) .* (1 + 4 * max(0,1 - d/model.cap));
+
 sigma = 2*degree;
-f = @(d,k,cap,i) min((max(d - model.freeZone*k,0)/(sigma*k)).^2, ((cap - model.freeZone)/sigma)^2 ./ (i(:) <= model.nChild));
+% a retained parent grain pays its misfit without free zone and cap
+isC = @(i) i(:) <= model.nChild;
+f = @(d,k,cap,i) min((max(d - model.freeZone*k*isC(i),0)/(sigma*k)).^2, ((cap - model.freeZone)/sigma)^2 ./ isC(i));
 model.f = @(d,k,i) f(d,k,model.cap,i); model.f2 = @(d,k,i) f(d,k,model.twinCap,i);
 model.dist = @(i,Q) dist(model,i,Q);
 model.misfit = @(i,H) misfit(model,i,H);
