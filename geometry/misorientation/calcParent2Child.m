@@ -145,9 +145,13 @@ k = repmat(1:length(c2c),length(S),1,length(S));
 Y = [y.a(:) y.b(:) y.c(:) y.d(:)];
 near = acos(min(abs(Y(:,1)),1)) <= acos(min(max(abs(Y * Sq.'),[],2),1)) + cap + 1e-9;
 
-% the nearest copy per variant; of variants equal up to symmetry always the first
-D = abs([m.a(:) m.b(:) m.c(:) m.d(:)] * Y(near,:).'); k = k(near);
-D = cell2mat(arrayfun(@(v) max(D(:,k == v),[],2),1:length(c2c),'UniformOutput',false));
+% the nearest copy per variant, in blocks that stay in the cache; of variants equal up to symmetry
+% always the first
+mq = [m.a(:) m.b(:) m.c(:) m.d(:)]; Y = Y(near,:); k = k(near); D = zeros(size(mq,1),length(c2c));
+for b = 1:2000:size(mq,1)
+  r = b:min(b+1999,size(mq,1)); X = abs(mq(r,:) * Y.');
+  for v = 1:length(c2c), D(r,v) = max(X(:,k == v),[],2); end
+end
 d = max(D,[],2); [~,variant] = max(D >= d - 1e-12,[],2); omega = 2*acos(min(d,1));
 
 end
