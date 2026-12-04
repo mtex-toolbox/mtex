@@ -24,6 +24,11 @@ function [pm,info] = minimizePixels(job,model,z,lab,S,k,varargin)
 % with the support taken from the members carried by a tenth of the pixels of a child or more and
 % the cores from the member most of its pixels carry (pixelRounds).
 %
+% Last, a twin island, a connected set of pixels on one twin that touches neither another family nor
+% a retained parent grain on its member, costs pixelIsland lambda s, s the square root of the median
+% child area: one by one, an island goes to the member most of its neighbours carry where E_px rises
+% by less.
+%
 % Input
 %  job   - @parentGrainReconstructor
 %  model - energyModel
@@ -47,6 +52,7 @@ function [pm,info] = minimizePixels(job,model,z,lab,S,k,varargin)
 %  pixelRadius  - (default 2)
 %  pixelStencil - (default 3)
 %  pixelTrace   - (default 1/8)
+%  pixelIsland  - (default 2)
 %
 % References
 %
@@ -61,6 +67,7 @@ alpha = get_option(varargin,'pixelMisfit',1);
 rho = get_option(varargin,'pixelRadius',2);
 R = get_option(varargin,'pixelStencil',3);
 epsT = get_option(varargin,'pixelTrace',1/8);
+gamma = get_option(varargin,'pixelIsland',2) * model.twinCost(2) * sqrt(median(model.a(1:model.nChild)));
 n = numel(z); nm = numel(model.members); a = model.a;
 
 % the grid: child of every pixel, 0 none
@@ -145,6 +152,31 @@ for rd = 1:rounds
   [~,maj] = max(Wc,[],2); maj(e0) = lab(e0);
   W = corePrices(maj);
   boundary = accumarray(re,price(L(ei),L(ej),edgeType),[nR 1]);
+end
+
+% twin islands: connected pixels on one twin, touching no other family and no retained grain on that twin
+t = L(ei) == L(ej) & L(ei) > 1; cc = conncomp(graph(ei(t),ej(t),[],np)).'; cc(L == 1) = 0;
+s = gid > 0 & reshape(eg.phaseId,sz) == job.parentPhaseId; N = c;
+N(s) = loc(job.grains.id(job.mergeId(job.grainsPrior.id2ind(gid(s))))+1); N(N > 0 & c == 0 & N <= model.nChild) = 0;
+[py,px] = ind2sub(sz,P); out = false(np,1);
+for d = [0 1; 0 -1; 1 0; -1 0].'
+  y = py + d(1); x = px + d(2); v = find(y >= 1 & y <= sz(1) & x >= 1 & x <= sz(2));
+  nb = N(sub2ind(sz,y(v),x(v))); h = nb > 0; v = v(h); nb = nb(h);
+  out(v) = out(v) | z(nb) ~= rp(v) | (nb > model.nChild & lab(nb) == L(v));
+end
+first = [0; cumsum(accumarray(cc + 1,1))]; anchored = accumarray(cc + 1,out) > 0 | diff(first) == 0;
+[ix,o] = sort([ei; ej]); eid = [1:numel(ei) 1:numel(ei)].'; eid = eid(o); ptr = [0; cumsum(accumarray(ix,1,[np 1]))];
+[~,o] = sort(cc); inS = false(np,1);
+for k = reshape(find(~anchored(2:end)),1,[])
+  S = o(first(k+1)+1:first(k+2)); inS(S) = true; cnt = ptr(S+1) - ptr(S);
+  e = unique(eid(repelem(ptr(S),cnt) + (1:sum(cnt)).' - repelem(cumsum([0; cnt(1:end-1)]),cnt)));
+  ia = inS(ei(e)); ib = inS(ej(e));
+  m0 = mode([L([ej(e(ia & ~ib)); ei(e(ib & ~ia))]); 1]);
+  li = L(ei(e)); lj = L(ej(e)); li(ia) = m0; lj(ib) = m0;
+  dE = sum(u(sub2ind([np nm],S,repmat(m0,size(S)))) - u(sub2ind([np nm],S,L(S)))) + ...
+    sum(price(li,lj,edgeType(e)) - price(L(ei(e)),L(ej(e)),edgeType(e)));
+  if dE < gamma, L(S) = m0; end
+  inS(S) = false;
 end
 
 pmGrid = zeros(sz); pmGrid(P) = L;
