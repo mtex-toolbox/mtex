@@ -33,7 +33,9 @@ function job = calcParentFromEnergy(job,varargin)
 % again, from the hosts proposed in the first pass, until k moves by less than 0.03, at most four
 % times. A pass that measures a larger k, or none, bounds k from below, one that measures a smaller
 % k from above, and a measured k outside these bounds is replaced by their midpoint. If none can be
-% measured and no pass bounds k from above, the current scale is kept.
+% measured and no pass bounds k from above, the current scale is kept. A k measured further on in
+% the direction of the last move, by more than that move, ends the loop at the current scale where
+% the product of the two moves exceeds 0.02, the roughness of the measure: the iteration diverges.
 %
 % With a twin, every child grain then takes a member of its family, the host or one of its twins,
 % by minimising
@@ -163,6 +165,8 @@ while ~check_option(varargin,'scale') && numel(k) < 5 && ...
   if ~(g < k(end)), kLo = k(end); else, kHi = k(end); end
   if isnan(g) && isinf(kHi), break; end
   if ~(g >= kLo && g <= kHi && g > 0), g = (kLo + kHi)/2; end
+  % a move on in the direction of the last one and larger than it diverges
+  if numel(k) > 1 && (g - k(end)) * diff(k(end-1:end)) > max(diff(k(end-1:end))^2, 0.02), break; end
   k(end+1) = g; %#ok<AGROW>
   p = numel(k);
   [z,H] = minimizeFamilies(model,k(end),start,props,@(x) pC.show(lo(p) + w(p)*x));
