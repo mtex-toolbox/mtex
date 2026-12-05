@@ -130,10 +130,10 @@ function job = calcParentFromEnergy(job,varargin)
 %  lamellaMove      - the moves of whole lamellae at the end of step 2 (default true)
 %  pixelSupport     - with pixel, price per pixel of a member that no near child carries (default 0.5)
 %  pixelTrace       - with pixel, the price along the trace of a host-twin boundary (default 1/8)
-%  pixelStencil, pixelRadius, pixelMisfit, pixelRounds - (default 3, 2, 1, 2)
+%  pixelStencil, pixelRadius, pixelMisfit, pixelRounds - (default 3 or 4 on a hexagonal grid, 2, 1, 2)
 %
 % Flags
-%  pixel - step 2 refined at pixel level (needs a twin and EBSD on a square grid)
+%  pixel - step 2 refined at pixel level (needs a twin and EBSD on a square or hexagonal grid)
 %
 % See also
 % parentGrainReconstructor.mergeSimilar parentGrainReconstructor.calcEnergyReliability
@@ -142,8 +142,8 @@ function job = calcParentFromEnergy(job,varargin)
 
 twin = get_option(varargin,'twin',[]);
 if check_option(varargin,'pixel')
-  assert(~isempty(twin) && length(job.ebsdPrior.unitCell) == 4,...
-    'Pixel reconstruction needs a twin and a square EBSD grid.');
+  assert(~isempty(twin) && any(length(job.ebsdPrior.unitCell) == [4 6]),...
+    'Pixel reconstruction needs a twin and EBSD on a square or hexagonal grid.');
 end
 model = energyModel(job,varargin{:});
 start = (1:numel(model.a)).';

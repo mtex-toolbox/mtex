@@ -12,7 +12,8 @@ function [pm,info] = minimizePixels(job,model,z,lab,S,k,varargin)
 % child nor a neighbouring child of its family carries costs pixelSupport more per pixel.
 % The pixels of a retained parent grain are pixels of the graph too, at the cost of their grain per
 % pixel, which keeps them on its member.
-% Neighbours are the pixels within pixelStencil steps in both directions (16 offsets for 3).
+% Neighbours are the pixels within pixelStencil steps of the square or hexagonal lattice (16 offsets
+% for 3 on the square, 18 for 4 on the hexagonal lattice).
 % The boundary between the host and twin m costs, per unit of length,
 % twinBoundaryCost(2) sqrt(e^2 cos^2 phi + sin^2 phi), phi its angle to the trace of plane m, through
 % the cut metric of the stencil (Boykov and Kolmogorov 2003), e = pixelTrace, between two children
@@ -42,18 +43,18 @@ function [pm,info] = minimizePixels(job,model,z,lab,S,k,varargin)
 %
 % Output
 %  pm    - member of every pixel of job.ebsdPrior, 0 off the grains of the families
-%  info  - the grid (c, child or retained grain per pixel), the pixel members on it (member), the
-%          child of every pixel of job.ebsdPrior (child, 0 none), per round the families whose move
-%          was kept (moves) and the cuts (cuts); for checks the pixels of the grid in the children
-%          (P), their unary (u0) and per family the unary and boundary energy of the members of the
-%          children (Eu0, Eb0)
+%  info  - the grid in lattice coordinates (c, child or retained grain per pixel), the pixel members
+%          on it (member), the child of every pixel of job.ebsdPrior (child, 0 none), per round the
+%          families whose move was kept (moves) and the cuts (cuts); for checks the pixels of the
+%          grid in the children (P), their unary (u0) and per family the unary and boundary energy
+%          of the members of the children (Eu0, Eb0)
 %
 % Options
 %  pixelSupport - price per pixel of a member without support (default 0.5)
 %  pixelRounds  - (default 2)
 %  pixelMisfit  - alpha (default 1)
 %  pixelRadius  - (default 2)
-%  pixelStencil - (default 3)
+%  pixelStencil - (default 3, on a hexagonal grid 4)
 %  pixelTrace   - (default 1/8)
 %  pixelIsland  - (default 2)
 %
@@ -68,22 +69,24 @@ soft = get_option(varargin,'pixelSupport',0.5);
 rounds = get_option(varargin,'pixelRounds',2);
 alpha = get_option(varargin,'pixelMisfit',1);
 rho = get_option(varargin,'pixelRadius',2);
-R = get_option(varargin,'pixelStencil',3);
 epsT = get_option(varargin,'pixelTrace',1/8);
 gamma = get_option(varargin,'pixelIsland',2) * model.twinCost(2) * sqrt(median(model.a(1:model.nChild)));
 n = numel(z); nm = numel(model.members); a = model.a;
 
 % the grid: child or retained parent grain of every pixel, 0 none
 [eg,newId] = gridify(job.ebsdPrior,'columnMajor');
-gid = eg.grainId; gid(isnan(gid)) = 0; sz = size(gid);
+[ax,sz,B,t0] = latticeGrid(eg); src = zeros(sz); src(ax) = 1:numel(ax);
+R = get_option(varargin,'pixelStencil',3 + isa(eg,'EBSDhex'));
+gid = zeros(sz); gid(ax) = eg.grainId; gid(isnan(gid)) = 0;
+phase = zeros(sz); phase(ax) = eg.phaseId;
 loc = zeros(max(job.grains.id)+1,1); loc(model.id+1) = 1:n;
-c = zeros(sz); s = gid > 0 & ismember(reshape(eg.phaseId,sz),[job.childPhaseId job.parentPhaseId]);
+c = zeros(sz); s = gid > 0 & ismember(phase,[job.childPhaseId job.parentPhaseId]);
 gi = job.mergeId(job.grainsPrior.id2ind(gid(s))); c(s) = loc(job.grains.id(gi)+1);
 P = find(c > 0); np = numel(P); cp = c(P); rp = z(cp);
 id = zeros(sz); id(P) = 1:np;
 
 % misfit of every pixel to the members of its family, averaged over its child within rho
-rot = eg.rotations(P); ok = ~isnan(rot.a) & cp <= model.nChild;
+rot = eg.rotations(src(P)); ok = ~isnan(rot.a) & cp <= model.nChild;
 u0 = S.U(cp,:) ./ a(cp);
 if alpha > 0 && any(ok)
   o = orientation(rot(ok),job.csChild); r = rp(ok); Pk = P(ok); d = zeros(numel(r),nm);
@@ -96,14 +99,14 @@ if alpha > 0 && any(ok)
   end
   D = nan(prod(sz),nm);
   D(Pk,:) = d;
-  D = smoothInChild(reshape(D,[sz nm]),c,rho);
+  D = smoothInChild(reshape(D,[sz nm]),c,rho,B);
   D = reshape(D,[],nm);
   has = ~isnan(D(P,1));
   u0(has,:) = u0(has,:) + alpha * (model.f2(D(P(has),:),k,cp(has)) - model.f2(S.D2(cp(has),:),k,cp(has)));
 end
 
 % edges of the pixel graph and the prices shared by equal stencil steps between the same children
-[ei,ej,edgeType,prices] = pixelEdges(eg,id,cp,z,model,S,R,epsT);
+[ei,ej,edgeType,prices,steps] = pixelEdges(B,t0,id,cp,z,model,S,R,epsT);
 [re,o] = sort(rp(ei)); ei = ei(o); ej = ej(o); edgeType = edgeType(o);
 i2 = model.pairs(S.e,1); j2 = model.pairs(S.e,2);
 W = corePrices(lab);
@@ -157,10 +160,10 @@ for rd = 1:rounds
   boundary = accumarray(re,price(L(ei),L(ej),edgeType),[nR 1]);
 end
 
-% twin islands: 4-connected pixels on one twin, touching no other family and no retained grain on that twin
+% twin islands: connected pixels on one twin, touching no other family and no retained grain on that twin
 [py,px] = ind2sub(sz,P); out = cp > model.nChild; I = []; J = [];
-for d = [0 1; 0 -1; 1 0; -1 0].'
-  y = py + d(1); x = px + d(2); v = find(y >= 1 & y <= sz(1) & x >= 1 & x <= sz(2)); g = sub2ind(sz,y(v),x(v));
+for d = [steps; -steps].'
+  y = py + d(2); x = px + d(1); v = find(y >= 1 & y <= sz(1) & x >= 1 & x <= sz(2)); g = sub2ind(sz,y(v),x(v));
   q = id(g); h = q > 0 & L(v) > 1; h(h) = L(v(h)) == L(q(h)) & rp(v(h)) == rp(q(h)); I = [I; v(h)]; J = [J; q(h)]; %#ok<AGROW>
   nb = c(g); h = nb > 0; out(v(h)) = out(v(h)) | z(nb(h)) ~= rp(v(h));
 end
@@ -181,9 +184,9 @@ for k = reshape(find(~anchored(2:end)),1,[])
 end
 
 pmGrid = zeros(sz); pmGrid(P) = L;
-pm = pmGrid(newId(:));
+pm = pmGrid(ax(newId(:)));
 info.c = c; info.member = pmGrid; info.np = np; info.edges = numel(ei);
-info.child = c(newId(:));
+info.child = c(ax(newId(:)));
 
   function W = corePrices(members)
     % the price of every edge type, the columns of code(li,lj): none, host to twin, twin to host, twin to twin
@@ -199,13 +202,15 @@ info.child = c(newId(:));
 
 end
 
-function [ei,ej,edgeType,prices] = pixelEdges(eg,id,cp,z,model,S,R,epsT)
-% an edge type is one stencil offset and one ordered pair of children
+function [ei,ej,edgeType,prices,steps] = pixelEdges(B,t0,id,cp,z,model,S,R,epsT)
+% an edge type is one stencil offset and one ordered pair of children, steps the offsets to the nearest neighbours
 
+% primitive offsets within R steps, on the hexagonal lattice also along its third axis
 [ox,oy] = meshgrid(0:R,-R:R);
-use = (ox > 0 | oy > 0) & gcd(ox,oy) == 1;
-offset = [ox(use) oy(use)];
-wIso = cutWeights(offset,0,1);
+use = (ox > 0 | oy > 0) & gcd(ox,oy) == 1 & abs(ox + sign(B(2,1))*oy) <= R;
+offset = [ox(use) oy(use)]; E = offset * B; A = abs(det(B));
+steps = offset(abs(vecnorm(E,2,2) - norm(B(1,:))) < 1e-6,:);
+wIso = A * cutWeights(E,0,1);
 
 % pairs within a family in both directions, including each child with itself
 n = numel(z); child = (1:n).'; pairs = model.pairs(S.e,:);
@@ -241,16 +246,12 @@ cal(~inside) = model.len(S.e(b(~inside))) ./ max(pixLen(b(~inside)),eps);
 
 % trace discounts apply within children and on measured inter-child boundaries
 v = S.H(:) * model.planes;
-trace = mod(atan2(v.x,-v.y),pi);
-if nx > 1
-  xDir = eg.d2;
-  trace = trace - atan2(xDir.y,xDir.x);
-end
+trace = mod(atan2(v.x,-v.y),pi) - t0;
 angleId = mod(round(trace/degree),180) + 1;
 inclined = hypot(v.x,v.y) >= sin(25*degree);
 wAn = zeros(180,size(offset,1));
 for t = reshape(unique(angleId(inclined)),1,[])
-  wAn(t,:) = cutWeights(offset,(t-1)*degree,epsT);
+  wAn(t,:) = A * cutWeights(E,(t-1)*degree,epsT);
 end
 family = z(prices.children(:,1)); nt = numel(model.planes);
 prices.hostTwin = zeros(nTypes,nt,'single');
@@ -265,13 +266,13 @@ end
 prices.twinTwin = model.twinCost(2) * wIso(q) .* cal;
 end
 
-function D = smoothInChild(D,c,rho)
-% the mean of D over the pixels of the same child within the radius rho that carry a value
+function D = smoothInChild(D,c,rho,B)
+% the mean of D over the pixels of the same child within rho steps of the lattice B that carry a value
 
-[sy,sx,nm] = size(D); acc = zeros(size(D)); cnt = zeros(sy,sx);
-for dy = -rho:rho
-  for dx = -rho:rho
-    if dx^2 + dy^2 > rho^2, continue; end
+[sy,sx,nm] = size(D); acc = zeros(size(D)); cnt = zeros(sy,sx); G = B * B.' / sum(B(1,:).^2);
+for dy = -2*rho:2*rho
+  for dx = -2*rho:2*rho
+    if [dx dy] * G * [dx; dy] > rho^2 + 1e-6, continue; end
     ys = max(1,1-dy):min(sy,sy-dy); xs = max(1,1-dx):min(sx,sx-dx);
     same = c(ys,xs) == c(ys+dy,xs+dx) & c(ys,xs) > 0 & ~isnan(D(ys+dy,xs+dx,1));
     for m = 1:nm
@@ -281,6 +282,21 @@ for dy = -rho:rho
   end
 end
 D = acc ./ cnt;
+
+end
+
+
+function [ax,sz,B,t0] = latticeGrid(eg)
+% the cells of the grid on an array of their lattice coordinates, and the lattice basis in units of
+% dPos turned by -t0, so that its first vector runs along the first axis
+
+[r,c] = ind2sub(size(eg),(1:length(eg)).');
+if isa(eg,'EBSDhex'), [lx,~,lz] = eg.hex2cube(r,c); else, lx = c - 1; lz = r - 1; end
+X = [lx lz ones(size(lx))] \ [eg.pos.x(:) eg.pos.y(:)];
+B = round(X(1:2,:) / eg.dPos * 1e9) / 1e9; t0 = atan2(B(1,2),B(1,1));
+B = round(B * [cos(t0) -sin(t0); sin(t0) cos(t0)] * 1e9) / 1e9;
+lx = lx - min(lx) + 1; lz = lz - min(lz) + 1;
+sz = [max(lz) max(lx)]; ax = sub2ind(sz,lz,lx);
 
 end
 
