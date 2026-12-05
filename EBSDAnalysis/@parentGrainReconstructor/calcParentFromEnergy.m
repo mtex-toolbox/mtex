@@ -65,13 +65,13 @@ function job = calcParentFromEnergy(job,varargin)
 %
 % Every child grain is transformed, as by calcParentFromVote, to the parent orientation one of its
 % own variants of the OR predicts, so that the spread of the parent orientation within a domain
-% remains visible: of the variants within twinCap k of its member the one nearest the mean parent
-% orientation of its neighbours on that member, child grains and retained parent grains weighted
-% by their common boundary, and the one nearest its member where it has no such neighbour. One
-% colour class of the neighbour graph at a time takes its variants, so that the sum of l_ij |P_i - P_j|^2
-% over these neighbours falls, until no child grain changes. Where a parent grain spreads in
-% orientation, a child so takes the variant its neighbours agree with rather than the one nearest
-% the single member of its family.
+% remains visible: of the variants within 1.5 twinCap k of its member the one at which the variants
+% of the other child grains and retained parent grains of its family around it lie densest, all
+% turned back to the host. A grain within 3 s, s = 4 sqrt(median child area), counts by its area
+% times a Gaussian of width s of its distance, each of its variants by a Gaussian of 4 degree of its
+% angle. Where a parent grain spreads in orientation, a child so takes the variant the child grains
+% around it agree with rather than the one nearest the single member of its family, and the one
+% nearest its member where no grain of its family lies near.
 % <parentGrainReconstructor.mergeSimilar.html mergeSimilar> merges them into domains.
 %
 % With the flag pixel, step 2 is then refined pixel by pixel: every pixel of the child grains of a
@@ -88,7 +88,7 @@ function job = calcParentFromEnergy(job,varargin)
 % so run straight along the trace through child grains that hold laths of both host and twin. The
 % child grains and job.grains stay as they are. calcParentEBSD gives every pixel the host of its family
 % as the child grains around it see it, turned to the pixel's own member: the parents of the grains of
-% the family turned back to the host, averaged in a Gaussian of width 4 sqrt(median child area), so
+% the family turned back to the host, averaged with the same weights by area and distance, so
 % that the pixels follow the parent where it spreads within a family. The pixels of the retained
 % parent grains take part at the cost of their grain, which keeps them on its member, so that the
 % boundary between a child and a retained grain costs what it costs in step 2. Minimised by
@@ -198,8 +198,8 @@ end
 grainMember = sub2ind(size(members),z,member);
 ori = reshape(members(grainMember),[],1);
 
-% every child grain to its candidate parent nearest its member and its neighbours on that member
-P = localParents(model,z,member,ori,k(end));
+% every child grain to its candidate parent where those of its family around it lie densest
+[P,W] = localParents(model,z,member,ori,k(end));
 
 if check_option(varargin,'pixel')
   [pm,info] = minimizePixels(job,model,z,member,S2,k(end),varargin{:});
@@ -209,13 +209,10 @@ if check_option(varargin,'pixel')
   pixelMember = sub2ind(size(members),family(use),pm(use));
   parent = orientation(quaternion.nan(numel(pm),1),job.csParent);
   % the host of every grain turned back from its parent, averaged over the grains of its family
-  % within a Gaussian of width 4 sqrt(median child area) weighted by area
-  M = model.members(:); g = job.grains(node); a = g.area; xy = [g.centroid.x g.centroid.y];
-  q = quaternion(project2FundamentalRegion(P,ori) .* inv(M(member)));
-  q = q .* sign(dot(q,quaternion(familyModel.H(z))));
-  s = 4*sqrt(median(a(1:nC))); nb = rangesearch(xy,xy,3*s);
-  i = repelem((1:numel(z)).',cellfun(@numel,nb)); j = [nb{:}].'; f = z(i) == z(j); i = i(f); j = j(f);
-  Q = sparse(i,j,a(j) .* exp(-sum((xy(i,:) - xy(j,:)).^2,2)/(2*s^2))) * [q.a q.b q.c q.d];
+  % with the weights of localParents
+  M = model.members(:);
+  q = quaternion(P .* inv(M(member))); q = q .* sign(dot(q,quaternion(familyModel.H(z))));
+  Q = W * [q.a q.b q.c q.d];
   host = orientation(normalize(quaternion(Q(:,1),Q(:,2),Q(:,3),Q(:,4))),job.csParent);
   % every pixel the local host of its child grain, turned to its own member
   parent(use) = host(info.child(use)) .* M(pm(use));
