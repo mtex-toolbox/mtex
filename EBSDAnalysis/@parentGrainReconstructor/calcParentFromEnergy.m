@@ -25,7 +25,7 @@ function job = calcParentFromEnergy(job,varargin)
 %
 % The boundary cost lambda is 0.11 D / h, with h^2 the area of one pixel and D the mean equivalent
 % circle diameter of the parent grains including their twins. Unless given, D is measured on the
-% families that step 1 finds at lambda 8, and step 1 is repeated at the lambda of that D.
+% pixels of the families that step 1 finds at lambda 8, and step 1 is repeated at its lambda.
 %
 % The scale k is the area weighted median misfit, over 1.6 degree, of the child grains of the
 % parents holding three packets or more, each with a tenth of the area; three variants where the OR
@@ -151,12 +151,10 @@ end
 sized = check_option(varargin,{'boundaryCost','parentSize'});
 if ~sized, varargin = [varargin,'boundaryCost',8]; end
 model = energyModel(job,varargin{:});
-node = job.grains.id2ind(model.id);
 pC = progressCounter(1000,'caption',' minimising the energy of the families: ',varargin{:});
 [z,H,k,props] = families(model,[],@(x) pC.show(x / (2 - sized)),varargin{:});
 if ~sized
-  fam = zeros(length(job.grains),1); fam(node) = z; a = job.grains.area;
-  varargin(end-1:end) = {'parentSize',mean(2*sqrt(nonzeros(accumarray(fam(fam > 0),a(fam > 0)))/pi))};
+  varargin(end-1:end) = {'parentSize',model.h * mean(2*sqrt(accumarray(z,model.a)/pi))};
   model = energyModel(job,varargin{:});
   [z,H,k] = families(model,props,@(x) pC.show(500 + x/2),varargin{:});
 end
@@ -164,6 +162,7 @@ pC.show(1000);
 
 % host and twins, the member holding the most area becomes the host
 [member,S2] = minimizeTwins(model,z,H,k); isChild = job.isChild; nC = model.nChild;
+node = job.grains.id2ind(model.id);
 familyModel = struct('model',model,'id',model.id,'z',z,'H',H,'member',member,'k',k,...
   'parentSize',get_option(varargin,'parentSize',[]));
 

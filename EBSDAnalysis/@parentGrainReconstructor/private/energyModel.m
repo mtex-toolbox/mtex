@@ -11,6 +11,7 @@ function model = energyModel(job,varargin)
 %  model.ori        - mean orientations of the child grains
 %  model.oriParent  - mean orientations of the retained parent grains
 %  model.a          - areas of the nodes in pixels
+%  model.h          - side of a square of one pixel's area
 %  model.cand       - their candidate parent orientations, one column per parent variant, for a
 %                     retained parent grain its own orientation in every column
 %  model.pairs      - neighbouring children as indices into model.ori
@@ -67,8 +68,8 @@ model.freeZone = get_option(varargin,'freeZone',2*degree);
 model.cap = get_option(varargin,'cap',7*degree);
 model.twinCap = get_option(varargin,'twinCap',5*degree);
 % lambda from the mean parent diameter, h the side of a square of one pixel's area
-uC = job.ebsdPrior.unitCell; h = sqrt(norm(sum(cross(uC,uC([2:end 1]))))/2);
-model.lambda = get_option(varargin,'boundaryCost',0.11 * get_option(varargin,'parentSize') / h);
+uC = job.ebsdPrior.unitCell; model.h = sqrt(norm(sum(cross(uC,uC([2:end 1]))))/2);
+model.lambda = get_option(varargin,'boundaryCost',0.11 * get_option(varargin,'parentSize') / model.h);
 model.twinCost = get_option(varargin,'twinBoundaryCost',model.lambda*[1/32 1]);
 model.traceTol = get_option(varargin,'traceTolerance',20*degree);
 model.vote = get_option(varargin,'lamellaVote',1);
