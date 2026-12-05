@@ -63,10 +63,16 @@ function job = calcParentFromEnergy(job,varargin)
 % than their own moves to it at once where E2 falls, the cores taken from the new members, so that a
 % lamella can form as a whole. The host of a family becomes the member holding the most area.
 %
-% Every child grain is transformed, as by calcParentFromVote, to the parent orientation its own
-% variant of the OR nearest its member predicts, so that the spread of the parent orientation
-% within a domain remains visible; <parentGrainReconstructor.mergeSimilar.html mergeSimilar>
-% merges them into domains.
+% Every child grain is transformed, as by calcParentFromVote, to the parent orientation one of its
+% own variants of the OR predicts, so that the spread of the parent orientation within a domain
+% remains visible: of the variants within twinCap k of its member the one nearest the mean parent
+% orientation of its neighbours on that member, child grains and retained parent grains weighted
+% by their common boundary, and the one nearest its member where it has no such neighbour. One
+% colour class of the neighbour graph at a time takes its variants, so that the sum of l_ij |P_i - P_j|^2
+% over these neighbours falls, until no child grain changes. Where a parent grain spreads in
+% orientation, a child so takes the variant its neighbours agree with rather than the one nearest
+% the single member of its family.
+% <parentGrainReconstructor.mergeSimilar.html mergeSimilar> merges them into domains.
 %
 % With the flag pixel, step 2 is then refined pixel by pixel: every pixel of the child grains of a
 % family takes a member by minimising
@@ -212,10 +218,9 @@ if check_option(varargin,'pixel')
   familyModel.pixelInfo = info;
 end
 
-% every child grain to the parent orientation of its variant nearest its member
-[~,v] = min(angle(model.cand(1:nC,:),ori(1:nC)),[],2);
-job.grains(isChild).meanOrientation = ...
-  project2FundamentalRegion(model.cand(sub2ind(size(model.cand),(1:nC).',v)),ori(1:nC));
+% every child grain to its candidate parent nearest its member and its neighbours on that member
+P = localParents(model,z,member,ori,k(end));
+job.grains(isChild).meanOrientation = P(1:nC);
 job.grains = job.grains.update;
 job.grains.prop.twinId = nan(length(job.grains),1);
 job.grains.prop.twinId(node) = twinId(grainMember);
