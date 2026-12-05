@@ -23,8 +23,9 @@ function job = calcParentFromEnergy(job,varargin)
 % taken as misindexed and pays no misfit, so that it lies as an island in the family around it.
 % They keep their orientation and only take a family and a member.
 %
-% The boundary cost lambda is 8, or 0.11 D / h from the mean equivalent circle diameter D of the
-% parent grains including their twins, with h^2 the area of one pixel.
+% The boundary cost lambda is 0.11 D / h, with h^2 the area of one pixel and D the mean equivalent
+% circle diameter of the parent grains including their twins. Unless given, D is measured on the
+% families that step 1 finds at lambda 8, and step 1 is repeated at the lambda of that D.
 %
 % The scale k is the area weighted median misfit, over 1.6 degree, of the child grains of the
 % parents holding three packets or more, each with a tenth of the area; three variants where the OR
@@ -105,6 +106,7 @@ function job = calcParentFromEnergy(job,varargin)
 %  job.familyId    - family of every grain of job.grains, 0 for the grains of no family
 %  job.familyHost  - host @orientation of every family
 %  job.familyScale - the scale k
+%  job.familyModel.parentSize - D, measured or given, empty with boundaryCost
 %  job.familyTwin  - the twin
 %  job.grains.twinId - 0 the host, 1 to t the twin on that plane, above t a twin of a twin, NaN
 %                  outside the families; for Sigma3 1-4 and 5-16
@@ -121,8 +123,8 @@ function job = calcParentFromEnergy(job,varargin)
 %  freeZone     - misfit that costs nothing (default 2 degree)
 %  cap          - misfit from which the cost in E1 is constant (default 7 degree)
 %  twinCap      - the same in E2 (default 5 degree)
-%  boundaryCost - lambda (default 8, or from parentSize)
-%  parentSize   - D in the units of the map
+%  boundaryCost - lambda (default from parentSize)
+%  parentSize   - D in the units of the map (default measured at lambda 8)
 %  scale        - fixes k (default measured on the map)
 %  twinBoundaryCost - lambda_ij on and off the trace (default boundaryCost*[1/32 1])
 %  traceTolerance   - (default 20 degree)
@@ -145,34 +147,25 @@ if check_option(varargin,'pixel')
   assert(~isempty(twin) && length(job.ebsdPrior.unitCell) == 4,...
     'Pixel reconstruction needs a twin and a square EBSD grid.');
 end
+% without boundaryCost and parentSize a first pass at lambda 8 measures D on its families
+sized = check_option(varargin,{'boundaryCost','parentSize'});
+if ~sized, varargin = [varargin,'boundaryCost',8]; end
 model = energyModel(job,varargin{:});
-start = (1:numel(model.a)).';
-
-% share the progress counter across the scale estimates
+node = job.grains.id2ind(model.id);
 pC = progressCounter(1000,'caption',' minimising the energy of the families: ',varargin{:});
-lo = [0 450 725 975 990]; w = [450 275 250 15 9];
-
-k = get_option(varargin,'scale',1);
-[z,H,props] = minimizeFamilies(model,k,start,[],@(x) pC.show(lo(1) + w(1)*x));
-
-% measure k at the minimum and minimise again until k settles, within the bounds of the passes
-kLo = 0; kHi = inf;
-while ~check_option(varargin,'scale') && numel(k) < 5 && ...
-    (numel(k) < 3 || abs(k(end) - k(end-1)) >= 0.03)
-  g = model.scale(z,H);
-  if ~(g < k(end)), kLo = k(end); else, kHi = k(end); end
-  if isnan(g) && isinf(kHi), break; end
-  if ~(g >= kLo && g <= kHi && g > 0), g = (kLo + kHi)/2; end
-  k(end+1) = g; %#ok<AGROW>
-  p = numel(k);
-  [z,H] = minimizeFamilies(model,k(end),start,props,@(x) pC.show(lo(p) + w(p)*x));
+[z,H,k,props] = families(model,[],@(x) pC.show(x / (2 - sized)),varargin{:});
+if ~sized
+  fam = zeros(length(job.grains),1); fam(node) = z; a = job.grains.area;
+  varargin(end-1:end) = {'parentSize',mean(2*sqrt(nonzeros(accumarray(fam(fam > 0),a(fam > 0)))/pi))};
+  model = energyModel(job,varargin{:});
+  [z,H,k] = families(model,props,@(x) pC.show(500 + x/2),varargin{:});
 end
 pC.show(1000);
 
 % host and twins, the member holding the most area becomes the host
-[member,S2] = minimizeTwins(model,z,H,k(end)); isChild = job.isChild; nC = model.nChild;
-node = job.grains.id2ind(model.id);
-familyModel = struct('model',model,'id',model.id,'z',z,'H',H,'member',member,'k',k(end));
+[member,S2] = minimizeTwins(model,z,H,k); isChild = job.isChild; nC = model.nChild;
+familyModel = struct('model',model,'id',model.id,'z',z,'H',H,'member',member,'k',k,...
+  'parentSize',get_option(varargin,'parentSize',[]));
 
 % orientations and twin ids of the members relative to the largest member
 members = H(:) .* model.members;
@@ -191,7 +184,7 @@ grainMember = sub2ind(size(members),z,member);
 ori = reshape(members(grainMember),[],1);
 
 if check_option(varargin,'pixel')
-  [pm,info] = minimizePixels(job,model,z,member,S2,k(end),varargin{:});
+  [pm,info] = minimizePixels(job,model,z,member,S2,k,varargin{:});
   use = pm > 0;
   family = zeros(size(pm));
   family(use) = z(info.child(use));
@@ -223,8 +216,33 @@ job.grains.prop.twinId(node) = twinId(grainMember);
 job.familyId = zeros(length(job.grains),1);
 job.familyId(node) = z;
 job.familyHost = H;
-job.familyScale = k(end);
+job.familyScale = k;
 job.familyTwin = twin;
 job.familyModel = familyModel;
+
+end
+
+
+function [z,H,k,props] = families(model,props,show,varargin)
+% step 1, with k measured at the minimum and minimised again until it settles, within the bounds of
+% the passes; show the progress from 0 to 1000
+
+lo = [0 450 725 975 990]; w = [450 275 250 15 9];
+start = (1:numel(model.a)).';
+k = get_option(varargin,'scale',1);
+[z,H,props] = minimizeFamilies(model,k,start,props,@(x) show(lo(1) + w(1)*x));
+
+kLo = 0; kHi = inf;
+while ~check_option(varargin,'scale') && numel(k) < 5 && ...
+    (numel(k) < 3 || abs(k(end) - k(end-1)) >= 0.03)
+  g = model.scale(z,H);
+  if ~(g < k(end)), kLo = k(end); else, kHi = k(end); end
+  if isnan(g) && isinf(kHi), break; end
+  if ~(g >= kLo && g <= kHi && g > 0), g = (kLo + kHi)/2; end
+  k(end+1) = g; %#ok<AGROW>
+  p = numel(k);
+  [z,H] = minimizeFamilies(model,k(end),start,props,@(x) show(lo(p) + w(p)*x));
+end
+k = k(end);
 
 end
