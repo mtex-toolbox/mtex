@@ -54,7 +54,9 @@ job.calcParent2Child
 % families and gives each family a host orientation.
 % It balances two costs.
 % Every child grain pays for its misfit, weighted by its area.
-% Every family pays for the length of its boundary.
+% Every family pays for the length of its boundary, at a price that grows
+% with the mean diameter of the parent grains. A first pass measures that
+% diameter on the families it finds.
 % A misfit below 2 degrees costs nothing, and from 5 degrees on the cost
 % stays constant, so a badly fitting grain cannot dominate the result.
 % The option |'twin'| names the twin of the families, here $\Sigma 3$.
@@ -253,17 +255,13 @@ hold off
 % A pixel pays extra for a member that neither its child grain nor a
 % neighbouring one carries, so that no new twin is invented far from the
 % twins of step 2.
-%
-% The boundary cost of step 1 is 8 unless set. The option |'parentSize'|
-% sets it from the mean equivalent circle diameter D of the parent grains,
-% as 0.11 D/h with h the pixel spacing. We take D from the families above.
-
-a = job.grains.area; z = job.familyId(:);
-D = mean(2*sqrt(nonzeros(accumarray(z(z > 0),a(z > 0)))/pi))
+% The option |'parentSize'| passes the mean diameter measured above, so
+% that step 1 needs no first pass.
 
 job2 = parentGrainReconstructor(ebsd,grains);
 job2.p2c = job.p2c;
-job2.calcParentFromEnergy('twin',CSL(3,job2.csParent),'parentSize',D,'pixel')
+job2.calcParentFromEnergy('twin',CSL(3,job2.csParent),'pixel',...
+  'parentSize',job.familyModel.parentSize)
 
 %%
 % <parentGrainReconstructor.calcParentEBSD.html |calcParentEBSD|> now gives
