@@ -253,10 +253,17 @@ hold off
 % A pixel pays extra for a member that neither its child grain nor a
 % neighbouring one carries, so that no new twin is invented far from the
 % twins of step 2.
+%
+% The boundary cost of step 1 is 8 unless set. The option |'parentSize'|
+% sets it from the mean equivalent circle diameter D of the parent grains,
+% as 0.11 D/h with h the pixel spacing. We take D from the families above.
+
+a = job.grains.area; z = job.familyId(:);
+D = mean(2*sqrt(nonzeros(accumarray(z(z > 0),a(z > 0)))/pi))
 
 job2 = parentGrainReconstructor(ebsd,grains);
 job2.p2c = job.p2c;
-job2.calcParentFromEnergy('twin',CSL(3,job2.csParent),'pixel')
+job2.calcParentFromEnergy('twin',CSL(3,job2.csParent),'parentSize',D,'pixel')
 
 %%
 % <parentGrainReconstructor.calcParentEBSD.html |calcParentEBSD|> now gives
