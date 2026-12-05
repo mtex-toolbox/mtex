@@ -1,15 +1,17 @@
 %% Parent Austenite Reconstruction with Twins
 %
-% This page reconstructs prior austenite grains from a martensite EBSD map
-% in two steps. The first finds the parent grains up to annealing twins.
-% The second separates every such parent into its host and twin domains.
+% This page reconstructs prior austenite grains and their annealing twins
+% from a martensite EBSD map, pixel by pixel. It works in two steps. The
+% first finds the parent grains up to annealing twins on the child grains.
+% The second decides for every pixel whether it belongs to the host or to
+% one of its twins.
 %
 % An *annealing twin* of austenite is a region rotated by 60 degrees about
 % a <111> axis against its host, the $\Sigma 3$ relationship.
 % A host has four such twins, one for each {111} plane.
 % A *family* is a host together with its twins.
-% Both steps choose their result as the minimum of an energy of the child
-% grains, so they need no thresholds on votes or probabilities.
+% Both steps choose their result as the minimum of an energy, so they need
+% no thresholds on votes or probabilities.
 
 plottingConvention.default('y↑→x');
 mtexdata martensite
@@ -17,8 +19,7 @@ mtexdata martensite
 %% Segment the measured martensite
 %
 % A grain is a phase-homogeneous, spatially connected region of EBSD pixels.
-% A 3-degree threshold separates the child grains, as on
-% <MaParentGrainReconstruction.html Parent Austenite Reconstruction>.
+% A 2-degree threshold separates the child grains.
 
 [grains,ebsd] = calcGrains(ebsd,'angle',2*degree,...
   'minPixel',2,'alpha',12,'closeInnerBoundary');
@@ -55,12 +56,13 @@ job.calcParent2Child
 % It balances two costs.
 % Every child grain pays for its misfit, weighted by its area.
 % Every family pays for the length of its boundary.
-% A misfit below 2 degrees costs nothing, and from 5 degrees on the cost
+% A misfit below 2 degrees costs nothing, and from 7 degrees on the cost
 % stays constant, so a badly fitting grain cannot dominate the result.
 % The option |'twin'| names the twin of the families, here $\Sigma 3$.
-% The same call carries out step 2 below as well.
+% The same call carries out step 2 below as well; the flag |'pixel'| makes
+% it decide host and twin for every pixel.
 
-job.calcParentFromEnergy('twin',CSL(3,job.csParent))
+job.calcParentFromEnergy('twin',CSL(3,job.csParent),'pixel')
 
 numFamilies = numel(job.familyHost)
 
@@ -106,44 +108,72 @@ k = job.familyScale
 % parents more closely than the reference of 1.6 degrees.
 % The option |'scale'| fixes |k| instead of measuring it.
 
-%% Step 2: host and twins
+%% Step 2: host and twins pixel by pixel
 %
-% |calcParentFromEnergy| has also decided, inside every family, whether a
-% child grain belongs to the host or to one of its four twins.
-% A boundary between two of them costs less where it runs along the trace
-% of the twin plane, the line in which that {111} plane cuts the section.
-% The member holding the most area of a family is taken as its host.
-% Every child grain is then transformed to the parent orientation that its
-% own variant of the OR predicts, the variant nearest its member.
+% Inside every family, step 2 decides for every pixel whether it belongs
+% to the host or to one of its four twins.
+% A host and its twin share the packet on the twin plane, whose variants lie
+% only a degree or two apart. The segmentation can therefore merge laths of
+% that packet on both sides of a twin boundary into one child grain, and no
+% choice per child grain could put the twin boundary where it is.
+% Every pixel pays for the misfit of its own child orientation to its
+% member. A boundary between host and twin inside a child grain is cheap
+% along the trace of the twin plane, the line in which that {111} plane
+% cuts the section, and expensive across it; between child grains it costs
+% less along the trace as well. A twin boundary can then run straight along
+% its trace through the child grains that straddle it.
+% A pixel pays extra for a member that neither its child grain nor a
+% neighbouring one carries, so that no twin is invented far from the
+% others.
+%
+% <parentGrainReconstructor.calcParentEBSD.html |calcParentEBSD|> gives
+% every pixel the parent orientation of its member.
+% We colour every pixel by its parent orientation and let its opacity show
+% the fit of its child orientation to the OR, |parentEBSD.fit|, the angle
+% between the misorientation from the parent to the child and the nearest
+% variant of the OR: opaque for a perfect fit, fading out towards 5 degrees.
 
-plot(job.parentGrains,'ipfz','figSize','large')
+parentEBSD = job.calcParentEBSD;
+
+%%
+ebsdP = parentEBSD('Iron fcc');
+
+color = ipfColorKey(ebsdP).orientation2color(ebsdP.orientations);
+alpha = max(0,1 - ebsdP.fit / (5*degree));
+alpha(isnan(alpha)) = 0;
+
+plot(ebsdP,color,'faceAlpha',alpha,'figSize','large','micronbar','off')
+
+%%
+% Most pixels fit the OR within two degrees. Pale pixels run along the
+% boundaries between laths and between parent domains, where the orientations
+% of the martensite are least certain. Two long straight pale lines cross the
+% map regardless of its grains, most likely scratches.
+
+%% Parent grains of the pixels
+%
+% <parentGrainReconstructor.calcParentGrainsPixel.html |calcParentGrainsPixel|>
+% makes parent grains of the pixel members: the connected pixels of one
+% family and one member form a host or a twin domain. Pixels that fit the OR
+% worse than 3.5 degrees, and parent pixels without orientation, are filled,
+% and the boundaries are drawn straight through them. A boundary between two
+% domains of one family is a twin boundary; we draw it in red.
+
+[parentGrains,parentEBSD2] = job.calcParentGrainsPixel('maxFit',3.5*degree,'alphaCrack',15);
+parentGrains = smoothBoundary(parentGrains,100);
+
+gBP = parentGrains.boundary('Iron fcc','Iron fcc');
+famP = reshape(parentGrains.familyId(parentGrains.id2ind(gBP.grainId)),[],2);
+inFamily = famP(:,1) == famP(:,2);
+
+plot(parentGrains,'ipfz','figSize','large','linewidth',3)
 hold on
-plot(gB,'linewidth',2,'LineColor','w')
+plot(gBP(inFamily),'lineColor','r','linewidth',2)
 hold off
 
 %%
-% Every transformed child grain keeps its own parent orientation, so the
-% colour varies inside a parent grain.
-% This spread shows how much the parent orientation varies within one
-% austenite grain, from its deformation before the transformation and from
-% the scatter of the transformation itself.
-
-%% Merge the host and twin domains
-%
-% <parentGrainReconstructor.mergeSimilar.html |mergeSimilar|> merges
-% neighbouring grains of one family on the same member into one domain.
-% The orientation of a domain is the mean of the orientations of its grains.
-
-job.mergeSimilar
-job.mergeSimilar('threshold',3*degree)
-
-parentGrains = smoothBoundary(job.parentGrains);
-
-plot(parentGrains,'ipfz','figSize','large')
-
-%%
 % Each colour is one parent domain.
-% Narrow bands of a different colour inside a grain of step 1 are twins.
+% Narrow bands of a different colour inside a parent grain are twins.
 
 %% Twin domains
 %
@@ -157,13 +187,8 @@ isTwin = parentGrains.twinId > 0;
 plot(parentGrains(~isTwin),'faceColor',[0.85 0.85 0.85],'figSize','large')
 hold on
 plot(parentGrains(isTwin),parentGrains(isTwin).meanOrientation)
-
-familyOf(job.grains.id) = job.familyId;
-gB = parentGrains.boundary(job.csParent.mineral,job.csParent.mineral);
-inFamily = familyOf(gB.grainId(:,1)) == familyOf(gB.grainId(:,2));
-
-plot(gB(~inFamily),'lineWidth',2)
-plot(gB(inFamily),'lineColor','r','lineWidth',2)
+plot(gBP(~inFamily),'lineWidth',2)
+plot(gBP(inFamily),'lineColor','r','lineWidth',2)
 hold off
 
 %%
@@ -174,159 +199,66 @@ hold off
 %% Twin fraction
 %
 % The twin fraction is the area of the twin domains over the area of all
-% families. Retained austenite grains belong to no family and are left out.
+% families.
 
 area = parentGrains.area;
-hasFamily = ~isnan(parentGrains.twinId);
+hasFamily = parentGrains.familyId > 0;
 twinFraction = sum(area(isTwin)) / sum(area(hasFamily))
 
 %%
 % The share of the families that hold at least one twin:
 
-familyOfParent = job.familyId(job.isParent);
-twinned = accumarray(familyOfParent(hasFamily),isTwin(hasFamily),[],@max);
-twinnedFamilies = mean(twinned(unique(familyOfParent(hasFamily))))
+fam = parentGrains.familyId(hasFamily);
+twinned = accumarray(fam(:),isTwin(hasFamily),[],@max);
+twinnedFamilies = mean(twinned(unique(fam)))
 
 %%
 % The twin boundaries can also be measured as a fraction of the length of
 % all boundaries between parent domains.
 
-twinBoundaryFraction = sum(gB(inFamily).segLength) / sum(gB.segLength)
+twinBoundaryFraction = sum(gBP(inFamily).segLength) / sum(gBP.segLength)
 
 %% Twin boundaries by misorientation
 %
 % A twin boundary separates two domains in the $\Sigma 3$ relationship.
-% The misorientation between the domains on both sides of a boundary gives
-% an independent check: we compare it with <CSLBoundaries.html CSL(3)>.
-% The misorientations stored in |gB| are those of the measured martensite,
-% so we take the mean orientations of the two parent domains instead.
+% The misorientation between the mean orientations of the domains on both
+% sides of a boundary gives an independent check: we compare it with
+% <CSLBoundaries.html CSL(3)>.
 
-oriA = job.grains('id',gB.grainId(:,1)).meanOrientation;
-oriB = job.grains('id',gB.grainId(:,2)).meanOrientation;
+oriA = parentGrains('id',gBP.grainId(:,1)).meanOrientation;
+oriB = parentGrains('id',gBP.grainId(:,2)).meanOrientation;
 isSigma3 = angle(inv(oriA) .* oriB,CSL(3,job.csParent)) < 2*degree;
 
-sigma3InsideFamilies = sum(gB(isSigma3 & inFamily).segLength) / ...
-  sum(gB(inFamily).segLength)
-sigma3BetweenFamilies = sum(gB(isSigma3 & ~inFamily).segLength) / ...
-  sum(gB(isSigma3).segLength)
+sigma3InsideFamilies = sum(gBP(isSigma3 & inFamily).segLength) / ...
+  sum(gBP(inFamily).segLength)
+sigma3BetweenFamilies = sum(gBP(isSigma3 & ~inFamily).segLength) / ...
+  sum(gBP(isSigma3).segLength)
 
 %%
-% A boundary between a host and its twin is a $\Sigma 3$ boundary.
-% Two twins of one host on different planes meet in a $\Sigma 9$ boundary.
-% And the orientation of a domain is the mean of its grains, so a host and
-% its twin can miss the $\Sigma 3$ relationship by more than 2 degrees.
-% Both are why not every boundary inside a family counts as $\Sigma 3$.
-% No $\Sigma 3$ boundary lies between two families: two neighbouring domains
-% in the $\Sigma 3$ relationship fit one family, so step 1 joins them.
+% Nearly every boundary inside a family is a $\Sigma 3$ boundary between a
+% host and its twin. The few others are $\Sigma 9$ boundaries, where two
+% twins of one host on different planes meet, or boundaries whose domains,
+% as means of their pixels, miss the $\Sigma 3$ relationship by more than
+% 2 degrees. No $\Sigma 3$ boundary lies between two families: two
+% neighbouring domains in the $\Sigma 3$ relationship fit one family, so
+% step 1 joins them.
 
-%% Reconstruct the parent EBSD map
-%
-% <parentGrainReconstructor.calcParentEBSD.html |calcParentEBSD|> assigns a
-% parent orientation to every transformed pixel.
-
-parentEBSD = job.calcParentEBSD;
-
-plot(parentEBSD('Iron fcc'),'ipfz','figSize','large')
-hold on
-plot(gB(~inFamily),'lineWidth',2)
-plot(gB(inFamily),'lineColor','r','lineWidth',1)
-hold off
-
-%%
-% The pixel map follows the host and twin domains.
-% White pixels were notIndexed in the martensite map and have no parent
-% orientation.
-% Inside a domain the colour varies slightly, because every pixel keeps the
-% parent orientation that its own child orientation predicts.
-
-%% Alternative: step 2 pixel by pixel
-%
-% A host and its twin share the packet on the twin plane, whose variants lie
-% only a degree or two apart. The segmentation can therefore merge laths of
-% that packet on both sides of a twin boundary into one child grain, and no
-% choice per child grain can put the twin boundary where it is.
-% The flag |'pixel'| refines step 2 pixel by pixel: every pixel of a family
-% takes the host or a twin, the boundary inside a child grain is cheap along
-% the trace of the twin plane and expensive across it, and between child
-% grains it costs as in step 2. A twin boundary can then run straight along
-% its trace through the child grains that straddle it.
-% A pixel pays extra for a member that neither its child grain nor a
-% neighbouring one carries, so that no new twin is invented far from the
-% twins of step 2.
-%
-% The boundary cost of step 1 is 8 unless set. The option |'parentSize'|
-% sets it from the mean equivalent circle diameter D of the parent grains,
-% as 0.11 D/h with h the pixel spacing. We take D from the families above.
-
-a = job.grains.area; z = job.familyId(:);
-D = mean(2*sqrt(nonzeros(accumarray(z(z > 0),a(z > 0)))/pi))
-
-job2 = parentGrainReconstructor(ebsd,grains);
-job2.p2c = job.p2c;
-job2.calcParentFromEnergy('twin',CSL(3,job2.csParent),'parentSize',D,'pixel')
-
-%%
-% <parentGrainReconstructor.calcParentEBSD.html |calcParentEBSD|> now gives
-% every pixel the parent orientation of its own member.
-% We colour every pixel by its parent orientation and let its opacity show
-% the fit of its child orientation to the OR, |parentEBSD.fit|, the angle
-% between the misorientation from the parent to the child and the nearest
-% variant of the OR: opaque for a perfect fit, fading out towards 5 degrees.
-
-parentEBSD2 = job2.calcParentEBSD;
-
-%%
-ebsdP = parentEBSD2('Iron fcc');
-
-color = ipfColorKey(ebsdP).orientation2color(ebsdP.orientations);
-alpha = max(0,1 - ebsdP.fit / (5*degree));
-alpha(isnan(alpha)) = 0;
-
-plot(ebsdP,color,'faceAlpha',alpha,'figSize','large','micronbar','off')
-
-%%
-% <parentGrainReconstructor.calcParentGrainsPixel.html |calcParentGrainsPixel|>
-% makes parent grains of the pixel members: the connected pixels of one
-% family and one member form a host or a twin domain. Pixels that fit the OR
-% worse than 3.5 degrees, and parent pixels without orientation, are filled,
-% and the boundaries are drawn straight through them. A boundary between two
-% domains of one family is a twin boundary; we draw it in red.
-
-[grainsP,ebsdP2] = job2.calcParentGrainsPixel('maxFit',3.5*degree,'alphaCrack',15);
-grainsP = smoothBoundary(grainsP,100);
-
-gBP = grainsP.boundary('Iron fcc','Iron fcc');
-famP = reshape(grainsP.familyId(grainsP.id2ind(gBP.grainId)),[],2);
-isTwinB = famP(:,1) == famP(:,2);
-
-hold on
-plot(grainsP.boundary,'linewidth',2)
-plot(gBP(isTwinB),'linewidth',3,'lineColor','r')
-hold off
-
-%%
-% The twin fraction of the pixel domains, as for the domains of the grain
-% route above:
-
-isTwinP = grainsP.twinId > 0; areaP = grainsP.area;
-twinFractionPixel = sum(areaP(isTwinP)) / sum(areaP(grainsP.familyId > 0))
-
-%% The parent orientation within the pixel domains
+%% The parent orientation within the domains
 %
 % With the option |'exactOR'|, every pixel gets the parent orientation that
 % its own child orientation predicts under the exact OR.
 % Of the 24 candidates, it takes the one nearest the orientation of its
 % member.
-% We keep the pixel domains of |grainsP| as grains of this map.
+% We keep the domains of |parentGrains| as grains of this map.
 
-parentX = job2.calcParentEBSD('exactOR');
-parentX.grainId = ebsdP2.grainId;
+parentX = job.calcParentEBSD('exactOR');
+parentX.grainId = parentEBSD2.grainId;
 ebsdX = parentX('Iron fcc');
 
 plot(ebsdX,'ipfz','figSize','large')
 hold on
-plot(gBP(isTwinB),'linewidth',2,'lineColor','r')
-plot(gBP(~isTwinB),'linewidth',3)
+plot(gBP(inFamily),'linewidth',2,'lineColor','r')
+plot(gBP(~inFamily),'linewidth',3)
 hold off
 
 %%
@@ -337,15 +269,14 @@ hold off
 inDomain = ebsdX.grainId > 0;
 omega = nan(size(ebsdX));
 omega(inDomain) = angle(ebsdX(inDomain).orientations,...
-  grainsP('id',ebsdX(inDomain).grainId).meanOrientation);
+  parentGrains('id',ebsdX(inDomain).grainId).meanOrientation);
 
 plot(ebsdX,omega./degree,'figSize','large')
 setColorRange([0 5])
 mtexColorbar('title','misorientation to the domain (degree)')
 hold on
-%plot(grainsP.boundary,'linewidth',2)
-plot(gBP(isTwinB),'linewidth',2,'lineColor','r')
-plot(gBP(~isTwinB),'linewidth',3)
+plot(gBP(inFamily),'linewidth',2,'lineColor','r')
+plot(gBP(~inFamily),'linewidth',3)
 hold off
 
 %%
@@ -358,35 +289,52 @@ hold off
 
 medianDeviation = median(omega(~isnan(omega))) / degree
 
-%%
-
-plot(job2.parentGrains,'ipfz')
-
-%%
-% Most pixels fit the OR within two degrees. Pale pixels run along the
-% boundaries between laths and between parent domains, where the orientations
-% of the martensite are least certain. Two long straight pale lines cross the
-% map regardless of its grains, most likely scratches.
+%% Alternative: step 2 grain by grain
 %
-% The pixels whose parent orientation differs from the grain route by more
-% than 5 degrees have taken another member than their child grain. We mark
-% them in black.
+% Without the flag |'pixel'|, step 2 gives every child grain one member,
+% the host or one of its twins; a boundary between two of them costs less
+% where it runs along the trace of the twin plane. Step 1 is the same.
+% <parentGrainReconstructor.mergeSimilar.html |mergeSimilar|> then merges
+% neighbouring grains of one family on the same member into one domain.
 
+jobG = parentGrainReconstructor(ebsd,grains);
+jobG.p2c = job.p2c;
+jobG.calcParentFromEnergy('twin',CSL(3,jobG.csParent))
+
+jobG.mergeSimilar
+jobG.mergeSimilar('threshold',3*degree)
+
+parentGrainsG = smoothBoundary(jobG.parentGrains);
+plot(parentGrainsG,'ipfz','figSize','large')
+
+%%
+% The twin fraction of the grain route:
+
+isTwinG = parentGrainsG.twinId > 0; areaG = parentGrainsG.area;
+twinFractionGrains = sum(areaG(isTwinG)) / sum(areaG(~isnan(parentGrainsG.twinId)))
+
+%%
+% The pixels whose parent orientation differs between the two routes by
+% more than 5 degrees have taken another member than their child grain. We
+% mark them in black.
+
+parentEBSDG = jobG.calcParentEBSD;
 isFcc = parentEBSD.phaseId == parentEBSD.cs2phaseId(job.csParent) & ...
-  parentEBSD2.phaseId == parentEBSD2.cs2phaseId(job.csParent);
-moved = false(size(parentEBSD2));
-moved(isFcc) = angle(parentEBSD(isFcc).orientations,parentEBSD2(isFcc).orientations) > 5*degree;
+  parentEBSDG.phaseId == parentEBSDG.cs2phaseId(job.csParent);
+moved = false(size(parentEBSD));
+moved(isFcc) = angle(parentEBSD(isFcc).orientations,parentEBSDG(isFcc).orientations) > 5*degree;
 movedFraction = nnz(moved) / nnz(isFcc)
 
-plot(parentEBSD2('Iron fcc'),'ipfz','figSize','large')
+plot(parentEBSD('Iron fcc'),'ipfz','figSize','large')
 hold on
-plot(parentEBSD2(moved),'faceColor','k')
+plot(parentEBSD(moved),'faceColor','k')
 hold off
 
 %%
 % The moved pixels form thin strips along the twin traces: there the pixel
 % route has shifted a twin boundary through the child grains, or cut off
-% the part of a child grain that lies across it.
+% the part of a child grain that lies across it. The grain route is faster
+% and enough where no child grain straddles a twin boundary.
 
 %% References
 %
