@@ -86,11 +86,13 @@ function job = calcParentFromEnergy(job,varargin)
 % plane m, through the cut metric of a stencil of pixelStencil steps, e = pixelTrace, inside a child
 % grain and between two child grains alike, so that a step across the trace pays wherever it lies. A boundary can
 % so run straight along the trace through child grains that hold laths of both host and twin. The
-% child grains and job.grains stay as they are; calcParentEBSD gives every pixel the parent
-% orientation of its own member. The pixels of the retained parent grains take part at the cost of
-% their grain, which keeps them on its member, so that the boundary between a child and a retained
-% grain costs what it costs in step 2. Minimised by expansion moves, one minimal cut over all
-% families per member.
+% child grains and job.grains stay as they are. calcParentEBSD gives every pixel the host of its family
+% as the child grains around it see it, turned to the pixel's own member: the parents of the grains of
+% the family turned back to the host, averaged in a Gaussian of width 4 sqrt(median child area), so
+% that the pixels follow the parent where it spreads within a family. The pixels of the retained
+% parent grains take part at the cost of their grain, which keeps them on its member, so that the
+% boundary between a child and a retained grain costs what it costs in step 2. Minimised by
+% expansion moves, one minimal cut over all families per member.
 %
 % Syntax
 %   job.calcParentFromEnergy
@@ -196,6 +198,9 @@ end
 grainMember = sub2ind(size(members),z,member);
 ori = reshape(members(grainMember),[],1);
 
+% every child grain to its candidate parent nearest its member and its neighbours on that member
+P = localParents(model,z,member,ori,k(end));
+
 if check_option(varargin,'pixel')
   [pm,info] = minimizePixels(job,model,z,member,S2,k(end),varargin{:});
   use = pm > 0;
@@ -203,7 +208,17 @@ if check_option(varargin,'pixel')
   family(use) = z(info.child(use));
   pixelMember = sub2ind(size(members),family(use),pm(use));
   parent = orientation(quaternion.nan(numel(pm),1),job.csParent);
-  parent(use) = members(pixelMember);
+  % the host of every grain turned back from its parent, averaged over the grains of its family
+  % within a Gaussian of width 4 sqrt(median child area) weighted by area
+  M = model.members(:); g = job.grains(node); a = g.area; xy = [g.centroid.x g.centroid.y];
+  q = quaternion(project2FundamentalRegion(P,ori) .* inv(M(member)));
+  q = q .* sign(dot(q,quaternion(familyModel.H(z))));
+  s = 4*sqrt(median(a(1:nC))); nb = rangesearch(xy,xy,3*s);
+  i = repelem((1:numel(z)).',cellfun(@numel,nb)); j = [nb{:}].'; f = z(i) == z(j); i = i(f); j = j(f);
+  Q = sparse(i,j,a(j) .* exp(-sum((xy(i,:) - xy(j,:)).^2,2)/(2*s^2))) * [q.a q.b q.c q.d];
+  host = orientation(normalize(quaternion(Q(:,1),Q(:,2),Q(:,3),Q(:,4))),job.csParent);
+  % every pixel the local host of its child grain, turned to its own member
+  parent(use) = host(info.child(use)) .* M(pm(use));
   pixelTwinId = nan(size(pm));
   pixelTwinId(use) = twinId(pixelMember);
   % the pixels of the retained parent grains keep their orientation and take the member of their grain
@@ -218,8 +233,6 @@ if check_option(varargin,'pixel')
   familyModel.pixelInfo = info;
 end
 
-% every child grain to its candidate parent nearest its member and its neighbours on that member
-P = localParents(model,z,member,ori,k(end));
 job.grains(isChild).meanOrientation = P(1:nC);
 job.grains = job.grains.update;
 job.grains.prop.twinId = nan(length(job.grains),1);

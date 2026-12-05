@@ -50,6 +50,9 @@ e = ebsd(isParent);
 parent = fm.pixelParent(isParent);
 retained = job.ebsdPrior.phaseId(isParent) == job.parentPhaseId;
 good = e.prop.familyId > 0 & (e.prop.fit <= maxFit | retained) & ~isnan(parent.a);
+% the child pixels segmented by the orientation of their member
+members = fm.H(:) .* fm.model.members; m = fm.pixelMember(isParent); ch = m > 0 & ~retained;
+parent(ch) = members(sub2ind(size(members),e(ch).prop.familyId,m(ch)));
 e(good).orientations = parent(good);
 e(~good) = 'notIndexed';
 
