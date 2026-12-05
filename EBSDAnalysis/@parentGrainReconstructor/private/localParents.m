@@ -1,10 +1,12 @@
-function P = localParents(model,z,member,ori,k)
-% parent orientation of every node of calcParentFromEnergy: of its candidates within twinCap k of its
-% member the one nearest the mean parent orientation of its neighbours on that member, weighted by
-% their common boundary, the nearest its member without such a neighbour
+function [P,W] = localParents(model,z,member,ori,k)
+% parent orientation of every node of calcParentFromEnergy: of its candidates within 1.5 twinCap k of
+% its member the one at which the candidates of the other nodes of its family around it lie densest
 %
-% One colour class of the neighbour graph at a time takes its candidates, so that sum l_ij |P_i - P_j|^2
-% over the neighbours on one member falls, until no node changes, at most 20 rounds.
+% Every other node of the family within 3 s, s = 4 sqrt(median child area), counts by its area times
+% exp(-r^2/(2 s^2)), r their distance, each of its candidates within the window by exp(-(w/4 degree)^2),
+% w its angle to the candidate in question, both turned back to the host of the family. The choice so
+% follows the parent where it spreads within a family over a few child grains, independent of the
+% host; a node without such neighbours takes the candidate nearest its member.
 %
 % Input
 %  model  - energyModel
@@ -15,38 +17,39 @@ function P = localParents(model,z,member,ori,k)
 %
 % Output
 %  P - parent @orientation of every node, a retained parent grain its own
+%  W - weights of the nodes of the family within 3 s of every node, itself included, sparse
 %
 
-n = numel(z); C = model.cand; ori = ori(:);
-D = angle(C,ori); allowed = D <= max(model.twinCap*k,min(D,[],2));
-[~,v] = min(D,[],2);
+n = numel(z); C = model.cand; ori = ori(:); M = model.members(:);
 
-% neighbours on one member of one family share its orientation
-pr = model.pairs; s = z(pr(:,1)) == z(pr(:,2)) & member(pr(:,1)) == member(pr(:,2));
-i = [pr(s,1); pr(s,2)]; j = [pr(s,2); pr(s,1)]; w = [model.len(s); model.len(s)];
+% the candidates within the window by their angle to the member, a retained grain its own
+[D,o] = sort(angle(C,ori),2); ok = D <= max(1.5*model.twinCap*k,D(:,1));
+ok(model.nChild+1:end,2:end) = false;
+m = max(sum(ok,2)); ok = ok(:,1:m); o = sub2ind(size(C),repmat((1:n).',1,m),o(:,1:m));
 
-% greedy colouring of the neighbour graph
-[i,o] = sort(i); j = j(o); w = w(o); ptr = [0; cumsum(accumarray(i,1,[n 1]))];
-col = zeros(n,1);
-for u = 1:n
-  used = col(j(ptr(u)+1:ptr(u+1))); c = 1;
-  while any(used == c), c = c + 1; end
-  col(u) = c;
+% turned back to the host
+h = quaternion(ori .* inv(M(member))); Q = zeros(n,4,m);
+for a = 1:m
+  q = quaternion(project2FundamentalRegion(C(o(:,a)),ori) .* inv(M(member)));
+  q = q .* sign(dot(q,h)); Q(:,:,a) = [q.a q.b q.c q.d];
 end
 
-P = project2FundamentalRegion(C(sub2ind(size(C),(1:n).',v)),ori);
-for it = 1:20
-  v0 = v;
-  for c = 1:max(col)
-    e = col(i) == c; ie = i(e); u = unique(ie);
-    if isempty(u), continue; end
-    q = quaternion(P(j(e))); q = q .* sign(dot(q,quaternion(ori(ie))));
-    S = @(x) accumarray(ie,w(e) .* x,[n 1]);
-    ref = orientation(normalize(quaternion(S(q.a),S(q.b),S(q.c),S(q.d))),ori.CS);
-    Dr = angle(C(u,:),ref(u)); Dr(~allowed(u,:)) = inf; [~,v(u)] = min(Dr,[],2);
-    P(u) = project2FundamentalRegion(C(sub2ind(size(C),u,v(u))),ori(u));
+% the nodes of the family within 3 s, weighted by area and distance
+s = 4*sqrt(median(model.a(1:model.nChild))); nb = rangesearch(model.cen,model.cen,3*s);
+i = repelem((1:n).',cellfun(@numel,nb)); j = [nb{:}].'; f = z(i) == z(j); i = i(f); j = j(f);
+w = model.a(j) .* exp(-sum((model.cen(i,:) - model.cen(j,:)).^2,2)/(2*s^2));
+W = sparse(i,j,w,n,n);
+
+% density of the candidates of the other nodes at every candidate
+dens = zeros(n,m);
+for a = 1:m
+  for b = 1:m
+    e = ok(i,a) & ok(j,b) & i ~= j;
+    x = abs(sum(Q(i(e),:,a) .* Q(j(e),:,b),2));
+    dens(:,a) = dens(:,a) + accumarray(i(e),w(e) .* exp(-(2*acos(min(x,1))/(4*degree)).^2),[n 1]);
   end
-  if isequal(v,v0), break; end
 end
+dens(~ok) = -1; [~,v] = max(dens,[],2);
+P = project2FundamentalRegion(C(o(sub2ind([n m],(1:n).',v))),ori);
 
 end
