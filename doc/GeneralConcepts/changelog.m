@@ -125,6 +125,22 @@
 % clustering, |calcGrains(ebsd,'fmc',1.5)|, takes about a third of its
 % former time.
 %
+% *Parent grains from the agreement of neighbours*
+%
+% <parentGrainReconstructor.calcParentFromConsensus.html
+% |calcParentFromConsensus|> transforms all child grains in one step. Every
+% child grain takes the parent orientation on which it agrees with most of
+% its neighbours, and the parent orientation may turn slowly within a parent
+% grain. Annealing twins of the parent are kept apart with the option
+% |twin|, and the flag |variant| gives every child grain one of its own
+% variants, as <parentGrainReconstructor.calcParentFromVote.html
+% |calcParentFromVote|> does:
+%
+%   job.calcParentFromConsensus('twin',CSL(3,job.csParent))
+%
+% <ConsensusBasedReconstruction.html Consensus Based Reconstruction>
+% explains the method on a martensite map.
+%
 % *Importing instrument data*
 %
 % * Oxford |.h5oina| phases stored without a valid space group take their
