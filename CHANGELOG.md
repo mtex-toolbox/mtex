@@ -257,6 +257,26 @@ including 6.1 have one combined list there and no entry here.
   bainite 0.15 instead of 0.87 degree from the measured relationship. The global fit
   takes 1.4 to 1.7 times as long
 
+### Parent Grain Reconstruction
+
+- `calcParentFromConsensus` transforms the child grains of a `parentGrainReconstructor` in
+  one call. Every child grain takes one of its variants as parent orientation P_i such
+  that E = sum l_ij (1 - exp(-w(P_i,P_j)^2 / sigma^2)) over the common boundaries is
+  small, l_ij the boundary length, w the misorientation angle of the two parent
+  orientations and sigma the option `tolerance` (5 degree). E is minimised by mean field
+  annealing in which the support of a candidate follows chains of agreeing candidates over
+  two further grains. No host orientation and no families enter, so the parent may turn
+  slowly within a parent grain. The grains take the parent field, the mean parent
+  orientation along their agreeing boundaries, or with the flag `variant` P_i itself;
+  with the option `twin` a boundary between a parent orientation and its twin agrees by a
+  quarter along the trace of the twin plane, where the normal of the plane is the mean of
+  what the two candidates give, so the result does not depend on the order of the grains.
+  `job.grains.prop.agreement` is the share of the boundary of a grain that agrees with
+  its parent orientation. On `mtexdata martensite` (7173 child grains at 3 degree, OR
+  fitted from Kurdjumov-Sachs, 4 threads) it takes 1.9 s and `calcGrains` at 5 degree on
+  `calcParentEBSD` gives 197 parent grains without a merge, 208 with the flag `variant`,
+  and 208 in 4.0 s with `'twin',CSL(3,csParent)`. Doc page ConsensusBasedReconstruction
+
 ### Grain Boundaries
 
 - `smoothBoundary` simplified, refined and then averaged, so a straight boundary moved
