@@ -108,9 +108,11 @@ for b = 1:500:size(pairs,1)
   % a candidate and the twin of another agree where the boundary runs along the trace of the twin
   % plane and the plane is inclined by 25 degree or more to the section
   for m = 1:size(T,2)
-    X = max(reshape(abs(pagemtimes(hamilton(Q(:,:,pairs(r,1)),T(:,m)),'transpose',B,'none')),nv,nv,ns,nr),[],3);
+    [X,sx] = max(reshape(abs(pagemtimes(hamilton(Q(:,:,pairs(r,1)),T(:,m)),'transpose',B,'none')),nv,nv,ns,nr),[],3);
     k = find(X > cos(1.5*sigma)); [u,v,e] = ind2sub([nv nv nr],k);
-    nrm = turnVector(Q(:,sub2ind([nv n],u,pairs(r(e),1))),ax(:,m)).';
+    % the normal of the twin plane, the mean of what the two candidates give
+    nrm = turnVector(Q(:,sub2ind([nv n],u,pairs(r(e),1))),ax(:,m)); n2 = turnVector(B(:,sub2ind([nv*ns nr],v + nv*(sx(k)-1),e)),ax(:,m));
+    nrm = (nrm + sign(sum(nrm .* n2,1)) .* n2).' / 2;
     on = abs(mod(atan2(nrm(:,1),-nrm(:,2)) - dir(r(e)) + pi/2,pi) - pi/2) <= traceTol & hypot(nrm(:,1),nrm(:,2)) >= sin(25*degree);
     I{end+1} = pairs(r(e(on)),1) + n*(u(on)-1); J{end+1} = pairs(r(e(on)),2) + n*(v(on)-1); %#ok<AGROW>
     K{end+1} = twinWeight * len(r(e(on))) .* exp(-(2*acos(min(X(k(on)),1))/sigma).^2); %#ok<AGROW>
