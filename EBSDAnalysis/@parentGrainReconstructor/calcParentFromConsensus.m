@@ -60,7 +60,7 @@ function job = calcParentFromConsensus(job,varargin)
 %  variant - the child grains take their variant P_i in place of the parent field
 %
 % See also
-% parentGrainReconstructor.calcParentFromVote parentGrainReconstructor.calcParentFromEnergy
+% parentGrainReconstructor.calcParentFromVote parentGrainReconstructor.calcParentFromGraph
 %
 
 sigma = get_option(varargin,'tolerance',5*degree);
