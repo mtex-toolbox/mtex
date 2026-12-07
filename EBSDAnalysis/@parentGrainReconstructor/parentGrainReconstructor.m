@@ -108,7 +108,7 @@ classdef parentGrainReconstructor < handle
   end
 
   properties (Hidden=true, Transient=true)
-    familyModel    % energy model, child ids, regions, hosts, members and scale of calcParentFromEnergy
+    familyModel    % regions, members, scale and pixel parents of calcParentFromEnergy, calcParentFromConsensus
   end
 
   methods

@@ -173,6 +173,7 @@ end
 % host or twin per pixel, from the members of the grains
 if check_option(varargin,'pixel')
   assert(size(T,2) > 0,'The pixel step needs a twin.');
+  assert(any(length(job.ebsdPrior.unitCell) == [4 6]),'The pixel step needs EBSD on a square or hexagonal grid.');
   model = energyModel(job,varargin{:}); assert(isequal(model.pairs,pairs));
   m = quaternion(model.members); a = model.a;
   [z,member,h] = regionMembers(p,pairs,len,a,[m.a(:) m.b(:) m.c(:) m.d(:)].',S,sigma);

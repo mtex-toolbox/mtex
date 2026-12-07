@@ -11,7 +11,7 @@ function ebsd = calcParentEBSD(job,varargin)
 %  exactOR - enforce exact orientation relationship
 %
 % Output
-%  ebsd - reconstructed parent @EBSD
+%  ebsd - reconstructed parent @EBSD, the parent orientation per pixel after a pixel step
 %  ebsd.grainId   - ids to the reconstructed parent grains
 %  ebsd.variantId - the variantId of the child phase
 %  ebsd.packetId  - the packetId of the child phase
@@ -40,8 +40,7 @@ isNowParent = ebsd.phaseId == job.childPhaseId &...
 % maybe there is nothing to do
 if nnz(isNowParent) == 0, return; end
 
-% compute parent orientation: the parent grain's, or the pixel's own member where
-% calcParentFromEnergy('pixel') gave one
+% parent orientation: the parent grain's, or the pixel's own where a pixel step gave one
 ori = job.grains(ebsd.grainId(isNowParent)).meanOrientation;
 fm = job.familyModel;
 isPixel = isstruct(fm) && isfield(fm,'pixelParent') && numel(fm.pixelParent) == length(job.ebsdPrior);
