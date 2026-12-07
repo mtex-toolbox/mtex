@@ -206,6 +206,8 @@ ori = reshape(members(grainMember),[],1);
 [P,W] = localParents(model,z,member,ori,k(end));
 
 if check_option(varargin,'pixel')
+  % the members and the hosts by child
+  S2.Q = S2.Q(z,:); S2.H = S2.H(z);
   [pm,info] = minimizePixels(job,model,z,member,S2,k(end),varargin{:});
   use = pm > 0;
   family = zeros(size(pm));

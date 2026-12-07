@@ -77,7 +77,7 @@ plot(job.parentGrains,job.parentGrains.meanOrientation,'figSize','large')
 %%
 % This is the *transform* step of a parent grain reconstruction: a child
 % grain is assigned a parent orientation and changes to the parent phase.
-% The summary lists 15,824 of the 15,871 child grains as parent grains.
+% The summary lists 15,826 of the 15,873 child grains as parent grains.
 % The 47 remaining ones have no boundary that agrees with a neighbour and
 % cover 0.09% of the map.
 % Neighbouring child grains of one parent grain now carry almost the same
@@ -204,10 +204,75 @@ twinBoundaryShare = sum(gB(isTwin).segLength) ./ sum(gB.segLength)
 % Several parent grains now contain thin lamellae with straight white
 % boundaries on both sides.
 % In the map of the previous section most of them are part of their host.
-% The count rises from 255 to 281 parent grains, and 30% of the boundary
+% The count rises from 255 to 280 parent grains, and 30% of the boundary
 % length between parent grains is a twin boundary.
 % The option costs run time: every candidate is also compared with the four
 % twins of the candidates around it.
+
+%% Host or twin pixel by pixel
+%
+% A child grain takes its parent orientation as a whole.
+% A twin boundary of the parent can then only run along the boundaries of
+% child grains.
+% Martensite on the twin plane fits host and twin alike, however, and the
+% segmentation may join it across a twin boundary into one child grain.
+% With the flag |'pixel'| every pixel chooses between the parent
+% orientation of its grain and the twins of that orientation.
+% A pixel pays for the misfit of its own orientation to the parent
+% orientation it takes.
+% A boundary between host and twin pays for its length, and little where it
+% runs along the trace of the twin plane, inside a child grain as well.
+% The flag needs the option |'twin'| and a map on a square or hexagonal
+% grid.
+
+jobP = parentGrainReconstructor(ebsd,grains,job.p2c);
+jobP.calcParentFromConsensus('twin',CSL(3,job.csParent),'pixel');
+
+pixelEBSD = jobP.calcParentEBSD;
+grainEBSD = jobT.calcParentEBSD;
+
+%%
+% The grains of the job are not changed by the pixel step: |jobP.grains|
+% carry the same parent orientations as |jobT.grains|.
+% The result of the step is the map returned by |calcParentEBSD|, which
+% holds the parent orientation of every pixel.
+% The following lines show both maps in a window of 90 by 60 micrometres.
+
+region = [250 5 90 60];
+inGrain = grainEBSD(inpolygon(grainEBSD,region));
+inPixel = pixelEBSD(inpolygon(pixelEBSD,region));
+
+newMtexFigure('layout',[1 2],'figSize','huge');
+plot(inGrain('Iron fcc'),inGrain('Iron fcc').orientations)
+mtexTitle('by child grain')
+
+nextAxis
+plot(inPixel('Iron fcc'),inPixel('Iron fcc').orientations)
+mtexTitle('by pixel')
+
+%%
+% The window shows a parent grain with two twin lamellae, the light bands.
+% By child grain the edges of the lamellae are ragged, since they follow
+% the boundaries of the child grains.
+% By pixel they are straight and parallel: the twin boundaries run along
+% the trace of the twin plane and cut through child grains.
+
+moved = angle(grainEBSD('Iron fcc').orientations,...
+  pixelEBSD('Iron fcc').orientations) > 5*degree;
+movedShare = nnz(moved) ./ numel(moved)
+
+%%
+% The pixel step changed the parent orientation of 2.4% of the pixels, from
+% a host to its twin or back.
+% It helps most on a map with retained austenite.
+% A retained grain keeps its measured orientation, and the pixels of the
+% child grains next to it choose host or twin against that orientation.
+% On a map without retained austenite, as this one, the step changes
+% little and is not always a gain.
+% It also takes nearly as long as the reconstruction with the twin itself.
+% The pixel step is therefore an option.
+% A misfit below 2 degrees costs a pixel nothing, and the option |'scale'|
+% multiplies this bound.
 
 %% How well the neighbours agree
 %
@@ -332,7 +397,7 @@ mtexTitle('variant graph')
 %%
 % Both routes find the same large parent grains.
 % The consensus ends with 255 parent grains and a median fit of 1.6
-% degrees, the variant graph with 273 and 1.8 degrees.
+% degrees, the variant graph with 270 and 1.8 degrees.
 % The consensus takes less than half of the time.
 % The maps differ in thin lamellae and in small grains along the parent
 % grain boundaries.
@@ -419,6 +484,25 @@ numLargeGrains = nnz(parentGrains.numPixel >= 1000)
 % neighbours $j$, with $L_i$ the boundary length of the grain.
 % It is iterated ten times, and retained parent grains keep their
 % orientation.
+%
+% With the flag |'pixel'|, neighbouring grains whose parent orientations
+% agree or are twins of one host orientation form a region.
+% Every pixel $p$ of a region takes a member $x_p$, the host or one of its
+% twins, such that
+%
+% $$E_{\mathrm{px}} = \sum_p u_p(x_p) + \sum_{p \sim q} w_{pq} V(x_p,x_q)$$
+%
+% is small.
+% The cost $u_p$ is zero up to a misfit of 2 degrees between the pixel and
+% the member and grows with the square of the excess.
+% The second sum prices the boundary between host and twin.
+% Along the trace of the twin plane it costs an eighth of what it costs
+% across the trace.
+% This is the pixel step of
+% <parentGrainReconstructor.calcParentFromEnergy.html
+% |calcParentFromEnergy|>, minimised by expansion moves.
+% <MaParentGrainReconstruction2.html Parent Austenite Reconstruction with
+% Twins> describes it on the same map.
 
 %% References
 %
@@ -432,6 +516,11 @@ numLargeGrains = nnz(parentGrains.numPixel >= 1000)
 % optimization problems onto neural networks>, _International Journal of
 % Neural Systems_ 1 (1989), 3-22, gives mean field annealing for a choice
 % among several states per node, the minimisation used here.
+% * Y. Boykov, O. Veksler, and R. Zabih,
+% <https://doi.org/10.1109/34.969114 Fast approximate energy minimization
+% via graph cuts>, _IEEE Transactions on Pattern Analysis and Machine
+% Intelligence_ 23 (2001), 1222-1239, gives the expansion moves that
+% minimise the pixel step.
 % * F. Niessen, T. Nyyssönen, A. A. Gazder, and R. Hielscher,
 % <https://doi.org/10.1107/S1600576721011560 Parent grain reconstruction
 % from partially or fully transformed microstructures in MTEX>, _Journal

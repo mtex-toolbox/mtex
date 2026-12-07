@@ -276,6 +276,27 @@ including 6.1 have one combined list there and no entry here.
   fitted from Kurdjumov-Sachs, 4 threads) it takes 1.9 s and `calcGrains` at 5 degree on
   `calcParentEBSD` gives 197 parent grains without a merge, 208 with the flag `variant`,
   and 208 in 4.0 s with `'twin',CSL(3,csParent)`. Doc page ConsensusBasedReconstruction
+- the flag `pixel` of `calcParentFromConsensus`, with the option `twin`, refines the
+  choice between a parent orientation and its twins pixel by pixel, on the pixel step of
+  `calcParentFromEnergy` (`private/minimizePixels.m`). The grains whose parent
+  orientations agree or are twins of one host form a region; from its largest grain
+  outwards every grain takes its member, the host or one of its twins, and its own host,
+  its parent orientation turned back from its member, so the host follows the parent
+  where it turns within a region. Every pixel then takes a member of the host of its
+  grain by its own misfit, which costs nothing up to 2 degree times the option `scale`
+  (default 1), and a boundary between host and twin is cheap along the trace of the twin
+  plane, through child grains too. `minimizePixels` takes the members and the hosts by
+  child grain, and `calcParentFromEnergy` passes them so. `calcParentEBSD` returns the
+  parent orientation of every pixel and `job.grains` stay as they are; parent grains
+  follow from `calcGrains` on that map, `calcParentGrainsPixel` needs the families of
+  `calcParentFromEnergy`. The step needs EBSD on a square or hexagonal grid. Share of
+  the scored pixels within 5 degree of the true parent with and without the step: 82.5
+  and 81.2 % on five measured parent and child pairs, 91.4 and 90.0 % on 21 in situ
+  frames with retained austenite, 0.2 points lower in the mean on ten maps with the
+  austenite hidden; at `scale` 1.5 and 2 the frames gain 1.6 points and the hidden maps
+  lose 0.5 and 0.7, so the step is an option. On `mtexdata martensite` with the child
+  grains of the doc page (15873 grains, no retained austenite, 4 threads) it adds 9 s to
+  13 s and moves 2.4 % of the pixels between host and twin
 
 ### Grain Boundaries
 

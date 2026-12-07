@@ -138,6 +138,15 @@
 %
 %   job.calcParentFromConsensus('twin',CSL(3,job.csParent))
 %
+% With the flag |pixel| every pixel chooses between the parent orientation
+% of its grain and the twins of that orientation, so a twin boundary can
+% run straight through child grains.
+% <parentGrainReconstructor.calcParentEBSD.html |calcParentEBSD|> returns
+% the parent orientation of every pixel:
+%
+%   job.calcParentFromConsensus('twin',CSL(3,job.csParent),'pixel')
+%   parentEBSD = job.calcParentEBSD
+%
 % <ConsensusBasedReconstruction.html Consensus Based Reconstruction>
 % explains the method on a martensite map.
 %

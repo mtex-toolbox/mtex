@@ -38,7 +38,7 @@ function [pm,info] = minimizePixels(job,model,z,lab,S,k,varargin)
 %  z     - region of every child grain
 %  lab   - member of every child grain, 1 the host
 %  S     - state of the second pass of minimizeTwins (U, D2, Q, H, e, on), which the lamella moves
-%          leave as it is; the cores are taken from lab
+%          leave as it is, the members Q and the hosts H by child; the cores are taken from lab
 %  k     - scale of the misfit
 %
 % Output
@@ -89,7 +89,7 @@ id = zeros(sz); id(P) = 1:np;
 rot = eg.rotations(src(P)); ok = ~isnan(rot.a) & cp <= model.nChild;
 u0 = S.U(cp,:) ./ a(cp);
 if alpha > 0 && any(ok)
-  o = orientation(rot(ok),job.csChild); r = rp(ok); Pk = P(ok); d = zeros(numel(r),nm);
+  o = orientation(rot(ok),job.csChild); r = cp(ok); Pk = P(ok); d = zeros(numel(r),nm);
   for b = 1:2000:numel(r)
     x = b:min(b+1999,numel(r));
     childInv = inv(o(x));
@@ -253,7 +253,7 @@ wAn = zeros(180,size(offset,1));
 for t = reshape(unique(angleId(inclined)),1,[])
   wAn(t,:) = A * cutWeights(E,(t-1)*degree,epsT);
 end
-family = z(prices.children(:,1)); nt = numel(model.planes);
+family = prices.children(:,1); nt = numel(model.planes);
 prices.hostTwin = zeros(nTypes,nt,'single');
 prices.on = false(nTypes,nt);
 for t = 1:nt

@@ -29,11 +29,27 @@ function job = calcParentFromConsensus(job,varargin)
 % length, iterated fieldRounds times. It pools the scatter of single child grains. With the flag
 % variant a child grain is transformed to P_i itself, as by calcParentFromVote.
 %
+% With the flag pixel and a twin, the choice between a parent orientation and its twins is then
+% refined pixel by pixel, as by calcParentFromEnergy(...,'pixel'). The grains whose parent
+% orientations agree or are twins of one host form a region: from its largest grain outwards every
+% grain takes its member, the host or one of its twins, and its own host, its parent orientation
+% turned back from its member. Every pixel then takes a member of the host of its grain by the
+% misfit of the pixel to that member, which costs nothing up to 2 degree times scale: a host and
+% its twin share the variants on their common plane up to twice the angle between that plane and
+% its counterpart in the child, and the misfit does not tell the two apart. A boundary between
+% host and twin is cheap along the trace of the twin plane, through child grains too.
+% calcParentEBSD gives every pixel the host of its grain turned to the pixel's member; job.grains
+% stay as they are.
+%
 % Syntax
 %   job.calcParentFromConsensus
 %
 %   % annealing twins of austenite
 %   job.calcParentFromConsensus('twin',CSL(3,job.csParent))
+%
+%   % host or twin pixel by pixel
+%   job.calcParentFromConsensus('twin',CSL(3,job.csParent),'pixel')
+%   parentEBSD = job.calcParentEBSD
 %
 %   % every child grain to one of its own variants
 %   job.calcParentFromConsensus('variant')
@@ -55,12 +71,17 @@ function job = calcParentFromConsensus(job,varargin)
 %  twinWeight, traceTolerance - (default 1/4, 20 degree)
 %  minAgreement - a child grain at or below this agreement stays a child grain (default 0)
 %  fieldRounds, fieldSelf - (default 10, 0.1)
+%  scale     - with pixel, the scale k: a misfit up to 2 degree k costs nothing (default 1)
+%  twinBoundaryCost, pixelSupport, pixelTrace - with pixel, as for calcParentFromEnergy
+%  pixelStencil, pixelRadius, pixelMisfit, pixelRounds - with pixel, as for calcParentFromEnergy
 %
 % Flags
 %  variant - the child grains take their variant P_i in place of the parent field
+%  pixel   - host or twin per pixel (needs a twin and EBSD on a square or hexagonal grid)
 %
 % See also
 % parentGrainReconstructor.calcParentFromVote parentGrainReconstructor.calcParentFromGraph
+% parentGrainReconstructor.calcParentFromEnergy
 %
 
 sigma = get_option(varargin,'tolerance',5*degree);
@@ -149,6 +170,24 @@ if ~check_option(varargin,'variant')
   p = u;
 end
 
+% host or twin per pixel, from the members of the grains
+if check_option(varargin,'pixel')
+  assert(size(T,2) > 0,'The pixel step needs a twin.');
+  model = energyModel(job,varargin{:}); assert(isequal(model.pairs,pairs));
+  m = quaternion(model.members); a = model.a;
+  [z,member,h] = regionMembers(p,pairs,len,a,[m.a(:) m.b(:) m.c(:) m.d(:)].',S,sigma);
+  h = orientation(quaternion(h(1,:).',h(2,:).',h(3,:).',h(4,:).'),job.csParent);
+  % the misfit of every grain to the members of its host
+  St = struct('H',h,'Q',h .* model.members,'e',find(z(pairs(:,1)) == z(pairs(:,2))));
+  St.D2 = model.dist(1:n,St.Q); St.on = model.onTrace(St.e,h(pairs(St.e,1)));
+  k = get_option(varargin,'scale',1);
+  St.U = a .* model.f2(St.D2,k,1:n);
+  [pm,info] = minimizePixels(job,model,z,member,St,k,varargin{:});
+  parent = orientation(quaternion.nan(numel(pm),1),job.csParent); use = pm > 0;
+  parent(use) = h(info.child(use)) .* reshape(model.members(pm(use)),[],1);
+  job.familyModel = struct('pixelParent',parent,'pixelMember',pm,'z',z,'member',member,'nChild',nC,'k',k,'pixelInfo',info);
+end
+
 % transform the child grains
 ok = agreement(1:nC) > get_option(varargin,'minAgreement',0);
 child = find(isC);
@@ -156,6 +195,44 @@ job.grains.prop.agreement = nan(length(job.grains),1);
 job.grains.prop.agreement(loc(job.grains.id+1) > 0) = agreement(nonzeros(loc(job.grains.id+1)));
 job.grains(child(ok)).meanOrientation = orientation(quaternion(p(1,ok).',p(2,ok).',p(3,ok).',p(4,ok).'),job.csParent);
 job.grains = job.grains.update;
+
+end
+
+function [z,lab,h] = regionMembers(u,pairs,w,a,M,S,tol)
+% regions of grains whose parent orientations u are members of one host, the member of every grain
+% and its host u inv(M): from the largest grain of the largest set of one orientation outwards, a
+% grain takes the member of the host of the neighbour it is reached from that lies within tol of
+% its orientation, along the longest boundary first; a grain no member reaches opens a new region
+
+n = size(u,2); nm = size(M,2); i = pairs(:,1).'; j = pairs(:,2).';
+c = zeros(nm,numel(i));
+for m = 1:nm, c(m,:) = aligned(hamilton(u(:,i),M(:,m)),u(:,j),S); end
+rel = max(c,[],1) > cos(tol/2); same = c(1,:) > cos(tol/2);
+comp = conncomp(graph(i(rel),j(rel),[],n)).'; one = conncomp(graph(i(same),j(same),[],n)).';
+A = accumarray(one,a); A = A(one);
+src = [i(rel) j(rel)]; dst = [j(rel) i(rel)]; wt = [w(rel); w(rel)]; live = true(size(src));
+z = zeros(n,1); lab = zeros(n,1); h = nan(4,n); nz = 0;
+while true
+  f = find(live & lab(src).' > 0 & lab(dst).' == 0);
+  if isempty(f)
+    % the largest grain left of every component opens a region as its host
+    un = find(lab == 0);
+    if isempty(un), break; end
+    [~,o] = sortrows([comp(un) A(un) a(un)],[1 -2 -3]); s = un(o([true; diff(comp(un(o))) ~= 0]));
+    z(s) = nz + (1:numel(s)); nz = nz + numel(s); lab(s) = 1; h(:,s) = u(:,s);
+    continue
+  end
+  es = src(f); ed = dst(f); best = zeros(1,numel(f)); bm = best; bs = best;
+  for m = 1:nm
+    [c,s] = aligned(hamilton(h(:,es),M(:,m)),u(:,ed),S);
+    up = c > best; best(up) = c(up); bm(up) = m; bs(up) = s(up);
+  end
+  ok = best > cos(tol/2); live(f(~ok)) = false;
+  f = f(ok); es = es(ok); ed = ed(ok); bm = bm(ok); bs = bs(ok);
+  [~,o] = sort(wt(f),'descend'); [d,first] = unique(ed(o),'stable'); o = o(first);
+  lab(d) = bm(o); z(d) = z(es(o));
+  h(:,d) = hamilton(hamilton(u(:,d),S(:,bs(o))),[1;-1;-1;-1] .* M(:,bm(o)));
+end
 
 end
 
