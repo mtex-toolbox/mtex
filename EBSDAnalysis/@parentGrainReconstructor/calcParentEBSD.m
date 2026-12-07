@@ -16,6 +16,8 @@ function ebsd = calcParentEBSD(job,varargin)
 %  ebsd.variantId - the variantId of the child phase
 %  ebsd.packetId  - the packetId of the child phase
 %  ebsd.fit       - fit of the reconstruction
+%  ebsd.familyId, ebsd.twinId - after calcParentFromEnergy('pixel'), the family and the member of
+%                   every pixel (twinId 0 the host, 1-4 its twins, as job.grains.twinId)
 
 % copy prior EBSD
 ebsd = job.ebsdPrior;
@@ -38,15 +40,17 @@ isNowParent = ebsd.phaseId == job.childPhaseId &...
 % maybe there is nothing to do
 if nnz(isNowParent) == 0, return; end
 
-% compute parent orientation
+% compute parent orientation: the parent grain's, or the pixel's own member where
+% calcParentFromEnergy('pixel') gave one
+ori = job.grains(ebsd.grainId(isNowParent)).meanOrientation;
+fm = job.familyModel;
+isPixel = isstruct(fm) && isfield(fm,'pixelParent') && numel(fm.pixelParent) == length(job.ebsdPrior);
+if isPixel
+  pp = fm.pixelParent(isNowParent); use = ~isnan(pp.a);
+  ori(use) = pp(use);
+end
 if check_option(varargin,'exactOR')
-
-  ori = calcParent(ebsd(isNowParent).orientations,...
-    job.grains(ebsd.grainId(isNowParent)).meanOrientation, job.p2c);
-else
-
-  ori = job.grains(ebsd.grainId(isNowParent)).meanOrientation;
- 
+  ori = calcParent(ebsd(isNowParent).orientations, ori, job.p2c);
 end
 
 % compute variantId
@@ -69,5 +73,13 @@ ebsd.prop.packetId(isNowParent) = pId;
 ebsd.prop.fit = nan(size(ebsd));
 ebsd(isNowParent).orientations = ori;
 ebsd.prop.fit(isNowParent) = fit;
+
+% the family and the member of every pixel of the pixel level
+if isPixel && isfield(fm,'pixelTwinId')
+  ebsd.prop.familyId = reshape(fm.pixelFamily,size(ebsd));
+  ebsd.prop.twinId = reshape(fm.pixelTwinId,size(ebsd));
+  keep = isNowParent | ebsd.phaseId == job.parentPhaseId;
+  ebsd.prop.familyId(~keep) = 0; ebsd.prop.twinId(~keep) = NaN;
+end
 
 end

@@ -25,9 +25,14 @@ function job = revert(job,doRevert)
 % MaParentGrainReconstruction
 %
 
-% forget votes and graph
+% forget votes, graph and families
 job.votes = [];
 job.graph = [];
+job.familyId = [];
+job.familyModel = [];
+job.familyHost = [];
+job.familyScale = [];
+job.familyTwin = [];
 
 % revert everything
 if nargin == 1, doRevert = true(size(job.grains)); end

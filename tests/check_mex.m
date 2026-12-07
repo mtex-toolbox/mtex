@@ -344,6 +344,15 @@ out = isequal(c1,c2) && isequal(p1,p2) && isequal(e1,e2);
 
 end
 
+function out = check_expansionMoveC
+
+% three pixels in a row, the middle one far cheaper in member 2: it alone takes 2
+u = [0 1; 0 -5; 0 1]; W = [0 0.5 0.5]; code = [0 1; 2 0];
+[mv,better,Enew] = expansionMoveC(2,true,[1;1;1],[0;0;0],u,[1;1;1],[1;1],[1;2],[2;3],[1;1],W,code,0);
+out = isequal(mv,2) && better && Enew == -4;
+
+end
+
 function out = check_jcvoronoi2_mex
 
 % a unit square of sites framed by a ring of dummies
