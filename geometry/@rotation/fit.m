@@ -29,6 +29,9 @@ function rot = fit(r,l,varargin)
 % 629.
 %
 
+assert(nargin < 3 || ~isa(varargin{1},'vector3d'),...
+  'The vectors need to be given as two lists: rotation.fit([r1,r2],[l1,l2])');
+
 if check_option(varargin,'antipodal') || r.antipodal || l.antipodal
   warning('antipodal symmetry not yet supported in rotation.fit');
 end
@@ -61,7 +64,7 @@ switch lower(get_option(varargin,'method','horn'))
     [U,~,V] = svd(M);
     
     if length(r)<3
-      S = ones(3);
+      S = eye(3);
       S(3,3) = det(V*U');
       rot = rotation.byMatrix(V*S*U');
     else

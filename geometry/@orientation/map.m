@@ -15,8 +15,8 @@ function ori = map(varargin)
 %
 % The second example defines a misorientation that aligns the lattice plane
 % |(100)| of the alpha phase with the lattice plane |(011)| of the beta phase
-% and the lattice direction |[111]| of the alpha phase with the lattice
-% direction |[01-1]| of the beta phase.
+% and the lattice direction |[01-1]| of the alpha phase with the lattice
+% direction |[11-1]| of the beta phase.
 %
 % Syntax
 %
@@ -28,9 +28,9 @@ function ori = map(varargin)
 %   % a misorientation from two pairs of crystal directions
 %   nAlpha = Miller({1,0,0},csAlpha,'hkl')
 %   nBeta  = Miller({0,1,1},csBeta, 'hkl')
-%   dAlpha = Miller({1,1,1},csAlpha,'uvw')
-%   dBeta  = Miller({0,1,-1},csBeta, 'uvw')
-%   mori = orientation.map(nAlpha,dAlpha,nBeta,dBeta)
+%   dAlpha = Miller({0,1,-1},csAlpha,'uvw')
+%   dBeta  = Miller({1,1,-1},csBeta, 'uvw')
+%   mori = orientation.map(nAlpha,nBeta,dAlpha,dBeta)
 %
 %   % an arbitrary orientation that maps h1 onto r1
 %   ori = orientation.map(h1,r1)
