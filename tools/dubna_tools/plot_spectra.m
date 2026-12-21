@@ -111,7 +111,7 @@ function tf = hasFigureWindows
 try
   tf = logical(feature('ShowFigureWindows'));
 catch
-  tf = usejava('desktop');
+  tf = desktop('-inuse');
 end
 
 end

@@ -33,7 +33,7 @@ sample = ['[11' ov '0]  {2' ov '11}  <1' ov '1' ov '1' ov '>  3' ov 'm  6' ov 'm
 [name,setFont] = commandWindowFont;
 
 if check_option(varargin,'check')
-  if usejava('desktop') && getMTEXpref('UTF8Output') && ...
+  if desktop('-inuse') && getMTEXpref('UTF8Output') && ...
       ~any(startsWith(name,getMTEXpref('overbarFonts',{}),'IgnoreCase',true))
     fprintf(['The command window font %s may not centre the bar in 1%s. ' ...
       'Try showOverbars(''cycle'') to find one that does, or set UTF8Output ' ...
@@ -77,7 +77,7 @@ function [name,setFont] = commandWindowFont
 
 FP = 'com.mathworks.services.FontPrefs';
 isCW = false;
-if usejava('desktop') && usejava('jvm')
+if desktop('-inuse') && usejava('jvm')
   % the Java desktop keeps the command window font in a font item of its own
   items = cell(javaMethod('getRegisteredComponents',FP).toArray);
   isCW = cellfun(@(it) strcmp(char(it.getPrefsTag),'Desktop.Font.CommandWindow'),items);
