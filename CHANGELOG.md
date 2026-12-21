@@ -495,6 +495,14 @@ including 6.1 have one combined list there and no entry here.
   its arrays `Shared Vertex List` and `Shared Faces List` there, not `SharedVertexList`
   and `SharedTriList`. Both spellings are read; checked on the Small IN100 pipelines
   01-07 of that release, 788 grains (#2633)
+- `data/EBSD/SmallIN100_MeshStats.dream3d` (176 MB) is no longer tracked, and with it Git
+  LFS is gone from the repository: every clone with git-lfs installed downloaded the file
+  against the 10 GB a month of LFS bandwidth of the organisation, which blocks all LFS
+  downloads once it is used up. `mtexdatafile('SmallIN100')` gives the path and fetches
+  the file on first use from release `v1` of `mtex-toolbox/mtex-data`, where the Python
+  port reads it from. The six documentation pages, the two thumbnail scripts and the
+  three `tests/slow` checks that read the file call it, so they also run from a release
+  zip, which ships without `data/EBSD`
 
 ### Plotting and Desktop
 

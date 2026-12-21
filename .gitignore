@@ -25,6 +25,7 @@ myScripts
 /data/HDF5/
 /data/h5data/
 /data/EBSD/copper29.h5oina
+/data/EBSD/SmallIN100_MeshStats.dream3d
 
 .mailmap
 gitTricks.md

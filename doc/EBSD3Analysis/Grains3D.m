@@ -23,7 +23,7 @@ how2plot = plottingConvention.default3D;
 % <EBSD3square.calcGrains.html |calcGrains|>, see
 % <Grains3DReconstruction.html Grain Reconstruction>.
 
-fname = fullfile(mtexDataPath,'EBSD','SmallIN100_MeshStats.dream3d');
+fname = mtexdatafile('SmallIN100');
 grains = grain3d.load(fname)
 
 %% Read the imported microstructure

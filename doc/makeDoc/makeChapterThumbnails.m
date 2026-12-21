@@ -305,7 +305,7 @@ switch name
     hold off
 
   case 'EBSD3Analysis'
-    grains = grain3d.load(fullfile(mtexDataPath,'EBSD','SmallIN100_MeshStats.dream3d'));
+    grains = grain3d.load(mtexdatafile('SmallIN100'));
     plot(grains,grains.meanOrientation,'LineStyle','none','micronbar','off')
     % seen from straight above a volume looks like a map, which defeats the point
     view(135,25); axis vis3d

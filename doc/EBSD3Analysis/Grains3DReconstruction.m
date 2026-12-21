@@ -18,7 +18,7 @@ how2plot = plottingConvention.default3D;
 % voxels form a three-dimensional array, so |ebsd(i,j,k)| addresses one of
 % them. Every further scalar array of the file becomes a property.
 
-fname = fullfile(mtexDataPath,'EBSD','SmallIN100_MeshStats.dream3d');
+fname = mtexdatafile('SmallIN100');
 ebsdImported = EBSD3.load(fname);
 ebsd = ebsdImported
 
