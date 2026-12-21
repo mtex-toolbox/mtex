@@ -202,7 +202,7 @@ out.resid = arrayfun(@(n) residOf(job,n,px),1:4);
 e = job.undistortedList(1).ebsd; i = job.undistortedList(1).img;
 ok = ~isnan(e.bc(:)) & ~isnan(i(:));
 out.indexed = nnz(e.isIndexed);
-out.corr    = corr(double(e.bc(ok)),double(i(ok)));
+c = corrcoef(double(e.bc(ok)),double(i(ok))); out.corr = c(1,2);
 
 end
 

@@ -76,7 +76,7 @@ ax = gca;
 p = findall(ax,'type','patch');
 V = p(1).Vertices;
 
-d = pdist2(V,V);
+d = vecnorm(permute(V,[1 3 2]) - permute(V,[3 1 2]),2,3);
 extent = max(d(:));
 
 close all

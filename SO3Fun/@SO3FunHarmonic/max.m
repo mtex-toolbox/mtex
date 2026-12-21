@@ -127,10 +127,8 @@ function [values,modes] = maxSteepestDescent(SO3F,varargin)
   
   % 2. Find maximal values
   width=5;
-  msk = true(2*width+1,2*width+1,2*width+1);
-  msk(width+1,width+1,width+1) = false;
-  y_dil = imdilate(y,msk);
-  M = y > y_dil;
+  w = 2*width+1;
+  M = y == movmax(movmax(movmax(y,w,1),w,2),w,3);
   
   % 3. Indicate corresponding rotations
   [u,~,id] = quadratureSO3Grid.uniqueQuadratureSO3Grid(N,'ClenshawCurtis',cs,ss);

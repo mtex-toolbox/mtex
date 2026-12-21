@@ -87,7 +87,7 @@ else
     reshape(ebsd.id,[numel(ebsd.id),1]),pos.x,pos.y,'nearest');
 
   % no interpolation further than one unit cell
-  [~,dist] = knnsearch(pos2d,[pos.x(:),pos.y(:)],'K',1,'Distance','euclidean');
+  [~,dist] = pointSearch(pos2d,[pos.x(:),pos.y(:)],1);
   toIgnore = reshape(dist,sGrid) >= mean(norm(unitCell));
 
   phaseId = nan(sGrid);

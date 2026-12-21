@@ -23,8 +23,6 @@ function [ind,d] = find(v,w,epsilon_or_k,varargin)
 %  d            - double array for k nearest neighbors, 
 %               - sparse double array for region search (0 whenever ind is 0)
 
-% TODO: knnsearch() and rangesearch() needs Statistical Toolbox
-
 % k is documented as int32 - cast it, integer types do not survive the
 % arithmetic done on k here and in @orientation/find
 if nargin>2, epsilon_or_k = double(epsilon_or_k); end
@@ -59,8 +57,7 @@ v = [-v;v];
 
 % k given ==> find k nearest neighbors, with a KD tree of [-v;v] if one is given
 if (floor(epsilon_or_k) == epsilon_or_k)
-  searcher = get_option(varargin,'searcher',v.abcd);
-  ind = knnsearch(searcher, w.abcd, 'K', epsilon_or_k);
+  ind = pointSearch(get_option(varargin,'searcher',v.abcd), w.abcd, epsilon_or_k);
   if (nargout == 2)
     d = angle(v.subSet(ind), w);
   end
@@ -71,14 +68,10 @@ end
 
 % epsilon given ==> perform range-search with radius epsilon
 % scale spherical region to euclidean region before starting rangesearch
-ind = rangesearch(v.abcd, w.abcd, sqrt(2) * sqrt(1 - cos(epsilon_or_k/2)));
-% first convert ind into sparse logical matrix of size numel(w) × numel(v)
-lens = cellfun(@numel, ind);
-row_idx = repelem((1:numel(w)), lens);
-col_idx = cell2mat(ind');
+[row_idx,col_idx] = pointSearch(v.abcd, w.abcd, sqrt(2) * sqrt(1 - cos(epsilon_or_k/2)), 'range');
 % 'project' the indices back from [v,-v] to the original grid v
 col_idx = mod(col_idx-1, orig_size) + 1; 
-ind = sparse(row_idx, col_idx, true(sum(lens),1), numel(w), orig_size); 
+ind = sparse(row_idx, col_idx, true(size(row_idx)), numel(w), orig_size);
 
 if (nargout == 2)
   d = angle(v.subSet(col_idx), reshape(w.subSet(row_idx), numel(row_idx), 1));

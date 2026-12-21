@@ -142,7 +142,7 @@ classdef S2FunMLS < S2Fun & MLSFun
       xyz = nodes.xyz;
       if nodes.antipodal, xyz = [xyz;-xyz]; end
       if ~isfield(nodes.opt,'searcher') || size(nodes.opt.searcher.X,1) ~= size(xyz,1)
-        nodes.opt.searcher = createns(xyz);
+        nodes.opt.searcher = pointSearch(xyz);
       end
     end
 

@@ -30,8 +30,6 @@ w = reshape(w, [], 1);
 
 v.antipodal = v.antipodal | check_option(varargin,'antipodal');
 
-distance = get_option(varargin, 'distance', 'euclidean', 'char');
-
 % if v or w is antipodal, we also search for neighbors on the opposite side
 % of the sphere later, we will have to 'project' the indices back down to
 % the original grid v this is done via the modulo operator, see below
@@ -51,13 +49,7 @@ end
 
 % k given ==> find k nearest neighbors
 if (floor(epsilon_or_k) == epsilon_or_k)
-  % a KDTreeSearcher stored with v, e.g. by S2FunMLS, serves when it was
-  % built for the points searched, [v;-v] in the antipodal case
-  if hasSearcher(v)
-    ind = knnsearch(v.opt.searcher, w.xyz, 'K', epsilon_or_k, 'distance', distance);
-  else
-    ind = knnsearch(v.xyz, w.xyz, 'K', epsilon_or_k, 'distance', distance);
-  end
+  ind = pointSearch(searcher(v), w.xyz, epsilon_or_k);
   if (nargout == 2)
     d = angle(v.subSet(ind), w);
   end
@@ -70,25 +62,12 @@ end
 % epsilon given ==> perform range-search with radius epsilon
 
 % scale spherical region to euclidean region before starting rangesearch
-% as for knn-search, use a stored searcher built for the points searched
-if hasSearcher(v)
-  ind = rangesearch(v.opt.searcher, w.xyz, sqrt(2) * sqrt(1 - cos(epsilon_or_k)));
-else
-  ind = rangesearch(v.xyz, w.xyz, sqrt(2) * sqrt(1 - cos(epsilon_or_k)));
-end
-% first convert ind into sparse logical matrix of size numel(w) × numel(v)
-lens = cellfun(@numel, ind);
-row_idx = repelem((1:numel(w)), lens);
-col_idx = cell2mat(ind');
-
-% if w has only 1 vector, then the index vectors are rows, which would cause
-%   angle to return a matrix with all cross-distances
-if (isscalar(w)), row_idx = row_idx(:); col_idx = col_idx(:); end 
+[row_idx,col_idx] = pointSearch(searcher(v), w.xyz, sqrt(2) * sqrt(1 - cos(epsilon_or_k)), 'range');
 
 % if v or w was antipodal, we 'doubled' the grid to [v;-v] and must now
 %   'project' the indices down to the original grid v
 col_idx = mod(col_idx-1, orig_size) + 1;
-ind = sparse(row_idx, col_idx, true(sum(lens),1), numel(w), orig_size);
+ind = sparse(row_idx, col_idx, true(size(row_idx)), numel(w), orig_size);
 
 if (nargout == 2)
   % if "d = angle(...)" yields wrong results, use the following
@@ -99,6 +78,10 @@ if (nargout == 2)
 end
 
 
-function tf = hasSearcher(v)
-% whether v carries a KD tree of exactly its points
-tf = isfield(v.opt,'searcher') && size(v.opt.searcher.X,1) == numel(v);
+function X = searcher(v)
+% a KD tree stored with v, e.g. by S2FunMLS, if built for exactly its points
+if isfield(v.opt,'searcher') && size(v.opt.searcher.X,1) == numel(v)
+  X = v.opt.searcher;
+else
+  X = v.xyz;
+end

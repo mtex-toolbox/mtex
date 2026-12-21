@@ -99,7 +99,11 @@ rot = rotation.byMatrix(B');
     % are the eigenvalues of the scatter matrix, the largest fixed at zero
 
     f = @(z) moments([z;0]) - kappa(1:2);
-    Z = fsolve(f, -ones(2,1), optimset('display', 'off', 'algorithm', 'levenberg-marquardt'));
+    if license('test','Optimization_Toolbox') && exist('fsolve','file')
+      Z = fsolve(f, -ones(2,1), optimset('display', 'off', 'algorithm', 'levenberg-marquardt'));
+    else
+      Z = fminsearch(@(z) sum(f(z).^2), -ones(2,1), optimset('display','off','TolX',1e-10,'TolFun',1e-16));
+    end
     Z = [Z; 0];
     [Z, ~] = sort(Z,'ascend');
 

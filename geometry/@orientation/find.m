@@ -109,7 +109,7 @@ if isK
   ind = zeros(numel(wq),epsilon_or_k);
   d = inf(numel(wq),epsilon_or_k);
   searched = [-vq;vq];
-  searcher = createns(searched.abcd);
+  searcher = pointSearch(searched.abcd);
   nb = batchSize(kSub);
   for first = 1:nb:numel(wq)
     I = first:min(first + nb - 1,numel(wq));
