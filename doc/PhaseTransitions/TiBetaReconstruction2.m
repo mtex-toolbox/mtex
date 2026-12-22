@@ -65,7 +65,7 @@ job.p2c = beta2alpha
 % one beta grain.
 % The same call transforms every alpha grain to a beta orientation.
 
-job.calcParentFromEnergy('scale',1)
+job.calcParentFromEnergy('region','scale',1)
 
 numFamilies = numel(job.familyHost)
 

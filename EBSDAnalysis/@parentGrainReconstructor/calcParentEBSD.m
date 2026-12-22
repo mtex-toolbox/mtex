@@ -16,7 +16,7 @@ function ebsd = calcParentEBSD(job,varargin)
 %  ebsd.variantId - the variantId of the child phase
 %  ebsd.packetId  - the packetId of the child phase
 %  ebsd.fit       - fit of the reconstruction
-%  ebsd.familyId, ebsd.twinId - after calcParentFromEnergy('pixel'), the family and the member of
+%  ebsd.familyId, ebsd.twinId - after calcParentFromEnergy('region'), the family and the member of
 %                   every pixel (twinId 0 the host, 1-4 its twins, as job.grains.twinId)
 
 % copy prior EBSD

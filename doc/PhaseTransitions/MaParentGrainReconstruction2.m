@@ -61,10 +61,10 @@ job.calcParent2Child
 % A misfit below 2 degrees costs nothing, and from 7 degrees on the cost
 % stays constant, so a badly fitting grain cannot dominate the result.
 % The option |'twin'| names the twin of the families, here $\Sigma 3$.
-% The same call carries out step 2 below as well; the flag |'pixel'| makes
-% it decide host and twin for every pixel.
+% The flag |'region'| selects this energy. The same call carries out step 2
+% below as well and decides host and twin for every pixel.
 
-job.calcParentFromEnergy('twin',CSL(3,job.csParent),'pixel')
+job.calcParentFromEnergy('region','twin',CSL(3,job.csParent))
 
 numFamilies = numel(job.familyHost)
 
@@ -293,7 +293,7 @@ medianDeviation = median(omega(~isnan(omega))) / degree
 
 %% Alternative: step 2 grain by grain
 %
-% Without the flag |'pixel'|, step 2 gives every child grain one member,
+% With the flag |'noPixel'|, step 2 gives every child grain one member,
 % the host or one of its twins; a boundary between two of them costs less
 % where it runs along the trace of the twin plane. Step 1 is the same.
 % <parentGrainReconstructor.mergeSimilar.html |mergeSimilar|> then merges
@@ -301,7 +301,7 @@ medianDeviation = median(omega(~isnan(omega))) / degree
 
 jobG = parentGrainReconstructor(ebsd,grains);
 jobG.p2c = job.p2c;
-jobG.calcParentFromEnergy('twin',CSL(3,jobG.csParent))
+jobG.calcParentFromEnergy('region','twin',CSL(3,jobG.csParent),'noPixel')
 
 jobG.mergeSimilar
 jobG.mergeSimilar('threshold',3*degree)

@@ -1,4 +1,4 @@
-function [lab,S] = minimizeTwins(model,z,H,k)
+function [lab,S] = minimizeTwins(model,z,H,k,passes)
 % minimiser of E2 by expansion moves, then single child moves, twice
 %
 % The misfit cost of a child on a member carries the lamella vote of its region. Every expansion
@@ -21,6 +21,7 @@ function [lab,S] = minimizeTwins(model,z,H,k)
 %  z     - region of every child
 %  H     - host @orientation of every region
 %  k     - scale of the misfit
+%  passes - 2, 1 for the first pass alone, 0 for the member of least cost, S the state of the first
 %
 % Output
 %  lab - member of every child, 1 the host
@@ -54,7 +55,12 @@ for v = 1:n
   col(v) = c;
 end
 
-lab = solve(U,@(li,lj) model.price(e,on,li + 0*i,lj + 0*j),i,j,col);
+if passes == 0
+  [~,lab] = min(U,[],2);
+else
+  lab = solve(U,@(li,lj) model.price(e,on,li + 0*i,lj + 0*j),i,j,col);
+end
+if passes < 2, S = struct('U',U,'D2',D,'Q',H(:) .* model.members,'H',H,'e',e,'on',on); return; end
 
 near = nearOf(lab,i,j,nm);
 

@@ -60,7 +60,7 @@ job.calcParent2Child
 % The option |'twin'| names the twin of the families, here $\Sigma 3$.
 % The same call carries out step 2 below as well.
 
-job.calcParentFromEnergy('twin',CSL(3,job.csParent))
+job.calcParentFromEnergy('region','twin',CSL(3,job.csParent),'noPixel')
 
 numFamilies = numel(job.familyHost)
 
@@ -245,7 +245,7 @@ hold off
 % only a degree or two apart. The segmentation can therefore merge laths of
 % that packet on both sides of a twin boundary into one child grain, and no
 % choice per child grain can put the twin boundary where it is.
-% The flag |'pixel'| refines step 2 pixel by pixel: every pixel of a family
+% The pixel step refines step 2 pixel by pixel: every pixel of a family
 % takes the host or a twin, the boundary inside a child grain is cheap along
 % the trace of the twin plane and expensive across it, and between child
 % grains it costs as in step 2. A twin boundary can then run straight along
@@ -256,7 +256,7 @@ hold off
 
 job2 = parentGrainReconstructor(ebsd,grains);
 job2.p2c = job.p2c;
-job2.calcParentFromEnergy('twin',CSL(3,job2.csParent),'pixel')
+job2.calcParentFromEnergy('region','twin',CSL(3,job2.csParent))
 
 %%
 % <parentGrainReconstructor.calcParentEBSD.html |calcParentEBSD|> now gives

@@ -20,7 +20,7 @@ function job = calcEnergyReliability(job)
 % probability.
 %
 % Syntax
-%   job.calcParentFromEnergy('twin',CSL(3,job.csParent))
+%   job.calcParentFromEnergy('region','twin',CSL(3,job.csParent))
 %   job.calcEnergyReliability
 %   childGrains = job.grainsPrior(~isnan(job.grainsPrior.familyProbability));
 %   plot(childGrains,childGrains.familyProbability)

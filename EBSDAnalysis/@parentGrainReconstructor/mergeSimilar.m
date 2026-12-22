@@ -11,7 +11,7 @@ function job = mergeSimilar(job, varargin)
 % Syntax
 %   job.mergeSimilar('threshold',5*degree)
 %
-%   job.calcParentFromEnergy
+%   job.calcParentFromEnergy('region')
 %   job.mergeSimilar
 %
 % Input
