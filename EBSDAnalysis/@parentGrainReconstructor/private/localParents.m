@@ -35,8 +35,8 @@ for a = 1:m
 end
 
 % the nodes of the family within 3 s, weighted by area and distance
-s = 4*sqrt(median(model.a(1:model.nChild))); nb = rangesearch(model.cen,model.cen,3*s);
-i = repelem((1:n).',cellfun(@numel,nb)); j = [nb{:}].'; f = z(i) == z(j); i = i(f); j = j(f);
+s = 4*sqrt(median(model.a(1:model.nChild))); [i,j] = pointSearch(model.cen,model.cen,3*s,'range');
+f = z(i) == z(j); i = i(f); j = j(f);
 w = model.a(j) .* exp(-sum((model.cen(i,:) - model.cen(j,:)).^2,2)/(2*s^2));
 W = sparse(i,j,w,n,n);
 

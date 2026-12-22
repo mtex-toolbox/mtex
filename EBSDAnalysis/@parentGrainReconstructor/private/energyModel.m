@@ -11,6 +11,7 @@ function model = energyModel(job,varargin)
 %  model.ori        - mean orientations of the child grains
 %  model.oriParent  - mean orientations of the retained parent grains
 %  model.a          - areas of the nodes in pixels
+%  model.h          - side of a square of one pixel's area
 %  model.cand       - their candidate parent orientations, one column per parent variant, for a
 %                     retained parent grain its own orientation in every column
 %  model.pairs      - neighbouring children as indices into model.ori
@@ -67,8 +68,8 @@ model.freeZone = get_option(varargin,'freeZone',2*degree);
 model.cap = get_option(varargin,'cap',7*degree);
 model.twinCap = get_option(varargin,'twinCap',5*degree);
 % lambda from the mean parent diameter, h the side of a square of one pixel's area
-uC = job.ebsdPrior.unitCell; h = sqrt(norm(sum(cross(uC,uC([2:end 1]))))/2);
-model.lambda = get_option(varargin,'boundaryCost',0.11 * get_option(varargin,'parentSize',8*h/0.11) / h);
+uC = job.ebsdPrior.unitCell; model.h = sqrt(norm(sum(cross(uC,uC([2:end 1]))))/2);
+model.lambda = get_option(varargin,'boundaryCost',0.11 * get_option(varargin,'parentSize',8*model.h/0.11) / model.h);
 model.twinCost = get_option(varargin,'twinBoundaryCost',model.lambda*[1/32 1]);
 model.traceTol = get_option(varargin,'traceTolerance',20*degree);
 model.vote = get_option(varargin,'lamellaVote',1);
@@ -328,7 +329,7 @@ function [U,D] = unary2(model,z,H,k)
 n = numel(z); D = misfit(model,1:n,H(z)); U = model.a .* model.f2(D,k,1:n);
 if model.vote == 0 || size(D,2) == 1, return; end
 s = sqrt(median(model.a)); c = model.cen; free = model.freeZone*k; cap = model.twinCap*k;
-nb = rangesearch(c,c,15*s); i = repelem((1:n).',cellfun(@numel,nb)); j = [nb{:}].';
+[i,j] = pointSearch(c,c,15*s,'range');
 in = z(i) == z(j) & i ~= j; i = i(in); j = j(in); dv = c(j,:) - c(i,:);
 for m = 2:size(D,2)
   v = H(z) * model.planes(m-1); t = atan2(v.x,-v.y); t = t(i);

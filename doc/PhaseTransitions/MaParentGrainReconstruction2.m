@@ -55,7 +55,9 @@ job.calcParent2Child
 % families and gives each family a host orientation.
 % It balances two costs.
 % Every child grain pays for its misfit, weighted by its area.
-% Every family pays for the length of its boundary.
+% Every family pays for the length of its boundary, at a price that grows
+% with the mean diameter of the parent grains. A first pass measures that
+% diameter on the families it finds.
 % A misfit below 2 degrees costs nothing, and from 7 degrees on the cost
 % stays constant, so a badly fitting grain cannot dominate the result.
 % The option |'twin'| names the twin of the families, here $\Sigma 3$.
