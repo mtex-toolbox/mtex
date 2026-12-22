@@ -70,16 +70,18 @@ CF = zeros(nD,max(n));
 CF(sub2ind(size(CF),cs,(1:numel(cs)).' - first(cs))) = fs;
 
 % ridge: a free face counts by what its misorientation has above the faces opposite to it in its
-% two cells, the farthest ones without a common vertex
+% two cells, the farthest ones without a common vertex; cells taken by their number of faces
 mid = (V(F(:,1),:) + V(F(:,2),:))/2;
 opp = nan(numel(k),2);
 for j = 1:2
-  cand = CF(c(k,j),:); n = size(cand,2);
-  Fc = reshape(F(max(cand,1),:),[],n,2);
-  d = reshape(vecnorm(mid(max(cand,1),:) - repmat(mid(k,:),n,1),2,2),[],n);
-  d(cand == 0 | any(Fc == F(k,1),3) | any(Fc == F(k,2),3)) = -1;
-  [d,i] = max(d,[],2); i = cand(sub2ind(size(cand),(1:numel(k)).',i));
-  opp(d > 0,j) = rel(i(d > 0));
+  for w = reshape(unique(n(c(k,j))),1,[])
+    r = find(n(c(k,j)) == w); kr = k(r); cand = CF(c(kr,j),1:w);
+    Fc = reshape(F(cand,:),[],w,2);
+    d = reshape(vecnorm(mid(cand,:) - repmat(mid(kr,:),w,1),2,2),[],w);
+    d(any(Fc == F(kr,1),3) | any(Fc == F(kr,2),3)) = -1;
+    [d,i] = max(d,[],2); i = cand(sub2ind(size(cand),(1:numel(kr)).',i));
+    opp(r(d > 0),j) = rel(i(d > 0));
+  end
 end
 opp = mean(opp,2,'omitnan'); opp(isnan(opp)) = 0;
 rel(k) = max(rel(k) - opp,0);

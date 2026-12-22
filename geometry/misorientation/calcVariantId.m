@@ -36,18 +36,13 @@ function [childId,packetId,bainId,fit] = calcVariantId(parentOri,childOri,p2c,va
 %  bainId    - bain id
 %  fit       - fit between parentOri and childOri vs. to the OR
 
-% all child variants
-childVariants  = variants(p2c, parentOri);
-
-if size(childVariants,1) == 1
-  childVariants = repmat(childVariants,length(childOri),1);
+% the best fitting child variant, in blocks that stay in the cache
+childOri = childOri(:); n = length(childOri); fit = zeros(n,1); childId = fit;
+for b = 1:2000:n
+  r = b:min(b+1999,n);
+  childVariants = variants(p2c,parentOri(min(r,numel(parentOri))));
+  [fit(r),childId(r)] = min(angle(childVariants,repmat(childOri(r),1,size(childVariants,2))),[],2);
 end
-
-% compute distance to all possible variants
-fit = angle(childVariants,repmat(childOri(:),1,size(childVariants,2)));
-
-% take the best fit
-[fit,childId] = min(fit,[],2);
 
 % compute packetId if required
 if nargout >= 2
