@@ -273,6 +273,15 @@ movedShare = nnz(moved) ./ numel(moved)
 % The pixel step is therefore an option.
 % A misfit below 2 degrees costs a pixel nothing, and the option |'scale'|
 % multiplies this bound.
+%
+% With the additional flag |'shortest'| the misfit only decides which
+% orientations a pixel may take.
+% These are the host and the twins that lie within 5 degrees of a candidate
+% of its child grain and that the grain or one of its neighbours already
+% carries.
+% Among them the step makes the twin boundaries as short as possible, again
+% cheap along the trace.
+% It tends to remove small twins that the flag |'pixel'| alone lets grow.
 
 %% How well the neighbours agree
 %
@@ -498,6 +507,9 @@ numLargeGrains = nnz(parentGrains.numPixel >= 1000)
 % The second sum prices the boundary between host and twin.
 % Along the trace of the twin plane it costs an eighth of what it costs
 % across the trace.
+% It is zero between two grains whose hosts differ by more than $\sigma$.
+% With the flag |'shortest'| the cost $u_p$ is zero for the members a pixel
+% may take and prohibitive for all others.
 % This is the pixel step of
 % <parentGrainReconstructor.calcParentFromEnergy.html
 % |calcParentFromEnergy|>, minimised by expansion moves.

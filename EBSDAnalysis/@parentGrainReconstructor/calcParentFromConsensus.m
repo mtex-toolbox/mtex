@@ -37,7 +37,11 @@ function job = calcParentFromConsensus(job,varargin)
 % misfit of the pixel to that member, which costs nothing up to 2 degree times scale: a host and
 % its twin share the variants on their common plane up to twice the angle between that plane and
 % its counterpart in the child, and the misfit does not tell the two apart. A boundary between
-% host and twin is cheap along the trace of the twin plane, through child grains too.
+% host and twin is cheap along the trace of the twin plane, through child grains too. Between two
+% grains of a region whose hosts differ by more than sigma it costs nothing, they are of two parents.
+% With the flag shortest the misfit only decides which members a pixel may take: those within sigma
+% of its child grain that the grain or a neighbour in its region carries. Among them the step
+% minimises the length of the twin boundaries, cheap along the trace.
 % calcParentEBSD gives every pixel the host of its grain turned to the pixel's member; job.grains
 % stay as they are.
 %
@@ -78,6 +82,8 @@ function job = calcParentFromConsensus(job,varargin)
 % Flags
 %  variant - the child grains take their variant P_i in place of the parent field
 %  pixel   - host or twin per pixel (needs a twin and EBSD on a square or hexagonal grid)
+%  shortest - with pixel, the shortest twin boundaries in place of the misfit; scale,
+%            twinBoundaryCost, pixelSupport, pixelRadius, pixelMisfit and pixelRounds have no effect
 %
 % See also
 % parentGrainReconstructor.calcParentFromVote parentGrainReconstructor.calcParentFromGraph
@@ -178,12 +184,20 @@ if check_option(varargin,'pixel')
   m = quaternion(model.members); a = model.a;
   [z,member,h] = regionMembers(p,pairs,len,a,[m.a(:) m.b(:) m.c(:) m.d(:)].',S,sigma);
   h = orientation(quaternion(h(1,:).',h(2,:).',h(3,:).',h(4,:).'),job.csParent);
+  % neighbours in a region whose hosts agree, the others are of two parents
+  e = find(z(pairs(:,1)) == z(pairs(:,2))); e = e(angle(h(pairs(e,1)),h(pairs(e,2))) < sigma);
   % the misfit of every grain to the members of its host
-  St = struct('H',h,'Q',h .* model.members,'e',find(z(pairs(:,1)) == z(pairs(:,2))));
+  St = struct('H',h,'Q',h .* model.members,'e',e);
   St.D2 = model.dist(1:n,St.Q); St.on = model.onTrace(St.e,h(pairs(St.e,1)));
   k = get_option(varargin,'scale',1);
-  St.U = a .* model.f2(St.D2,k,1:n);
-  [pm,info] = minimizePixels(job,model,z,member,St,k,varargin{:});
+  St.U = a .* model.f2(St.D2,k,1:n); opt = varargin;
+  if check_option(varargin,'shortest')
+    % free are the members within sigma that the grain or a neighbour carries, the others excluded
+    own = full(sparse(1:n,member,1,n,numel(m))) > 0; near = sparse(pairs(e,:),pairs(e,[2 1]),1,n,n) * own > 0;
+    St.U = 1e3 * a .* ~(own | near & St.D2 < sigma & (1:n).' <= nC);
+    opt = [opt,{'pixelMisfit',0,'pixelSupport',0,'pixelRounds',1,'pixelIsland',0,'pixelCore',0}];
+  end
+  [pm,info] = minimizePixels(job,model,z,member,St,k,opt{:});
   parent = orientation(quaternion.nan(numel(pm),1),job.csParent); use = pm > 0;
   parent(use) = h(info.child(use)) .* reshape(model.members(pm(use)),[],1);
   job.familyModel = struct('pixelParent',parent,'pixelMember',pm,'z',z,'member',member,'nChild',nC,'k',k,'pixelInfo',info);

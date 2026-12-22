@@ -57,6 +57,7 @@ function [pm,info] = minimizePixels(job,model,z,lab,S,k,varargin)
 %  pixelStencil - (default 3, on a hexagonal grid 4)
 %  pixelTrace   - (default 1/8)
 %  pixelIsland  - (default 2)
+%  pixelCore    - discount next to a core of the twin (default 0.5)
 %
 % References
 %
@@ -70,6 +71,7 @@ rounds = get_option(varargin,'pixelRounds',2);
 alpha = get_option(varargin,'pixelMisfit',1);
 rho = get_option(varargin,'pixelRadius',2);
 epsT = get_option(varargin,'pixelTrace',1/8);
+core = get_option(varargin,'pixelCore',0.5);
 gamma = get_option(varargin,'pixelIsland',2) * model.twinCost(2) * sqrt(median(model.a(1:model.nChild)));
 n = numel(z); nm = numel(model.members); a = model.a;
 
@@ -191,8 +193,8 @@ info.child = c(ax(newId(:)));
   function W = corePrices(members)
     % the price of every edge type, the columns of code(li,lj): none, host to twin, twin to host, twin to twin
     ring = twinCoreNeighbours(members,i2,j2,nm);
-    left = prices.hostTwin .* (1 - 0.5*(~prices.on & ring(prices.children(:,1),:)));
-    right = prices.hostTwin .* (1 - 0.5*(~prices.on & ring(prices.children(:,2),:)));
+    left = prices.hostTwin .* (1 - core*(~prices.on & ring(prices.children(:,1),:)));
+    right = prices.hostTwin .* (1 - core*(~prices.on & ring(prices.children(:,2),:)));
     W = [zeros(size(prices.twinTwin)) double(right) double(left) prices.twinTwin];
   end
 

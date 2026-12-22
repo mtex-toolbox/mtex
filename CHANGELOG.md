@@ -296,7 +296,17 @@ including 6.1 have one combined list there and no entry here.
   austenite hidden; at `scale` 1.5 and 2 the frames gain 1.6 points and the hidden maps
   lose 0.5 and 0.7, so the step is an option. On `mtexdata martensite` with the child
   grains of the doc page (15873 grains, no retained austenite, 4 threads) it adds 9 s to
-  13 s and moves 2.4 % of the pixels between host and twin
+  13 s and moves 2.4 % of the pixels between host and twin. A boundary between two grains
+  of a region whose hosts differ by more than the tolerance costs nothing: a region may
+  hold two parents of nearly the same orientation, and their boundary to a third is not
+  a twin boundary
+- the flag `shortest` of `calcParentFromConsensus`, with `pixel`, minimises the length of
+  the twin boundaries, cheap along the trace, among the members within the tolerance that
+  the child grain or a neighbour in its region carries, in place of the misfit. It needs
+  none of the options `scale`, `twinBoundaryCost`, `pixelSupport`, `pixelMisfit`,
+  `pixelRadius` and `pixelRounds`. Share within 5 degree of the true parent on the closed
+  parent map, `pixel` and `shortest`: 82.7 and 82.8 % on the five pairs, 91.0 and 91.3 %
+  on the 21 frames, 93.6 and 93.6 % on six maps with the austenite hidden
 
 ### Grain Boundaries
 
