@@ -30,7 +30,7 @@ function model = energyModel(job,varargin)
 %  model.fit(i,K,g) - misfit of every child i to the members of its own host g, numel(i) x members
 %  model.fit(i,K,g,true) - smallest misfit over the members of each child's host
 %  model.f(d,k,i)   - cost of the misfit d of the nodes i at the scale k in E1, uncapped for a
-%                     retained parent grain, zero for a misindexed one
+%                     retained parent grain
 %  model.f2(d,k,i)  - the same in E2, with the cap twinCap
 %  model.refit(i,g,Q,k) - hosts Q of the groups g of the children i refitted, and their fidelity
 %  model.join(z,H,pr,k,better) - fidelity of the union of the regions pr(:,1), pr(:,2) under the
@@ -105,16 +105,11 @@ model.planes = normalize(t.axis);
 e = find(model.pairs(:,1) <= model.nChild & model.pairs(:,2) > model.nChild);
 d = min(misfit(model,model.pairs(e,1),model.oriParent(model.pairs(e,2) - model.nChild)),[],2);
 model.len(e) = model.len(e) .* (1 + 4 * max(0,1 - d/model.cap));
-% a retained grain without a retained neighbour that no neighbouring child fits within twinCap is
-% misindexed and pays no misfit
-dR = accumarray(model.pairs(e,2) - model.nChild,d,[numel(model.oriParent) 1],@min,inf);
-dR(model.pairs(model.pairs(:,1) > model.nChild,:) - model.nChild) = 0;
-w = [true(model.nChild,1); dR < model.twinCap];
 
 sigma = 2*degree;
 % a retained parent grain pays its misfit without free zone and cap
 isC = @(i) i(:) <= model.nChild;
-f = @(d,k,cap,i) w(i(:)) .* min((max(d - model.freeZone*k*isC(i),0)/(sigma*k)).^2, ((cap - model.freeZone)/sigma)^2 ./ isC(i));
+f = @(d,k,cap,i) min((max(d - model.freeZone*k*isC(i),0)/(sigma*k)).^2, ((cap - model.freeZone)/sigma)^2 ./ isC(i));
 model.f = @(d,k,i) f(d,k,model.cap,i); model.f2 = @(d,k,i) f(d,k,model.twinCap,i);
 model.dist = @(i,Q) dist(model,i,Q);
 model.misfit = @(i,H) misfit(model,i,H);

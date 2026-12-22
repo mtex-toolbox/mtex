@@ -276,6 +276,11 @@ including 6.1 have one combined list there and no entry here.
   fitted from Kurdjumov-Sachs, 4 threads) it takes 1.9 s and `calcGrains` at 5 degree on
   `calcParentEBSD` gives 197 parent grains without a merge, 208 with the flag `variant`,
   and 208 in 4.0 s with `'twin',CSL(3,csParent)`. Doc page ConsensusBasedReconstruction
+- `calcParentFromEnergy` and `calcParentFromConsensus` set misindexed parent grains to
+  notIndexed: measured parent grains without a neighbouring parent grain that no
+  neighbouring child grain fits within 5 degree under the OR, directly or as a twin. They
+  are notIndexed in `job.grains` and in the parent map of `calcParentEBSD`; `job.revert`
+  restores them
 - the flag `pixel` of `calcParentFromConsensus`, with the option `twin`, refines the
   choice between a parent orientation and its twins pixel by pixel, on the pixel step of
   `calcParentFromEnergy` (`private/minimizePixels.m`). The grains whose parent

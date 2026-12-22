@@ -18,10 +18,8 @@ function job = calcParentFromRegions(job,varargin)
 % retained grain stays on the member of its own orientation. The boundary between a child and a
 % retained grain counts in L up to five times, by 1 + 4 max(0, 1 - d/cap) with d the misfit of the
 % child to the retained grain under the OR, so that the children next to a retained grain join its
-% family and its member where they fit it. A retained grain without a retained neighbour that no
-% neighbouring child fits within twinCap under the OR, the host or a twin of the retained grain, is
-% taken as misindexed and pays no misfit, so that it lies as an island in the family around it.
-% They keep their orientation and only take a family and a member.
+% family and its member where they fit it. They keep their orientation and only take a family and a
+% member.
 %
 % The boundary cost lambda is 0.11 D / h, with h^2 the area of one pixel and D the mean equivalent
 % circle diameter of the parent grains including their twins. Unless given, D is measured on the
@@ -159,6 +157,7 @@ if check_option(varargin,'pixel')
   assert(~isempty(twin) && any(length(job.ebsdPrior.unitCell) == [4 6]),...
     'Pixel reconstruction needs a twin and EBSD on a square or hexagonal grid.');
 end
+excludeMisindexed(job,twin);
 % without boundaryCost and parentSize a first pass at lambda 8 measures D on its families
 sized = check_option(varargin,{'boundaryCost','parentSize'});
 if ~sized, varargin = [varargin,'boundaryCost',8]; end

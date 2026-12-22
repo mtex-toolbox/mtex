@@ -32,6 +32,11 @@ ebsd.grainId(ebsd.grainId>0) = job.mergeId(ebsd.grainId(ebsd.grainId>0));
 grainIds = max(1,ebsd.grainId);
 grainIds(~isRecData) = 1;
 
+% the pixels of misindexed parent grains
+isOut = ebsd.phaseId == job.parentPhaseId & ebsd.grainId(:) > 0 & ...
+  ismember(job.grains.phaseId(grainIds(:)),find(~[job.grains.CSList.isIndexed]));
+ebsd.phaseId(isOut) = job.grains.phaseId(grainIds(isOut));
+
 % consider only child pixels that have been reconstructed to parent
 % grains
 isNowParent = ebsd.phaseId == job.childPhaseId &...

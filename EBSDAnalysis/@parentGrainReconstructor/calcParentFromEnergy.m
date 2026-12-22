@@ -20,6 +20,10 @@ function job = calcParentFromEnergy(job,varargin)
 % by pixel. <parentGrainReconstructor.calcParentEBSD.html calcParentEBSD> returns these pixel
 % parents, job.grains keep one parent orientation per grain.
 %
+% A measured parent grain without a neighbouring parent grain that no neighbouring child grain fits
+% within 5 degree under the OR, directly or as a twin, is taken as misindexed: it becomes notIndexed
+% in job.grains and in the parent map.
+%
 % Syntax
 %
 %   % the agreement of neighbouring grains
