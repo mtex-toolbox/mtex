@@ -202,8 +202,7 @@ twinGBCDSummary = table(twinPeak,...
 % no stereological reconstruction is required. We use the DREAM.3D data set
 % introduced in <Grains3D.html Three-Dimensional Grains>.
 
-grains3 = grain3d.load(...
-  fullfile(mtexDataPath,'EBSD','SmallIN100_MeshStats.dream3d'));
+grains3 = grain3d.load(mtexdatafile('SmallIN100'));
 
 % separate internal interfaces from faces on the measured box
 allB3 = grains3.boundary;

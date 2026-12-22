@@ -66,7 +66,7 @@ function L = farLengths(gB,P,d)
 
 near = false(size(gB.allV,1),1);
 X = gB.allV.xyz;
-if ~isempty(P), near = min(pdist2(X(:,1:2),P),[],2) < d/4; end
+if ~isempty(P), [~,dP] = pointSearch(P,X(:,1:2),1); near = dP < d/4; end
 L = sort(gB.segLength(~any(near(gB.F),2)));
 
 end

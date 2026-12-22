@@ -12,7 +12,7 @@
 plottingConvention.default('y↑→x');
 how2plot = plottingConvention.default3D;
 
-fname = fullfile(mtexDataPath,'EBSD','SmallIN100_MeshStats.dream3d');
+fname = mtexdatafile('SmallIN100');
 ebsd = EBSD3.load(fname);
 [grains,ebsd] = calcGrains(ebsd,'angle',5*degree);
 gB = grains.boundary

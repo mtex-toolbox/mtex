@@ -36,7 +36,11 @@ Installation and requirements
 =============================
 
 MTEX requires MATLAB R2022b or later and comes with binaries from the
-[NFFT](https://www-user.tu-chemnitz.de/~potts/nfft/).
+[NFFT](https://www-user.tu-chemnitz.de/~potts/nfft/). No further toolbox is
+needed. With the Statistics and Machine Learning Toolbox nearest neighbour
+searches run faster, and the options `calcCluster(...,'method','matlab')`,
+`'lsqlin'` of the RBF approximation and the optimal subsampling of `S2FunMLS`
+use the Statistics and Machine Learning and the Optimization Toolbox.
 
 To install proceed as follows:
 

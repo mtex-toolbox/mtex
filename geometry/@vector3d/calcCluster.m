@@ -59,7 +59,7 @@ switch method
     if isempty(radius)
       
       k = 10;
-      [~, dist] = knnsearch(data, data, "K", k+1);
+      [~, dist] = pointSearch(data, data, k+1);
       % in the units of CLASSIX, which scales by the median distance to the mean
       radius = 1.5 * median(dist(:,end)) / median(vecnorm(data - mean(data),2,2));
 

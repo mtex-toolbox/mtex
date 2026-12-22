@@ -217,7 +217,7 @@ unitCell = []; dxy = []; rot = 0;
 
 % work on a spatially contiguous chunk, so the local neighbor structure survives
 q = subSample(xy,5000);
-if size(q,1) < 30, return; end
+if size(q,1) < 30 || rank(q - q(1,:)) < 2, return; end
 
 % the nearest shell of a lattice is among the Delaunay edges
 dt = delaunayTriangulation(q);

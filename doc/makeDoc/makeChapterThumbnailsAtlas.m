@@ -243,8 +243,7 @@ switch name
     polishMTEX;
 
   case 'EBSD3Analysis'
-    grains = grain3d.load(fullfile(mtexDataPath,'EBSD', ...
-      'SmallIN100_MeshStats.dream3d'));
+    grains = grain3d.load(mtexdatafile('SmallIN100'));
     mtexCanvas;
     plot(grains,grains.meanOrientation,'LineStyle','none','micronbar','off');
     view(132,24); axis tight equal vis3d

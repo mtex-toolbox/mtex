@@ -319,8 +319,7 @@ for nameC = {'twins','titanium'}
   % every site it created is one gridify creates too, but not the other way round
   A = [fp.pos.x(:) fp.pos.y(:)];
   B = [fg.pos.x(:) fg.pos.y(:)];
-  % pdist2(X,Y,'Smallest',1) gives one distance per point of Y, so mind the order
-  dNear = pdist2(B,A,'euclidean','Smallest',1).';
+  [~,dNear] = pointSearch(B,A,1);
   nOutside = nnz(dNear > 0.1*e.dPos);
   assert(nOutside == 0, ...
     ['check_gridify: %s - the lattice route created %d sites that gridify ' ...
@@ -347,7 +346,7 @@ assert(length(filled) > length(holed), ...
   'check_gridify: fill did not materialise the removed pixels');
 
 % back at their old positions and carrying data - fill leaves the convex hull empty
-d = pdist2([filled.pos.x filled.pos.y],[gone.x gone.y],'euclidean','Smallest',1);
+[~,d] = pointSearch([filled.pos.x filled.pos.y],[gone.x gone.y],1);
 assert(all(d < 1e-9), ...
   'check_gridify: fill did not restore %d of the removed pixels', nnz(d >= 1e-9));
 
@@ -570,7 +569,7 @@ for nameC = {'twins','titanium'}
   try
     evalc('export_ang(eR,f)');
   catch ME
-    ok = strcmp(ME.identifier,'MTEX:export_ang:notAxisAligned');
+    ok = strcmp(ME.identifier,'MTEX:export:notAxisAligned');
   end
   assert(ok, 'check_gridify: export_ang did not refuse a rotated %s map', name);
 

@@ -53,8 +53,8 @@ if check_option(varargin,'integral') % the integral method
 
   % set everything to nan where the loop crosses a grain or outer domain boundary
   sq = 2*wS-1;
-  W((ordfilt2(ebsd.grainId,sq^2,ones(sq,sq)) ~= ordfilt2(ebsd.grainId,1,ones(sq+2,sq+2))) | ...
-    (ordfilt2(ebsd.grainId,1,ones(sq,sq)) ~= ordfilt2(ebsd.grainId,(sq+2)^2,ones(sq+2,sq+2)))) = NaN;
+  g = ebsd.grainId;
+  W(winMax(g,sq) ~= -winMax(-g,sq+2) | -winMax(-g,sq) ~= winMax(g,sq+2)) = NaN;
 
 
   W = ebsd.orientations .* W;
@@ -72,5 +72,14 @@ else
   W = reshape(W,size(ebsd));
   
 end
+
+end
+
+
+function M = winMax(A,s)
+% maximum over the s x s window around every entry, zero outside A
+h = (s-1)/2;
+P = zeros(size(A)+2*h); P(h+1:end-h,h+1:end-h) = A;
+M = movmax(movmax(P,s,1,'Endpoints','discard'),s,2,'Endpoints','discard');
 
 end
