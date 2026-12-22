@@ -1,7 +1,7 @@
-VectorDefinition                        Definition
-VectorsOperations                       Operations
+VectorDefinition                        Defining Vectors
+VectorsOperations                       Vector Operations
 VectorsAxes                             Axes
 CrystalDirections                       Miller Indices
 LatticeMetric                           Lattice Metric and Plane Geometry
 CrystalReferenceSystem                  Reference System
-CrystalOperations                       Operations
+CrystalOperations                       Operations on Crystal Directions
