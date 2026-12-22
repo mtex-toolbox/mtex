@@ -1,0 +1,45 @@
+function check_parentConsensus
+% calcParentFromConsensus on a synthetic map with known parents: three fcc parent grains, one of them with a
+% Sigma3 twin lamella along the trace of its twin plane, every parent tiled by blocks of its K-S variants with
+% 1 degree scatter. The parents are recovered up to the choice between a host and its twin, nearly all of
+% them exactly, with and without the flag variant and the option twin, and whatever the order of the grains.
+%
+% Takes about 2 s.
+
+csP = crystalSymmetry('m-3m',[3.6 3.6 3.6],'mineral','fcc');
+csC = crystalSymmetry('m-3m',[2.87 2.87 2.87],'mineral','bcc');
+p2c = orientation.KurdjumovSachs(csP,csC);
+twin = orientation.byAxisAngle(Miller(1,1,1,csP),60*degree,csP,csP);
+
+% parent 1 has its (111) normal in the y-z plane, 60 degree from z: the trace of the twin plane runs along x
+rng(1); blk = 4; nb = 12; n = nb*blk;
+A = orientation(rotation.map(vector3d(Miller(1,1,1,csP)),vector3d(0,sin(60*degree),cos(60*degree))),csP);
+parents = [A, A .* twin, orientation.rand(2,csP).'];
+[bx,by] = ndgrid(1:nb,1:nb);
+pId = 3 + (by > nb/2); pId(bx <= nb/2) = 1; pId(bx <= nb/2 & by > 4 & by <= 8) = 2;
+
+% a block of blk x blk pixels per variant
+child = variants(p2c,parents(pId(:)),randi(24,nb^2,1));
+child = child(:) .* orientation.byAxisAngle(vector3d.rand(nb^2,1),1*degree,csC,csC);
+blockId = kron(reshape(1:nb^2,nb,nb),ones(blk));
+ebsd = EBSDsquare([],rotation(child(blockId)),3*ones(n),[0 1 2],{'notIndexed',csP,csC},'dxy',[1 1]);
+[grains,ebsd] = calcGrains(ebsd,'angle',3*degree);
+truth = parents(accumarray(ebsd.grainId(:),pId(blockId(:)),[],@mode)); [~,k] = sort(grains.id); area = grains.numPixel(k);
+
+tol = 2.5*degree; ref = [];
+for opt = {{},{'variant'},{'twin',twin},{'twin',twin,'variant'}}
+  for shuffled = [false true]
+    g = grains; if shuffled, g = grains(randperm(length(grains))); end
+    job = parentGrainReconstructor(ebsd,g,p2c); job.reportFit = false;
+    job.calcParentFromConsensus(opt{1}{:});
+    [~,k] = sort(job.grains.id); assert(all(job.grains.phaseId == job.parentPhaseId),'a child grain is left');
+    P = orientation(quaternion(job.grains.prop.meanRotation(k)),csP); P = P(:);
+    m = inv(P) .* truth(:); right = angle(m) < tol;
+    assert(all(right | angle(m,twin) < tol),'%s: a parent that is neither the true one nor its twin',strjoin(string(cellfun(@class,opt{1},'UniformOutput',false))));
+    assert(sum(area(right)) > 0.9*sum(area),'%s: %.0f %% of the area on the true parent',strjoin(string(cellfun(@class,opt{1},'UniformOutput',false))),100*sum(area(right))/sum(area));
+    % the order of the grains does not enter
+    if shuffled, assert(max(angle(P,ref)) < 1e-6,'the result depends on the order of the grains'); else, ref = P; end
+  end
+end
+
+end
