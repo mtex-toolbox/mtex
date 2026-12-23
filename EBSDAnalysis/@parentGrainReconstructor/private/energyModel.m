@@ -11,7 +11,6 @@ function model = energyModel(job,varargin)
 %  model.ori        - mean orientations of the child grains
 %  model.oriParent  - mean orientations of the retained parent grains
 %  model.a          - areas of the nodes in pixels
-%  model.h          - side of a square of one pixel's area
 %  model.cand       - their candidate parent orientations, one column per parent variant, for a
 %                     retained parent grain its own orientation in every column
 %  model.pairs      - neighbouring children as indices into model.ori
@@ -66,14 +65,16 @@ model.p2c = job.p2c;
 
 model.freeZone = get_option(varargin,'freeZone',2*degree);
 model.cap = get_option(varargin,'cap',7*degree);
-model.twinCap = get_option(varargin,'twinCap',5*degree);
-% lambda from the mean parent diameter, h the side of a square of one pixel's area
-uC = job.ebsdPrior.unitCell; model.h = sqrt(norm(sum(cross(uC,uC([2:end 1]))))/2);
-model.lambda = get_option(varargin,'boundaryCost',0.11 * get_option(varargin,'parentSize',8*model.h/0.11) / model.h);
+model.twinCap = get_option(varargin,'twinCap',model.cap);
+model.lambda = get_option(varargin,'boundaryCost',8);
 model.twinCost = get_option(varargin,'twinBoundaryCost',model.lambda*[1/32 1]);
 model.traceTol = get_option(varargin,'traceTolerance',20*degree);
-model.vote = get_option(varargin,'lamellaVote',1);
-model.lamellaMove = get_option(varargin,'lamellaMove',true);
+% additions to E2, off by default
+model.vote = get_option(varargin,'lamellaVote',0);
+model.lamellaMove = get_option(varargin,'lamellaMove',false);
+model.memberMeans = get_option(varargin,'memberMeans',false);
+model.twinRate = get_option(varargin,'twinRate',0);
+model.twinCore = get_option(varargin,'twinCore',0);
 
 % common boundary of neighbouring children
 gB = job.grains.boundary;
@@ -105,17 +106,18 @@ model.planes = normalize(t.axis);
 e = find(model.pairs(:,1) <= model.nChild & model.pairs(:,2) > model.nChild);
 d = min(misfit(model,model.pairs(e,1),model.oriParent(model.pairs(e,2) - model.nChild)),[],2);
 model.len(e) = model.len(e) .* (1 + 4 * max(0,1 - d/model.cap));
-% a retained grain without a retained neighbour that no neighbouring child fits within twinCap is
+% a retained grain without a retained neighbour that no neighbouring child fits within 5 degree is
 % misindexed and pays no misfit
 dR = accumarray(model.pairs(e,2) - model.nChild,d,[numel(model.oriParent) 1],@min,inf);
 dR(model.pairs(model.pairs(:,1) > model.nChild,:) - model.nChild) = 0;
-w = [true(model.nChild,1); dR < model.twinCap];
+w = [true(model.nChild,1); dR < 5*degree];
 
 sigma = 2*degree;
 % a retained parent grain pays its misfit without free zone and cap
 isC = @(i) i(:) <= model.nChild;
 f = @(d,k,cap,i) w(i(:)) .* min((max(d - model.freeZone*k*isC(i),0)/(sigma*k)).^2, ((cap - model.freeZone)/sigma)^2 ./ isC(i));
 model.f = @(d,k,i) f(d,k,model.cap,i); model.f2 = @(d,k,i) f(d,k,model.twinCap,i);
+model.f5 = @(d,k,i) f(d,k,5*degree,i);
 model.dist = @(i,Q) dist(model,i,Q);
 model.misfit = @(i,H) misfit(model,i,H);
 model.copies = @(H,cap) copies(model,H,cap);
@@ -226,7 +228,7 @@ function c = price(model,e,on,mi,mj,near)
 t = max(mi,mj) - 1; ht = find(min(mi,mj) == 1 & t > 0); x = sub2ind(size(on),ht,t(ht));
 c = repmat(model.twinCost(2),size(e));
 c(ht) = model.twinCost(2 - on(x));
-if nargin > 5, h = ~on(x) & near(x + numel(on)*(mi(ht) > 1)); c(ht(h)) = c(ht(h)) / 2; end
+if nargin > 5, h = ~on(x) & near(x + numel(on)*(mi(ht) > 1)); c(ht(h)) = c(ht(h)) * (1 - model.twinCore); end
 c = model.len(e) .* c .* (mi ~= mj);
 
 end
@@ -345,9 +347,9 @@ end
 function mg = margins(model,z,H,lab,k)
 % per child the margins of the two steps and the possible-twin flag
 
-% reliability is calibrated with the step 2 cap for both margins of step 1
-model.cap = model.twinCap;
-model.f = model.f2;
+% reliability is calibrated with a cap at 5 degree for both margins of step 1
+model.cap = 5*degree;
+model.f = model.f5;
 n = numel(z); a = model.a; P = model.pairs; w = model.lambda * model.len; f = @(d,i) model.f(d,k,i);
 fi = a .* f(min(misfit(model,1:n,H(z)),[],2),1:n); in = z(P(:,1)) == z(P(:,2)); o = find(~in);
 

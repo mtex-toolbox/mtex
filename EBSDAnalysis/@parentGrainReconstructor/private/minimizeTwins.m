@@ -56,28 +56,32 @@ end
 
 lab = solve(U,@(li,lj) model.price(e,on,li + 0*i,lj + 0*j),i,j,col);
 
-near = nearOf(lab,i,j,nm);
-
-% the members holding three children or more of a region toward the mean of their candidates
-Q = H(:) .* model.members;
-h = reshape(Q(sub2ind(size(Q),z,lab)),[],1);
-[~,v] = min(angle(model.cand,h),[],2);
-q = project2FundamentalRegion(model.cand(sub2ind(size(model.cand),(1:n).',v)),h);
-q = [q.a q.b q.c q.d]; h = [h.a h.b h.c h.d]; q = q .* sign(sum(q .* h,2)) .* a;
-[g,~,ig] = unique([z lab],'rows'); m = accumarray(ig,1); mu = zeros(numel(m),4);
-for d = 1:4, mu(:,d) = accumarray(ig,q(:,d)); end
-[~,first] = unique(ig); rho = m ./ (m + 3); x = (1 - rho) .* h(first,:) + rho .* mu ./ vecnorm(mu,2,2);
-x = x(m >= 3,:) ./ vecnorm(x(m >= 3,:),2,2); g = g(m >= 3,:);
-Q(sub2ind(size(Q),g(:,1),g(:,2))) = orientation(quaternion(x(:,1),x(:,2),x(:,3),x(:,4)),Q.CS,Q.SS);
-D2 = model.dist(1:n,Q(z,:));
-
-% the twin rate of the map
-W = accumarray([z lab],a,[numel(H) nm]); [~,ref] = max(W,[],2); ref = ref(z);
-p = sum(a(lab ~= ref)) / sum(a);
-U = U + a .* (model.f2(D2,k,1:n) - model.f2(D,k,1:n) + max(0,log(0.05/max(p,1e-4))) * ((1:nm) ~= ref));
+Q = H(:) .* model.members; D2 = D; near = false(numel(e),nm-1,2);
+if model.memberMeans
+  % the members holding three children or more of a region toward the mean of their candidates
+  h = reshape(Q(sub2ind(size(Q),z,lab)),[],1);
+  [~,v] = min(angle(model.cand,h),[],2);
+  q = project2FundamentalRegion(model.cand(sub2ind(size(model.cand),(1:n).',v)),h);
+  q = [q.a q.b q.c q.d]; h = [h.a h.b h.c h.d]; q = q .* sign(sum(q .* h,2)) .* a;
+  [g,~,ig] = unique([z lab],'rows'); m = accumarray(ig,1); mu = zeros(numel(m),4);
+  for d = 1:4, mu(:,d) = accumarray(ig,q(:,d)); end
+  [~,first] = unique(ig); rho = m ./ (m + 3); x = (1 - rho) .* h(first,:) + rho .* mu ./ vecnorm(mu,2,2);
+  x = x(m >= 3,:) ./ vecnorm(x(m >= 3,:),2,2); g = g(m >= 3,:);
+  Q(sub2ind(size(Q),g(:,1),g(:,2))) = orientation(quaternion(x(:,1),x(:,2),x(:,3),x(:,4)),Q.CS,Q.SS);
+  D2 = model.dist(1:n,Q(z,:)); U = U + a .* (model.f2(D2,k,1:n) - model.f2(D,k,1:n));
+end
+if model.twinRate > 0
+  % the twin rate of the map
+  W = accumarray([z lab],a,[numel(H) nm]); [~,ref] = max(W,[],2); ref = ref(z);
+  p = sum(a(lab ~= ref)) / sum(a);
+  U = U + a .* max(0,log(model.twinRate/max(p,1e-4))) .* ((1:nm) ~= ref);
+end
+if model.twinCore > 0, near = nearOf(lab,i,j,nm); end
 if nargout > 1, S = struct('U',U,'D2',D2,'Q',Q,'H',H,'e',e,'on',on); end
 
-lab = solve(U,@(li,lj) model.price(e,on,li + 0*i,lj + 0*j,near),i,j,col);
+if model.memberMeans || model.twinRate > 0 || model.twinCore > 0
+  lab = solve(U,@(li,lj) model.price(e,on,li + 0*i,lj + 0*j,near),i,j,col);
+end
 if ~model.lamellaMove, return; end
 
 % lamella moves: connected children of one region that fit member l better than their own move to l

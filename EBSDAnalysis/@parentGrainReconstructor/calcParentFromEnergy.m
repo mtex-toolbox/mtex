@@ -19,13 +19,13 @@ function job = calcParentFromEnergy(job,varargin)
 % retained grain counts in L up to five times, by 1 + 4 max(0, 1 - d/cap) with d the misfit of the
 % child to the retained grain under the OR, so that the children next to a retained grain join its
 % family and its member where they fit it. A retained grain without a retained neighbour that no
-% neighbouring child fits within twinCap under the OR, the host or a twin of the retained grain, is
+% neighbouring child fits within 5 degree under the OR, the host or a twin of the retained grain, is
 % taken as misindexed and pays no misfit, so that it lies as an island in the family around it.
 % They keep their orientation and only take a family and a member.
 %
-% The boundary cost lambda is 0.11 D / h, with h^2 the area of one pixel and D the mean equivalent
-% circle diameter of the parent grains including their twins. Unless given, D is measured on the
-% pixels of the families that step 1 finds at lambda 8, and step 1 is repeated at its lambda.
+% The boundary cost lambda is set by hand. The default 8 is robust; it is too high only where the
+% parent grains are small in steps of the map. A hint is 8 D / 140, D the area weighted mean equivalent
+% circle diameter of the parent grains including their twins, in steps, from a first reconstruction.
 %
 % The scale k is the area weighted median misfit, over 1.6 degree, of the child grains of the
 % parents holding three packets or more, each with a tenth of the area; three variants where the OR
@@ -41,12 +41,12 @@ function job = calcParentFromEnergy(job,varargin)
 % With a twin, every child grain then takes a member of its family, the host or one of its twins,
 % by minimising
 %
-%   E2 = sum_i (a_i f_k(d_i) + v_i) + sum_ij l_ij lambda_ij
+%   E2 = sum_i a_i f_k(d_i) + sum_ij l_ij lambda_ij
 %
-% where d_i is the misfit of child grain i to its member, f_k has its cap at twinCap, and the
+% where d_i is the misfit of child grain i to its member, f_k is that of E1, and the
 % second sum runs over the neighbours i, j of one family on different members, l_ij the length of
 % their common boundary.
-% The lamella vote v_i lets the children of a family that fit only the host or only twin m decide
+% With lamellaVote > 0 every child grain costs v_i more, which lets the children of a family that fit only the host or only twin m decide
 % between the two where a child fits both: each votes for its member at the other children of
 % the family, weighted by a Gaussian of their displacement, 6 s along and 0.8 s across the trace
 % of plane m, s the square root of the median child area; where host and twin m both lie within
@@ -56,25 +56,23 @@ function job = calcParentFromEnergy(job,varargin)
 % of the trace of that twin plane, and the plane is inclined by 25 degree or more to the section,
 % lambda_ij is the first value of twinBoundaryCost, otherwise the second.
 %
-% E2 is then minimised once more with costs estimated from the members found. Off the trace, a host-twin boundary
-% costs half the second value where the twin side lies in or next to a core, three connected child
-% grains or more on that twin. With p the area share of the child grains off the member of most
-% area of their family, every other member costs a_i max(0, log(0.05 / p)) more. A member holding
+% With twinCore, twinRate or memberMeans E2 is then minimised once more with costs estimated from the members
+% found. With twinCore = c a host-twin boundary off the trace costs 1 - c times the second value where the twin side lies in or next to a core, three connected child
+% grains or more on that twin. With twinRate = r and p the area share of the child grains off the member of most
+% area of their family, every other member costs a_i max(0, log(r / p)) more. With memberMeans a member holding
 % n >= 3 child grains of a family moves to (1 - rho) h + rho mu, rho = n / (n + 3), mu the area
 % weighted mean of their candidate parent orientations nearest h, and d_i is measured against it.
-% Last, every connected set of two child grains or more of one family that fit another member better
+% With lamellaMove every connected set of two child grains or more of one family that fit another member better
 % than their own moves to it at once where E2 falls, the cores taken from the new members, so that a
 % lamella can form as a whole. The host of a family becomes the member holding the most area.
 %
-% Every child grain is transformed, as by calcParentFromVote, to the parent orientation one of its
-% own variants of the OR predicts, so that the spread of the parent orientation within a domain
-% remains visible: of the variants within 1.5 twinCap k of its member the one at which the variants
-% of the other child grains and retained parent grains of its family around it lie densest, all
-% turned back to the host. A grain within 3 s, s = 4 sqrt(median child area), counts by its area
-% times a Gaussian of width s of its distance, each of its variants by a Gaussian of 4 degree of its
-% angle. Where a parent grain spreads in orientation, a child so takes the variant the child grains
-% around it agree with rather than the one nearest the single member of its family, and the one
-% nearest its member where no grain of its family lies near.
+% Every child grain is transformed to its member of the host. With the flag localHost it is the host
+% as the grains of the family around it see it, for parent grains whose orientation varies by more than a few
+% degree: a mean over the family around the child grain. Each grain of the family
+% enters with one of its own candidate parents: of those within 7.5 k degree of its member the one at which
+% the candidates of the other grains of the family around it lie densest, turned back to the host. A
+% grain within 3 s, s = 4 sqrt(median child area), counts by its area times a Gaussian of width s of
+% its distance, in the density each of its candidates also by a Gaussian of 4 degree of its angle.
 % <parentGrainReconstructor.mergeSimilar.html mergeSimilar> merges them into domains.
 %
 % With the flag pixel, step 2 is then refined pixel by pixel: every pixel of the child grains of a
@@ -89,10 +87,8 @@ function job = calcParentFromEnergy(job,varargin)
 % plane m, through the cut metric of a stencil of pixelStencil steps, e = pixelTrace, inside a child
 % grain and between two child grains alike, so that a step across the trace pays wherever it lies. A boundary can
 % so run straight along the trace through child grains that hold laths of both host and twin. The
-% child grains and job.grains stay as they are. calcParentEBSD gives every pixel the host of its family
-% as the child grains around it see it, turned to the pixel's own member: the parents of the grains of
-% the family turned back to the host, averaged with the same weights by area and distance, so
-% that the pixels follow the parent where it spreads within a family. The pixels of the retained
+% child grains and job.grains stay as they are. calcParentEBSD gives every pixel the host of its
+% child grain, with localHost the local one, turned to the pixel's own member. The pixels of the retained
 % parent grains take part at the cost of their grain, which keeps them on its member, so that the
 % boundary between a child and a retained grain costs what it costs in step 2. Minimised by
 % expansion moves, one minimal cut over all families per member.
@@ -105,8 +101,11 @@ function job = calcParentFromEnergy(job,varargin)
 %
 %   job.calcParentFromEnergy('boundaryCost',8,'scale',1)
 %
-%   % parent grains of about 50 um across, with the map in um
-%   job.calcParentFromEnergy('parentSize',50)
+%   % parent grains that are small in steps of the map
+%   job.calcParentFromEnergy('boundaryCost',3)
+%
+%   % parent grains whose orientation varies by more than a few degree
+%   job.calcParentFromEnergy('localHost')
 %
 % Input
 %  job - @parentGrainReconstructor
@@ -116,7 +115,6 @@ function job = calcParentFromEnergy(job,varargin)
 %  job.familyId    - family of every grain of job.grains, 0 for the grains of no family
 %  job.familyHost  - host @orientation of every family
 %  job.familyScale - the scale k
-%  job.familyModel.parentSize - D, measured or given, empty with boundaryCost
 %  job.familyTwin  - the twin
 %  job.grains.twinId - 0 the host, 1 to t the twin on that plane, above t a twin of a twin, NaN
 %                  outside the families; for Sigma3 1-4 and 5-16
@@ -132,20 +130,21 @@ function job = calcParentFromEnergy(job,varargin)
 %  retained     - whether the parent grains of the map take part (default true)
 %  freeZone     - misfit that costs nothing (default 2 degree)
 %  cap          - misfit from which the cost in E1 is constant (default 7 degree)
-%  twinCap      - the same in E2 (default 5 degree)
-%  boundaryCost - lambda (default from parentSize)
-%  parentSize   - D in the units of the map (default measured at lambda 8)
+%  twinCap      - the same in E2 (default cap)
+%  boundaryCost - lambda (default 8)
 %  scale        - fixes k (default measured on the map)
 %  twinBoundaryCost - lambda_ij on and off the trace (default boundaryCost*[1/32 1])
 %  traceTolerance   - (default 20 degree)
-%  lamellaVote      - weight of the lamella vote (default 1, 0 for none)
-%  lamellaMove      - the moves of whole lamellae at the end of step 2 (default true)
+%  lamellaVote      - weight of the lamella vote (default 0)
+%  lamellaMove      - the moves of whole lamellae at the end of step 2 (default false)
+%  memberMeans, twinRate, twinCore - see above (default false, 0, 0)
 %  pixelSupport     - with pixel, price per pixel of a member that no near child carries (default 0.5)
 %  pixelTrace       - with pixel, the price along the trace of a host-twin boundary (default 1/8)
 %  pixelStencil, pixelRadius, pixelMisfit, pixelRounds - (default 3 or 4 on a hexagonal grid, 2, 1, 2)
 %
 % Flags
-%  pixel - step 2 refined at pixel level (needs a twin and EBSD on a square or hexagonal grid)
+%  pixel     - step 2 refined at pixel level (needs a twin and EBSD on a square or hexagonal grid)
+%  localHost - the parent orientation varies within a family, see above
 %
 % See also
 % parentGrainReconstructor.mergeSimilar parentGrainReconstructor.calcEnergyReliability
@@ -157,24 +156,15 @@ if check_option(varargin,'pixel')
   assert(~isempty(twin) && any(length(job.ebsdPrior.unitCell) == [4 6]),...
     'Pixel reconstruction needs a twin and EBSD on a square or hexagonal grid.');
 end
-% without boundaryCost and parentSize a first pass at lambda 8 measures D on its families
-sized = check_option(varargin,{'boundaryCost','parentSize'});
-if ~sized, varargin = [varargin,'boundaryCost',8]; end
 model = energyModel(job,varargin{:});
 pC = progressCounter(1000,'caption',' minimising the energy of the families: ',varargin{:});
-[z,H,k,props] = families(model,[],@(x) pC.show(x / (2 - sized)),varargin{:});
-if ~sized
-  varargin(end-1:end) = {'parentSize',model.h * mean(2*sqrt(accumarray(z,model.a)/pi))};
-  model = energyModel(job,varargin{:});
-  [z,H,k] = families(model,props,@(x) pC.show(500 + x/2),varargin{:});
-end
+[z,H,k] = families(model,@(x) pC.show(x),varargin{:});
 pC.show(1000);
 
 % host and twins, the member holding the most area becomes the host
 [member,S2] = minimizeTwins(model,z,H,k); isChild = job.isChild; nC = model.nChild;
 node = job.grains.id2ind(model.id);
-familyModel = struct('model',model,'id',model.id,'z',z,'H',H,'member',member,'k',k,...
-  'parentSize',get_option(varargin,'parentSize',[]));
+familyModel = struct('model',model,'id',model.id,'z',z,'H',H,'member',member,'k',k);
 
 % orientations and twin ids of the members relative to the largest member
 members = H(:) .* model.members;
@@ -192,8 +182,9 @@ end
 grainMember = sub2ind(size(members),z,member);
 ori = reshape(members(grainMember),[],1);
 
-% every child grain to its candidate parent where those of its family around it lie densest
-[P,W] = localParents(model,z,member,ori,k);
+% the host of every grain, with localHost as the grains of its family around it see it
+host = members(z,1); M = model.members(:);
+if check_option(varargin,'localHost'), host = localHosts(model,z,member,ori,k); end
 
 if check_option(varargin,'pixel')
   % the members and the hosts by child
@@ -204,12 +195,6 @@ if check_option(varargin,'pixel')
   family(use) = z(info.child(use));
   pixelMember = sub2ind(size(members),family(use),pm(use));
   parent = orientation(quaternion.nan(numel(pm),1),job.csParent);
-  % the host of every grain turned back from its parent, averaged over the grains of its family
-  % with the weights of localParents
-  M = model.members(:);
-  q = quaternion(P .* inv(M(member))); q = q .* sign(dot(q,quaternion(familyModel.H(z))));
-  Q = W * [q.a q.b q.c q.d];
-  host = orientation(normalize(quaternion(Q(:,1),Q(:,2),Q(:,3),Q(:,4))),job.csParent);
   % every pixel the local host of its child grain, turned to its own member
   parent(use) = host(info.child(use)) .* M(pm(use));
   pixelTwinId = nan(size(pm));
@@ -226,7 +211,7 @@ if check_option(varargin,'pixel')
   familyModel.pixelInfo = info;
 end
 
-job.grains(isChild).meanOrientation = P(1:nC);
+job.grains(isChild).meanOrientation = host(1:nC) .* M(member(1:nC));
 job.grains = job.grains.update;
 job.grains.prop.twinId = nan(length(job.grains),1);
 job.grains.prop.twinId(node) = twinId(grainMember);
@@ -241,14 +226,14 @@ job.familyModel = familyModel;
 end
 
 
-function [z,H,k,props] = families(model,props,show,varargin)
+function [z,H,k] = families(model,show,varargin)
 % step 1, with k measured at the minimum and minimised again until it settles, within the bounds of
 % the passes; show the progress from 0 to 1000
 
 lo = [0 450 725 975 990]; w = [450 275 250 15 9];
 start = (1:numel(model.a)).';
 k = get_option(varargin,'scale',1);
-[z,H,props] = minimizeFamilies(model,k,start,props,@(x) show(lo(1) + w(1)*x));
+[z,H,props] = minimizeFamilies(model,k,start,[],@(x) show(lo(1) + w(1)*x));
 
 kLo = 0; kHi = inf;
 while ~check_option(varargin,'scale') && numel(k) < 5 && ...

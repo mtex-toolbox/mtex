@@ -1,12 +1,11 @@
-function [P,W] = localParents(model,z,member,ori,k)
-% parent orientation of every node of calcParentFromEnergy: of its candidates within 1.5 twinCap k of
-% its member the one at which the candidates of the other nodes of its family around it lie densest
+function host = localHosts(model,z,member,ori,k)
+% the host of a family as the nodes around a node see it, for every node of calcParentFromEnergy
 %
-% Every other node of the family within 3 s, s = 4 sqrt(median child area), counts by its area times
-% exp(-r^2/(2 s^2)), r their distance, each of its candidates within the window by exp(-(w/4 degree)^2),
-% w its angle to the candidate in question, both turned back to the host of the family. The choice so
-% follows the parent where it spreads within a family over a few child grains, independent of the
-% host; a node without such neighbours takes the candidate nearest its member.
+% Of the candidates of a node within 7.5 k degree of its member the one counts at which the candidates of the
+% other nodes of its family around it lie densest, all turned back to the host. The local host is the mean
+% of these over the nodes of the family within 3 s, s = 4 sqrt(median child area), each weighted by its
+% area times exp(-r^2/(2 s^2)), r its distance. In the density a candidate also counts by
+% exp(-(w/4 degree)^2), w its angle to the candidate in question.
 %
 % Input
 %  model  - energyModel
@@ -16,14 +15,13 @@ function [P,W] = localParents(model,z,member,ori,k)
 %  k      - scale of the misfit
 %
 % Output
-%  P - parent @orientation of every node, a retained parent grain its own
-%  W - weights of the nodes of the family within 3 s of every node, itself included, sparse
+%  host - local host @orientation of every node
 %
 
 n = numel(z); C = model.cand; ori = ori(:); M = model.members(:);
 
 % the candidates within the window by their angle to the member, a retained grain its own
-[D,o] = sort(angle(C,ori),2); ok = D <= max(1.5*model.twinCap*k,D(:,1));
+[D,o] = sort(angle(C,ori),2); ok = D <= max(7.5*degree*k,D(:,1));
 ok(model.nChild+1:end,2:end) = false;
 m = max(sum(ok,2)); ok = ok(:,1:m); o = sub2ind(size(C),repmat((1:n).',1,m),o(:,1:m));
 
@@ -50,6 +48,9 @@ for a = 1:m
   end
 end
 dens(~ok) = -1; [~,v] = max(dens,[],2);
-P = project2FundamentalRegion(C(o(sub2ind([n m],(1:n).',v))),ori);
+
+% the mean over the family around every node
+Q = reshape(permute(Q,[1 3 2]),n*m,4); Q = W * Q(sub2ind([n m],(1:n).',v),:);
+host = orientation(normalize(quaternion(Q(:,1),Q(:,2),Q(:,3),Q(:,4))),ori.CS);
 
 end

@@ -69,7 +69,7 @@ function job = calcParentFromConsensus(job,varargin)
 % Options
 %  tolerance - sigma (default 5 degree)
 %  chain     - c (default 1)
-%  depth     - (default 2, 0 for the neighbours alone)
+%  depth     - (default 0, the neighbours alone)
 %  retained  - whether the parent grains of the map take part (default true)
 %  twin      - the twin as a mis@orientation of the parent (default none)
 %  twinWeight, traceTolerance - (default 1/4, 20 degree)
@@ -149,7 +149,7 @@ I = vertcat(I{:}); J = vertcat(J{:}); K = vertcat(K{:});
 A = sparse([I;J],[J;I],[K;K],n*nv,n*nv);
 
 % mean field annealing from equal weights, the support through chains of agreeing candidates
-c = get_option(varargin,'chain',1); depth = get_option(varargin,'depth',2);
+c = get_option(varargin,'chain',1); depth = get_option(varargin,'depth',0);
 q = ones(n,nv)/nv; q(nC+1:end,:) = 0; q(nC+1:end,1) = 1; fixed = [false(nC,1); true(n-nC,1)];
 for beta = [2.^(-1:6) 64 64 64]
   h = q;
@@ -195,12 +195,12 @@ if check_option(varargin,'pixel')
     % free are the members within sigma that the grain or a neighbour carries, the others excluded
     own = full(sparse(1:n,member,1,n,numel(m))) > 0; near = sparse(pairs(e,:),pairs(e,[2 1]),1,n,n) * own > 0;
     St.U = 1e3 * a .* ~(own | near & St.D2 < sigma & (1:n).' <= nC);
-    opt = [opt,{'pixelMisfit',0,'pixelSupport',0,'pixelRounds',1,'pixelIsland',0,'pixelCore',0}];
+    opt = [opt,{'pixelMisfit',0,'pixelSupport',0,'pixelRounds',1,'pixelIsland',eps}];
   end
   [pm,info] = minimizePixels(job,model,z,member,St,k,opt{:});
   parent = orientation(quaternion.nan(numel(pm),1),job.csParent); use = pm > 0;
   parent(use) = h(info.child(use)) .* reshape(model.members(pm(use)),[],1);
-  job.familyModel = struct('pixelParent',parent,'pixelMember',pm,'z',z,'member',member,'nChild',nC,'k',k,'pixelInfo',info);
+  job.familyModel = struct('pixelParent',parent,'pixelMember',pm,'z',z,'member',member,'nChild',nC,'lambda',model.lambda,'k',k,'pixelInfo',info);
 end
 
 % transform the child grains
