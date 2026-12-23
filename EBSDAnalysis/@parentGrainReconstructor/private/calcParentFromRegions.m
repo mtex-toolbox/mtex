@@ -15,11 +15,8 @@ function job = calcParentFromRegions(job,varargin)
 % Retained parent grains take part as grains whose only candidate parent orientation is their own:
 % their misfit d_i is the angle to the nearest member of the host, priced by f_k without its free
 % zone and its cap in both steps, since it is measured and not inferred through the OR, so that a
-% retained grain stays on the member of its own orientation. The boundary between a child and a
-% retained grain counts in L up to five times, by 1 + 4 max(0, 1 - d/cap) with d the misfit of the
-% child to the retained grain under the OR, so that the children next to a retained grain join its
-% family and its member where they fit it. They keep their orientation and only take a family and a
-% member.
+% retained grain stays on the member of its own orientation. They keep their orientation and only
+% take a family and a member.
 %
 % The boundary cost lambda is set by hand. The default 8 is robust; it is too high only where the
 % parent grains are small in steps of the map. A hint is 8 D / 140, D the area weighted mean equivalent
