@@ -3,6 +3,7 @@ function check_parentConsensus
 % Sigma3 twin lamella along the trace of its twin plane, every parent tiled by blocks of its K-S variants with
 % 1 degree scatter. The parents are recovered up to the choice between a host and its twin, nearly all of
 % them exactly, with and without the flag variant and the option twin, and whatever the order of the grains.
+% A misindexed speck of the parent phase becomes notIndexed under both energies.
 %
 % Takes about 2 s.
 
@@ -40,6 +41,23 @@ for opt = {{},{'variant'},{'twin',twin},{'twin',twin,'variant'}}
     % the order of the grains does not enter
     if shuffled, assert(max(angle(P,ref)) < 1e-6,'the result depends on the order of the grains'); else, ref = P; end
   end
+end
+
+checkMisindexed(ebsd,A,p2c,twin)
+
+end
+
+function checkMisindexed(ebsd,A,p2c,twin)
+% of three specks of parent phase inside parent 1 the one that fits no child becomes notIndexed
+
+px = [2 3; 10 11; 18 19] + 48*[1; 1; 1]; rot = [A .* orientation.byAxisAngle(vector3d(1,2,3),25*degree,A.CS,A.CS), A, A .* twin];
+for k = 1:3, ebsd.rotations(px(k,:)) = rotation(rot(k)); ebsd.phaseId(px(k,:)) = 2; end
+[grains,ebsd] = calcGrains(ebsd,'angle',3*degree);
+for energy = {'neighbor','region'}
+  job = parentGrainReconstructor(ebsd,grains,p2c); job.reportFit = false;
+  job.calcParentFromEnergy(energy{1},'twin',twin,'silent'); parentEBSD = job.ebsd;
+  assert(isequal(reshape(parentEBSD.phaseId(px),3,2),[1 1; 2 2; 2 2]),'%s: misindexed parent grains',energy{1});
+  job.revert; assert(isequal(job.grains.phaseId,grains.phaseId),'%s: revert restores the misindexed grains',energy{1});
 end
 
 end

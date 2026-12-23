@@ -1,5 +1,5 @@
 function [grains,ebsd] = calcParentGrainsPixel(job,varargin)
-% parent grains from the pixel members of calcParentFromEnergy('pixel')
+% parent grains from the pixel members of calcParentFromEnergy('region')
 %
 % <parentGrainReconstructor.calcParentFromEnergy.html calcParentFromEnergy> with the flag
 % |pixel| gives every pixel of the child grains a member of its family, the host or one of its
@@ -18,7 +18,7 @@ function [grains,ebsd] = calcParentGrainsPixel(job,varargin)
 %   grains = smoothBoundary(grains,curvatureFilter('smoothingLength',4));
 %
 % Input
-%  job - @parentGrainReconstructor after calcParentFromEnergy('pixel')
+%  job - @parentGrainReconstructor after calcParentFromEnergy('region')
 %
 % Output
 %  grains - the parent grains, with grains.familyId and grains.twinId (0 the host, 1-4 its twins,
@@ -38,7 +38,7 @@ function [grains,ebsd] = calcParentGrainsPixel(job,varargin)
 
 fm = job.familyModel;
 if ~isstruct(fm) || ~isfield(fm,'pixelTwinId')
-  error('calcParentGrainsPixel needs the pixel members of calcParentFromEnergy(...,''pixel'')');
+  error('calcParentGrainsPixel needs the pixel members of calcParentFromEnergy(''region'',...)');
 end
 
 ebsd = job.calcParentEBSD;

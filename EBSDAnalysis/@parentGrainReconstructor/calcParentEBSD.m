@@ -16,7 +16,7 @@ function ebsd = calcParentEBSD(job,varargin)
 %  ebsd.variantId - the variantId of the child phase
 %  ebsd.packetId  - the packetId of the child phase
 %  ebsd.fit       - fit of the reconstruction
-%  ebsd.familyId, ebsd.twinId - after calcParentFromEnergy('pixel'), the family and the member of
+%  ebsd.familyId, ebsd.twinId - after calcParentFromEnergy('region'), the family and the member of
 %                   every pixel (twinId 0 the host, 1-4 its twins, as job.grains.twinId)
 
 % copy prior EBSD
@@ -31,6 +31,11 @@ ebsd.grainId(ebsd.grainId>0) = job.mergeId(ebsd.grainId(ebsd.grainId>0));
 
 grainIds = max(1,ebsd.grainId);
 grainIds(~isRecData) = 1;
+
+% the pixels of misindexed parent grains
+isOut = ebsd.phaseId == job.parentPhaseId & ebsd.grainId(:) > 0 & ...
+  ismember(job.grains.phaseId(grainIds(:)),find(~[job.grains.CSList.isIndexed]));
+ebsd.phaseId(isOut) = job.grains.phaseId(grainIds(isOut));
 
 % consider only child pixels that have been reconstructed to parent
 % grains

@@ -9,7 +9,8 @@ function job = calcParentFromConsensus(job,varargin)
 % w the misorientation angle of their parent orientations. Below sigma a boundary costs by the
 % square of the angle, far above it by its length: the parent orientation may turn slowly within a
 % parent grain and jump at a parent grain boundary. No host orientation and no families enter.
-% Retained parent grains take part with their own orientation as the only candidate.
+% Retained parent grains take part with their own orientation as the only candidate, misindexed ones
+% become notIndexed, see calcParentFromEnergy.
 %
 % E is minimised by mean field annealing over the candidates: the weight q_i(u) of candidate u of
 % grain i becomes proportional to exp(beta s_i(u)), with beta rising from 1/2 to 64. The support
@@ -89,6 +90,8 @@ function job = calcParentFromConsensus(job,varargin)
 % parentGrainReconstructor.calcParentFromVote parentGrainReconstructor.calcParentFromGraph
 % parentGrainReconstructor.calcParentFromEnergy
 %
+
+excludeMisindexed(job,get_option(varargin,'twin',[]));
 
 sigma = get_option(varargin,'tolerance',5*degree);
 isC = job.isChild; isR = job.isParent & get_option(varargin,'retained',true);
