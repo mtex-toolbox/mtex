@@ -100,6 +100,7 @@ hold off
 % by a factor |k| measured on the map itself.
 % |k| is the median misfit of the child grains of well supported families,
 % those holding three packets or more, divided by 1.6 degrees.
+% With fewer than five such families |k| stays one.
 % A packet is a group of variants that share one {111} plane of the parent.
 % The partition is computed again with the new |k| until |k| settles.
 

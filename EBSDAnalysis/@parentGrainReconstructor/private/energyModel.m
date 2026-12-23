@@ -43,7 +43,7 @@ function model = energyModel(job,varargin)
 %  model.E1(z,H,k)  - [E1,fidelity,boundary length] of the regions z with hosts H
 %  model.E2(z,H,m,k) - [E2,fidelity,boundary cost] of the members m (1 the host) of the regions z
 %  model.scale(z,H) - scale k measured on the children of the regions holding three packets or more
-%                     (three variants where the OR has no packets)
+%                     (three variants where the OR has no packets), NaN for fewer than five of them
 %  model.onTrace(e,H) - pairs e run along the trace of the twin planes of their host H, numel(e) x twins
 %  model.price(e,on,mi,mj) - boundary cost of the pairs e between the members mi and mj
 %  model.price(e,on,mi,mj,near) - the same, off the trace half the higher cost where the twin side
@@ -245,7 +245,7 @@ end
 function k = scale(model,z,H)
 % median misfit of the children of the parents holding three packets or more, over 1.6 degree;
 % three variants where the OR has no packets, a {111} plane of a cubic parent on a {110} plane of a
-% cubic child; retained parent grains do not count
+% cubic child; retained parent grains do not count; fewer than five such parents measure nothing
 
 z = z(1:model.nChild); a = model.a(1:model.nChild);
 [d,m] = min(model.misfit(1:numel(z),H(z)),[],2); Hm = H(z) .* reshape(model.members(m),[],1);
@@ -258,7 +258,7 @@ end
 [~,~,parent] = unique([z(:) m],'rows');
 w = accumarray([parent g(:)],a);
 well = sum(w >= 0.1*sum(w,2),2) >= 3;
-well = well(parent);
+well = well(parent) & nnz(well) >= 5;
 
 [d,o] = sort(d(well)); a = a(well); a = cumsum(a(o));
 k = NaN;

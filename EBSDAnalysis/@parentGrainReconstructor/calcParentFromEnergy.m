@@ -30,13 +30,14 @@ function job = calcParentFromEnergy(job,varargin)
 % The scale k is the area weighted median misfit, over 1.6 degree, of the child grains of the
 % parents holding three packets or more, each with a tenth of the area; three variants where the OR
 % has no packets, a {111} plane of a cubic parent on a {110} plane of a cubic child; a median beyond
-% the cap measures nothing. Starting at k = 1 it is measured at the minimum and the energy minimised
-% again, from the hosts proposed in the first pass, until k moves by less than 0.03, at most four
-% times. A pass that measures a larger k, or none, bounds k from below, one that measures a smaller
-% k from above, and a measured k outside these bounds is replaced by their midpoint. If none can be
-% measured and no pass bounds k from above, the current scale is kept. A k measured further on in
-% the direction of the last move, by more than that move, ends the loop at the current scale where
-% the product of the two moves exceeds 0.02, the roughness of the measure: the iteration diverges.
+% the cap or over fewer than five parents measures nothing. Starting at k = 1 it is measured at the
+% minimum and the energy minimised again, from the hosts proposed in the first pass, until k moves
+% by less than 0.03, at most four times. A pass that measures a larger k, or none, bounds k from
+% below, one that measures a smaller k from above, and a measured k outside these bounds is replaced
+% by their midpoint. If none can be measured and no pass bounds k from above, the current scale is
+% kept. A k measured further on in the direction of the last move, by more than that move, ends the
+% loop at the current scale where the product of the two moves exceeds 0.02, the roughness of the
+% measure: the iteration diverges.
 %
 % With a twin, every child grain then takes a member of its family, the host or one of its twins,
 % by minimising
