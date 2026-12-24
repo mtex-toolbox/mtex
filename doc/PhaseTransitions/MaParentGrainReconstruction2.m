@@ -107,8 +107,8 @@ hold off
 k = job.familyScale
 
 %%
-% A value below one says that the child grains of this map fit their
-% parents more closely than the reference of 1.6 degrees.
+% |k| does not fall below one. A larger value says that the child grains of
+% this map fit their parents less closely than the reference of 1.6 degrees.
 % The option |'scale'| fixes |k| instead of measuring it.
 
 %% Step 2: host and twins pixel by pixel
