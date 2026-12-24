@@ -48,12 +48,15 @@ Iidx = double(ij(isIndexed,1)); Jidx = double(ij(isIndexed,2));
 posIdx = double(pos(isIndexed,:));
 % least squares, the basis A deciding a direction a single row or column leaves open
 idealFit  = [ones(numel(Iidx),1), Iidx, Jidx; 0 1e-6 0; 0 0 1e-6] \ [posIdx; 1e-6*A.'];
+% rounded to 1e-7 pixel, as the last digits depend on the number of threads
+dxy       = mean(vecnorm(A,2,1));
+idealFit  = dxy * round(idealFit / dxy, 7);
 idealFun  = @(IJ) [ones(size(IJ,1),1), double(IJ)] * idealFit;
 defXY     = posIdx - idealFun([Iidx, Jidx]);
 
 % same check calcMesh uses to decide whether its ideal grid is "sufficiently
 % good"; only genuinely distorted grids fall through to the slower route
-isRigid = mean(vecnorm(defXY,2,2)) / mean(vecnorm(A,2,1)) < 1e-2;
+isRigid = mean(vecnorm(defXY,2,2)) / dxy < 1e-2;
 
 if isRigid
   reconstructPos = @(IJ) idealFun(IJ);
