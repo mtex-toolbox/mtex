@@ -196,7 +196,7 @@ function [V,id] = weld(P,epsilon)
 % points within epsilon as one vertex: the points of a cell of an epsilon
 % grid together, and neighbouring cells whose first points are that close
 
-k = floor(P / epsilon);
+k = floor(P / epsilon + 1/3);   % vertices of a regular grid stay off the rim of a cell
 k = k - min(k,[],1) + 1;
 ny = max(k(:,2)) + 2;
 [u,first,grp] = unique(k(:,1) * ny + k(:,2));
