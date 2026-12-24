@@ -313,6 +313,8 @@ checkAbsorbDistorted(cs, thr);
 checkNotIndexedKinds(cs, thr);
 checkWideCrack(cs, thr);
 checkVariational();
+checkDistortedHex(cs, thr);
+checkDistortedHoles(cs, thr);
 
 disp('calcGrains cases: all checks passed');
 
@@ -554,6 +556,31 @@ if length(filled) ~= length(ebsd)
   error('fill of a complete map changed its length from %d to %d', ...
     length(ebsd), length(filled));
 end
+
+end
+
+% ===========================================================================
+function checkDistortedHex(cs, thr)
+% a hex map wide enough for its distortion to add up to several cells keeps its grains
+
+ebsd = buildHexBlockGrid(cs, 15, 4, orientation.byAxisAngle(zvector,(1:16)*7*degree,cs));
+yMax = max(ebsd.pos.y(:));
+grains = calcGrains(transform(ebsd, @(p) vector3d(p.x.*(1 + 0.05*p.y/yMax),p.y,p.z)),'threshold',thr);
+if length(grains) ~= 16 || any(grains.numPixel ~= 15^2)
+  error('distorted hex map: expected 16 grains of 225 pixels, got %d of %d to %d pixels', ...
+    length(grains), min(grains.numPixel), max(grains.numPixel));
+end
+
+end
+
+% ===========================================================================
+function checkDistortedHoles(cs, thr)
+% the cells around notIndexed pixels of a slightly distorted map close
+
+n = 48; rng(10);
+ebsd = EBSDsquare([],rotation.id(n,n),2 - (rand(n) < 0.3),[0 1],{'notIndexed',cs},'dxy',[1 1]);
+ebsd = transform(ebsd, @(p) vector3d(p.x.*(1 + 0.005*p.y/n),p.y,p.z));
+checkClosedBoundary(calcGrains(ebsd,'threshold',thr),'distorted map with holes');
 
 end
 

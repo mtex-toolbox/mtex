@@ -58,13 +58,37 @@ function [ij,origin] = assignGridIndex(pos,A)
 %  ij     - n × 2 integer lattice index, minimum at [0 0]
 %  origin - 1 × 2 physical position corresponding to ij = [0 0]
 
-[I,J] = stepwiseIndex(pos,A);
+U = scanBasis(pos,A);
+[I,J] = stepwiseIndex(pos,A*U);
+IJ = [I, J] * U.'; I = IJ(:,1); J = IJ(:,2);
 if hasIndexCollision(I,J)
   [I,J] = globalIndex(pos,A);
 end
 
 origin = pos(1,:) + [min(I), min(J)] * A.';
 ij = [I - min(I), J - min(J)];
+
+end
+
+% =========================================================================
+function U = scanBasis(pos,A)
+% unimodular change of the basis such that the scan steps along its second direction
+%
+% That direction is the most frequent step u. A scan that zigzags over a hex
+% grid alternates between u and another step v, then the first one is v - u.
+
+d = round(A \ diff(pos,1,1).');
+key = d(1,:)*2^20 + d(2,:);
+isU = key == mode(key); isV = key == mode(key(~isU));
+u = d(:,find(isU,1)); v = d(:,find(isV,1));
+
+if mean(isV) > 1/4 && abs(round(det([v u]))) == 1
+  U = [v-u, u];
+elseif any(abs(u) == 1)
+  U = [abs(u(1)) ~= 1, u(1); abs(u(1)) == 1, u(2)];
+else
+  U = eye(2);
+end
 
 end
 
@@ -161,8 +185,8 @@ outerResid = outerRaw - round(outerRaw);
 
 [scale, scaleSlope] = fitCellSize(colMid, rowMid, isSingleCell, ...
   innerRaw(isSingleCell) ./ innerStep(isSingleCell));
-localDrift = fitAcrossMap(rowMid, isSingleCell, ...
-  outerResid(isSingleCell) ./ innerStep(isSingleCell), 0);
+localDrift = fitCellSize(colMid, rowMid, isSingleCell, ...
+  1 + outerResid(isSingleCell) ./ innerStep(isSingleCell)) - 1;
 
 innerStep(isBigStep) = round(cellsBetween(innerCoord(1:end-1), innerCoord(2:end), ...
   scale, scaleSlope, colMid, isBigStep));
@@ -182,7 +206,7 @@ end
 function [scale, slope] = fitCellSize(colMid, rowMid, isSingleCell, obs)
 % local inner cell size, as an affine function of BOTH lattice coordinates
 %
-% Fitting it across the map alone (fitAcrossMap) makes it constant along the
+% Fitting it across the map alone would make it constant along the
 % inner direction, which is right for a trapezoidal drift - there the inner
 % cell size is exactly nominal everywhere - but not for a distortion that
 % foreshortens along the scan. Under a perspective the size varies along the
@@ -249,27 +273,6 @@ step = dc ./ s1 .* w;
 bad = ~(s1 > 0 & s1 + slope*dc > 0) | ~isfinite(step);
 step(bad) = dc(bad) ./ s(bad);
 
-end
-
-% =========================================================================
-function val = fitAcrossMap(rowMid, isSingleCell, obs, fallback)
-% linear regression of a per-step observation on the outer coordinate
-%
-% Fit from the trusted single-cell steps only and evaluated at every step,
-% so a quantity that drifts smoothly across the map is available where it is
-% needed - at the steps that are not trusted. Degenerates to the mean, and
-% then to fallback, when there is not enough to fit.
-
-rows = rowMid(isSingleCell);
-
-if nnz(isSingleCell) >= 2 && spans(rows)
-  coeffs = [ones(numel(rows),1), rows(:)] \ obs(:);  % [intercept; slope]
-  val = coeffs(1) + coeffs(2) * rowMid;
-elseif nnz(isSingleCell) >= 1
-  val = repmat(mean(obs), 1, numel(rowMid));
-else
-  val = repmat(fallback, 1, numel(rowMid));
-end
 end
 
 % =========================================================================

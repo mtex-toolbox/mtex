@@ -123,24 +123,26 @@ static void jcvx_welder_free(jcvx_welder* w)
     memset(w, 0, sizeof(*w));
 }
 
-/* add point; returns the index of the representative it welds to,
+/* add point; returns the index of the oldest representative within eps, which
+ * is the same one whenever the point comes again,
  * or a fresh index (== previous w->n) if it is a new point */
 static int jcvx_welder_add(jcvx_welder* w, jcv_real x, jcv_real y)
 {
     long long cx = (long long)llround((double)(x * w->inv_eps));
     long long cy = (long long)llround((double)(y * w->inv_eps));
     long long i, j, key;
-    int s, p;
+    int s, p, first = -1;
 
     for (j = -1; j <= 1; ++j) {
         for (i = -1; i <= 1; ++i) {
             s = jcvx__slot(w, jcvx__cellkey(cx + i, cy + j));
             for (p = w->slot_head[s]; p != -1; p = w->pnext[p]) {
                 jcv_real dx = w->px[p] - x, dy = w->py[p] - y;
-                if (dx * dx + dy * dy <= w->eps2) return p;
+                if (dx * dx + dy * dy <= w->eps2 && (first < 0 || p < first)) first = p;
             }
         }
     }
+    if (first >= 0) return first;
 
     /* new point */
     if (w->n == w->cap) {
