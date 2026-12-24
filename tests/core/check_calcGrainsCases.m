@@ -309,6 +309,7 @@ end
 checkInsideEmptyQuery(cs, thr);
 checkGrainIdRoundTrip(ebsdSq, thr);
 checkResegmentOutput(ebsdSq, thr);
+checkAbsorbDistorted(cs, thr);
 checkNotIndexedKinds(cs, thr);
 checkWideCrack(cs, thr);
 checkVariational();
@@ -481,6 +482,25 @@ grains2 = calcGrains(ebsd,'threshold',thr);
 if length(grains2) ~= length(grains)
   error('calcGrains on its own returned map gives %d grains instead of %d', ...
     length(grains2), length(grains));
+end
+
+end
+
+% ===========================================================================
+function checkAbsorbDistorted(cs, thr)
+% a notIndexed pixel takes the same grain on a map stretched by up to 2 % along x
+
+ebsd = buildSquareBlockGrid(cs, 12, 4, ...
+  orientation.byAxisAngle(zvector,(1:16)*7*degree,cs));
+ebsd.phaseId(3:5:end) = 1;
+yMax  = max(ebsd.pos.y(:));
+ebsdT = transform(ebsd, @(p) vector3d(p.x .* (1 + 0.02*p.y/yMax), p.y, p.z));
+
+[~,ebsd]  = calcGrains(ebsd,'threshold',thr);
+[~,ebsdT] = calcGrains(ebsdT,'threshold',thr);
+if ~isequal(ebsd.grainId, ebsdT.grainId)
+  error('distorted map: %d of %d pixels take another grain', ...
+    nnz(ebsd.grainId ~= ebsdT.grainId), numel(ebsd.grainId));
 end
 
 end
