@@ -57,27 +57,28 @@ end
 % the helpers below share only the names of the workspace above, and assign only z, Q and u
 
   function [seed,sp,Hp] = proposals
-    % a greedy cover of the children by area; a proposal does not depend on the state, so they
-    % are computed for the next 64 children at once and kept in the order of the cover; a host
-    % within the free zone of an earlier one is another seed of that proposal, flooded only to
-    % the neighbours of its seed
+    % a greedy cover of the children by area; the hosts of the next 64 children are proposed at
+    % once and flooded one after another, a child only when no flood before has reached it within
+    % the cap, so that every region is flooded once; a host within the free zone of an earlier one
+    % is another seed of that proposal, flooded only to the neighbours of its seed
     [~,order] = sort(a,'descend'); done = false(n,1); seed = zeros(0,1); sp = seed; Hp = Q([]);
     while ~all(done)
       rest = find(~done(order)); b = order(rest(1:min(64,end))); nb = numel(b);
       s = [b; nbr(ranges(b))]; g = [(1:nb).'; repelem((1:nb).',ptr(b+1) - ptr(b),1)];
       cq = exact(b); h = refit(s,g,cq(bestHosts(s,g,repelem((1:nb).',nx,1),cq)));
-      nH = numel(Hp); same = angle_outer(h,[Hp; h]) < free; nw = find(~any(same(:,1:nH),2));
-      [S,p,dS] = flood(b(nw),(1:numel(nw)).',h(nw)); x = dS < cap;
-      cnt = accumarray(p(x),1,[numel(nw) 1]); x = x & cnt(p) > 1;
-      h(nw) = refit(S(x),p(x),h(nw)); [S,p,dS] = flood(b(nw),(1:numel(nw)).',h(nw));
-      in = ~ismember(g,nw); S = [S; s(in)]; p = [nw(p); g(in)]; dS = [dS; bestFit(s(in),g(in),K(h))];
-      ex = accumarray(p,(1:numel(p)).',[nb 1],@(r) {S(r(dS(r) <= free))});
-      same = angle_outer(h,[Hp; h]) < free; id = [1:nH zeros(1,nb)];
+      same = angle_outer(h,[Hp; h]) < free; nw = ~any(same(:,1:numel(Hp)),2);
       for t = 1:nb
         if done(b(t)), continue; end
-        done(ex{t}) = true; done(b(t)) = true;
-        j = id(find(same(t,:) & id > 0,1));
-        if isempty(j), Hp = [Hp; h(t)]; j = numel(Hp); id(nH+t) = j; end %#ok<AGROW>
+        if nw(t)
+          [S,~,dS] = flood(b(t),1,h(t)); x = dS < cap;
+          if nnz(x) > 1, h(t) = refit(S(x),ones(nnz(x),1),h(t)); end
+          [S,~,dS] = flood(b(t),1,h(t));
+        else
+          S = s(g == t); dS = bestFit(S,ones(numel(S),1),K(h(t)));
+        end
+        done(S(dS < cap)) = true; done(b(t)) = true;
+        j = find(angle_outer(h(t),Hp) < free,1);
+        if isempty(j), Hp = [Hp; h(t)]; j = numel(Hp); end %#ok<AGROW>
         seed(end+1,1) = b(t); sp(end+1,1) = j; %#ok<AGROW>
       end
       progress(share * rest(nb)/n);
