@@ -5,7 +5,7 @@ function grainId = absorbInteriorPixels(grains,ebsd,grainId,lat)
 % boundary segment meets takes the grain of a neighbour, sharing an edge or
 % a corner, whose centre no segment separates from its own, and passes it
 % on the same way. Every segment is tested only against the pixels of the
-% lattice cells it passes, so nothing is searched.
+% lattice cells around it, so nothing is searched.
 %
 % Input
 %  grains  - @grain2d
@@ -30,14 +30,15 @@ xy = [ebsd.pos.x(:) ebsd.pos.y(:)];
 [d,k] = sort(vecnorm(o * lat.A.',2,2)); o = o(k(d > 0 & d < 1.5 * lat.dxy),:);
 nb = P(slot(z) + o(:,1).' + o(:,2).' * sz(1));
 
-% every boundary segment in the cells whose unit cell its box meets, of the zero pixels and their neighbours
+% every boundary segment in the cells within half a cell of its box, of the zero pixels and their neighbours
 isI = false(sz); isI(slot(z)) = true; isI(slot(nb(nb > 0))) = true;
 gB = grains.boundary;
 a = [gB.allV.x(gB.F(:,1)) gB.allV.y(gB.F(:,1))];
 b = [gB.allV.x(gB.F(:,2)) gB.allV.y(gB.F(:,2))];
-u1 = (a - lat.origin) / lat.A.' - min(lat.ij,[],1) + 2;
-u2 = (b - lat.origin) / lat.A.' - min(lat.ij,[],1) + 2;
-mg = max(abs([ebsd.unitCell.x(:) ebsd.unitCell.y(:)] / lat.A.'),[],1) - 0.5 + 1e-6;
+k = ebsd.id2ind(max(gB.ebsdId,[],2));   % a pixel beside every segment, the map may be distorted
+u1 = (a - xy(k,:)) / lat.A.' + ij(k,:);
+u2 = (b - xy(k,:)) / lat.A.' + ij(k,:);
+mg = max(abs([ebsd.unitCell.x(:) ebsd.unitCell.y(:)] / lat.A.'),[],1);
 lo = max(round(min(u1,u2) - mg),1); hi = min(round(max(u1,u2) + mg),sz);
 w = hi(:,1) - lo(:,1) + 1; n = w .* (hi(:,2) - lo(:,2) + 1);
 s = repelem((1:size(a,1)).',n);
