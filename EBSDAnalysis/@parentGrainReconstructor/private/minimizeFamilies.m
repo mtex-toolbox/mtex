@@ -59,26 +59,29 @@ end
   function [seed,sp,Hp] = proposals
     % a greedy cover of the children by area; the hosts of the next 64 children are proposed at
     % once and flooded one after another, a child only when no flood before has reached it within
-    % the cap, so that every region is flooded once; a host within the free zone of an earlier one
-    % is another seed of that proposal, flooded only to the neighbours of its seed
-    [~,order] = sort(a,'descend'); done = false(n,1); seed = zeros(0,1); sp = seed; Hp = Q([]);
+    % the cap; a child reached within the cap but not within the free zone proposes its host
+    % without a flood when the host lies more than twice the cap from the one that reached it, so
+    % that a region is flooded once and a child of another parent still proposes; a host within
+    % the free zone of an earlier one is another seed of that proposal, flooded only to the
+    % neighbours of its seed
+    [~,order] = sort(a,'descend'); done = false(n,1); by = zeros(n,1); seed = zeros(0,1); sp = seed; Hp = Q([]);
     while ~all(done)
       rest = find(~done(order)); b = order(rest(1:min(64,end))); nb = numel(b);
       s = [b; nbr(ranges(b))]; g = [(1:nb).'; repelem((1:nb).',ptr(b+1) - ptr(b),1)];
       cq = exact(b); h = refit(s,g,cq(bestHosts(s,g,repelem((1:nb).',nx,1),cq)));
       same = angle_outer(h,[Hp; h]) < free; nw = ~any(same(:,1:numel(Hp)),2);
       for t = 1:nb
-        if done(b(t)), continue; end
-        if nw(t)
+        if done(b(t)) || by(b(t)) && angle(h(t),Hp(by(b(t)))) < 2*cap, done(b(t)) = true; continue; end
+        if nw(t) && ~by(b(t))
           [S,~,dS] = flood(b(t),1,h(t)); x = dS < cap;
           if nnz(x) > 1, h(t) = refit(S(x),ones(nnz(x),1),h(t)); end
           [S,~,dS] = flood(b(t),1,h(t));
         else
           S = s(g == t); dS = bestFit(S,ones(numel(S),1),K(h(t)));
         end
-        done(S(dS < cap)) = true; done(b(t)) = true;
         j = find(angle_outer(h(t),Hp) < free,1);
         if isempty(j), Hp = [Hp; h(t)]; j = numel(Hp); end %#ok<AGROW>
+        r = S(dS < cap); by(r(~by(r))) = j; done(S(dS <= free)) = true; done(b(t)) = true;
         seed(end+1,1) = b(t); sp(end+1,1) = j; %#ok<AGROW>
       end
       progress(share * rest(nb)/n);
