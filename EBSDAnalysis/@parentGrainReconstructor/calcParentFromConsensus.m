@@ -129,23 +129,21 @@ ns = numel(R); S = [R.a(:) R.b(:) R.c(:) R.d(:)].';
 I = {}; J = {}; K = {};
 for b = 1:500:size(pairs,1)
   r = b:min(b+499,size(pairs,1)); nr = numel(r);
-  % the candidates of the second grain times every symmetry, 4 x nv*ns x nr
-  B = reshape(hamilton(repmat(Q(:,:,pairs(r,2)),1,ns),repelem(S,1,nv)),4,nv*ns,nr);
-  X = max(reshape(abs(pagemtimes(Q(:,:,pairs(r,1)),'transpose',B,'none')),nv,nv,ns,nr),[],3);
-  k = find(X > cos(1.5*sigma)); [u,v,e] = ind2sub([nv nv nr],k);
+  [k,X,sx] = closeCandidates(Q(:,:,pairs(r,1)),Q(:,:,pairs(r,2)),S,T,cos(1.5*sigma));
+  [u,v,e] = ind2sub([nv nv nr],k{1});
   I{end+1} = pairs(r(e),1) + n*(u-1); J{end+1} = pairs(r(e),2) + n*(v-1); %#ok<AGROW>
-  K{end+1} = len(r(e)) .* exp(-(2*acos(min(X(k),1))/sigma).^2); %#ok<AGROW>
+  K{end+1} = len(r(e)) .* exp(-(2*acos(min(X{1},1))/sigma).^2); %#ok<AGROW>
   % a candidate and the twin of another agree where the boundary runs along the trace of the twin
   % plane and the plane is inclined by 25 degree or more to the section
   for m = 1:size(T,2)
-    [X,sx] = max(reshape(abs(pagemtimes(hamilton(Q(:,:,pairs(r,1)),T(:,m)),'transpose',B,'none')),nv,nv,ns,nr),[],3);
-    k = find(X > cos(1.5*sigma)); [u,v,e] = ind2sub([nv nv nr],k);
+    [u,v,e] = ind2sub([nv nv nr],k{m+1});
     % the normal of the twin plane, the mean of what the two candidates give
-    nrm = turnVector(Q(:,sub2ind([nv n],u,pairs(r(e),1))),ax(:,m)); n2 = turnVector(B(:,sub2ind([nv*ns nr],v + nv*(sx(k)-1),e)),ax(:,m));
+    nrm = turnVector(Q(:,sub2ind([nv n],u,pairs(r(e),1))),ax(:,m));
+    n2 = turnVector(hamilton(Q(:,sub2ind([nv n],v,pairs(r(e),2))),S(:,sx{m+1})),ax(:,m));
     nrm = (nrm + sign(sum(nrm .* n2,1)) .* n2).' / 2;
     on = abs(mod(atan2(nrm(:,1),-nrm(:,2)) - dir(r(e)) + pi/2,pi) - pi/2) <= traceTol & hypot(nrm(:,1),nrm(:,2)) >= sin(25*degree);
     I{end+1} = pairs(r(e(on)),1) + n*(u(on)-1); J{end+1} = pairs(r(e(on)),2) + n*(v(on)-1); %#ok<AGROW>
-    K{end+1} = twinWeight * len(r(e(on))) .* exp(-(2*acos(min(X(k(on)),1))/sigma).^2); %#ok<AGROW>
+    K{end+1} = twinWeight * len(r(e(on))) .* exp(-(2*acos(min(X{m+1}(on),1))/sigma).^2); %#ok<AGROW>
   end
 end
 I = vertcat(I{:}); J = vertcat(J{:}); K = vertcat(K{:});
@@ -254,10 +252,36 @@ end
 
 end
 
+function [k,X,sx] = closeCandidates(P1,P2,S,T,c)
+% the candidates u of the first and v of the second grain of the pairs e, k = sub2ind([nv nv nr],u,v,e),
+% where X, the largest |cos| of half the angle between P1(:,u,e) t and P2(:,v,e) s over the symmetries s,
+% exceeds c, and the first such s; one cell without twin, then one per twin t
+
+% closeCandidatesC where it gives what pagemtimes gives on this machine, tested once per page size
+persistent same
+key = sprintf('s%d_%d',size(P1,2),size(S,2)); if isempty(same), same = struct; end
+if ~isfield(same,key) && exist('closeCandidatesC','file') == 3
+  r = 1:min(20,size(P1,3)); same.(key) = false;
+  [k,X,sx] = closeCandidates(P1(:,:,r),P2(:,:,r),S,T,-1); [k2,X2,s2] = closeCandidatesC(P1(:,:,r),P2(:,:,r),S,T,-1);
+  same.(key) = isequal({k,X,sx},{k2,X2,s2});
+end
+if isfield(same,key) && same.(key), [k,X,sx] = closeCandidatesC(P1,P2,S,T,c); return; end
+
+nv = size(P1,2); nr = size(P1,3); ns = size(S,2); k = cell(1,size(T,2)+1); X = k; sx = k;
+% the candidates of the second grain times every symmetry, 4 x nv*ns x nr
+B = reshape(hamilton(repmat(P2,1,ns),repelem(S,1,nv)),4,nv*ns,nr);
+for m = 0:size(T,2)
+  P = P1; if m > 0, P = hamilton(P1,T(:,m)); end
+  [Y,s] = max(reshape(abs(pagemtimes(P,'transpose',B,'none')),nv,nv,ns,nr),[],3);
+  k{m+1} = find(Y > c); X{m+1} = Y(k{m+1}); sx{m+1} = s(k{m+1});
+end
+
+end
+
 function [w,b] = aligned(p,q,S)
 % per column the largest |cos| of the half angle between p and q s over the symmetries s, and that s
 
-X = abs(pagemtimes(reshape(p,4,1,[]),'transpose',hamilton(repmat(reshape(q,4,1,[]),1,size(S,2)),S),'none'));
+X = abs(pagemtimes(reshape(p,4,1,[]),'transpose',hamilton(reshape(q,4,1,[]),S),'none'));
 [w,b] = max(X,[],2); w = reshape(w,1,[]); b = reshape(b,1,[]);
 
 end

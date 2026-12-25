@@ -61,7 +61,7 @@ model.cand = variants(job.p2c,model.ori,'parent');
 model.cand = [model.cand; repmat(model.oriParent(:),1,size(model.cand,2))];
 c = project2FundamentalRegion(model.cand);
 model.candFR = permute(cat(3,c.a,c.b,c.c,c.d),[3 2 1]);
-model.p2c = job.p2c;
+model.p2c = job.p2c; model.sym = quaternion(model.p2c.CS.properGroup.rot(:));
 
 model.freeZone = get_option(varargin,'freeZone',2*degree);
 model.cap = get_option(varargin,'cap',7*degree);
@@ -148,14 +148,15 @@ function K = copies(model,H,cap)
 % a candidate in the fundamental region, the cell of the identity, only if its angle to the identity is
 % at most 2 cap above the smallest; these copies, padded to one number for all members
 
-sym = reshape(quaternion(model.p2c.CS.properGroup.rot),1,1,[]);
-members = quaternion(H(:)) .* quaternion(model.members);
-% the scalar part of each product ranks the copies by distance to the identity
-[d,order] = sort(abs(dot(members,inv(sym))),3,'descend');
-limit = acos(min(d(:,:,1),1)) + cap + 5e-10;
-c = max([1; reshape(sum(d >= cos(limit) | limit >= pi/2,3),[],1)]);
-x = members(:) .* reshape(sym(order(:,:,1:c)),numel(members),c);
-K = permute(reshape(cat(3,x.a,x.b,x.c,x.d),numel(H),[],c,4),[4 3 2 1]);
+members = quaternion(H(:)) .* quaternion(model.members); members = members(:).';
+% the scalar part of each product ranks the copies by distance to the identity, the nearest first
+d = abs(dot(members,inv(model.sym)));
+limit = acos(min(max(d,[],1),1)) + cap + 5e-10;
+c = max([1, sum(d >= cos(limit) | limit >= pi/2,1)]);
+o = zeros(c,numel(members));
+for k = 1:c, [~,o(k,:)] = max(d,[],1); d(o(k,:) + size(d,1)*(0:numel(members)-1)) = -inf; end
+x = members .* reshape(model.sym(o),c,[]);
+K = permute(reshape(cat(3,x.a,x.b,x.c,x.d),c,numel(H),[],4),[4 1 3 2]);
 
 end
 
@@ -166,12 +167,17 @@ c = size(K,2); nm = numel(model.members); nc = size(model.candFR,2);
 if nargin > 3
   width = nm;
   if nargin == 5 && nearest, width = 1; end
-  D = zeros(numel(i),width);
-  for b = 1:192:numel(i)
-    r = b:min(b+191,numel(i));
-    X = abs(pagemtimes(model.candFR(:,:,i(r)),'transpose',reshape(K(:,:,:,g(r)),4,nm*c,[]),'none'));
-    X = reshape(X,[],width,numel(r));
-    D(r,:) = reshape(max(X,[],1),width,[]).';
+  F = formulas(nc,nm*c);
+  if isempty(F)
+    D = zeros(numel(i),width);
+    for b = 1:192:numel(i)
+      r = b:min(b+191,numel(i));
+      X = abs(pagemtimes(model.candFR(:,:,i(r)),'transpose',reshape(K(:,:,:,g(r)),4,nm*c,[]),'none'));
+      X = reshape(X,[],width,numel(r));
+      D(r,:) = reshape(max(X,[],1),width,[]).';
+    end
+  else
+    D = pageMaxC(model.candFR,double(i),reshape(K,4,nm*c,[]),double(g),F,nm*c/width);
   end
   D = 2*acos(min(D,1));
   return
@@ -273,11 +279,12 @@ for iter = 1:5
   loc(act) = 1:numel(act); r = find(loc(g)); ir = i(r); gr = loc(g(r)); Qa = Q(act);
 
   % the candidate nearest a copy x of a member votes for cand * inv(x) * host
-  [d,m] = min(D(r,:),[],2); x = reshape(K,4,[],nm*numel(act));
-  x = x(:,:,sub2ind([nm numel(act)],m,gr)); c = size(x,2);
-  [~,j] = max(reshape(abs(pagemtimes(x,'transpose',model.candFR(:,:,ir),'none')),c*nc,[]),[],1);
+  [d,m] = min(D(r,:),[],2); x = reshape(K,4,[],nm*numel(act)); c = size(x,2); xm = sub2ind([nm numel(act)],m,gr);
+  fm = formulas(c,nc);
+  if isempty(fm), [~,j] = max(reshape(abs(pagemtimes(x(:,:,xm),'transpose',model.candFR(:,:,ir),'none')),c*nc,[]),[],1);
+  else, j = pageMaxC(x,xm,model.candFR,double(ir),fm,0); end
   [jc,jv] = ind2sub([c nc],j(:));
-  x = x(:,sub2ind([c numel(ir)],jc,(1:numel(ir)).')); y = model.candFR(:,sub2ind([nc n],jv,ir));
+  x = x(:,sub2ind([c nm*numel(act)],jc,xm)); y = model.candFR(:,sub2ind([nc n],jv,ir));
   q = @(x) quaternion(x(1,:).',x(2,:).',x(3,:).',x(4,:).');
   vote = q(y) .* inv(q(x)) .* quaternion(Qa(gr));
   Qg = Qa(gr); wv = a(ir) .* (d < cap) .* sign(vote.a.*Qg.a + vote.b.*Qg.b + vote.c.*Qg.c + vote.d.*Qg.d);
@@ -290,6 +297,29 @@ for iter = 1:5
   Q(act(on)) = Q2(on); F(act(on)) = F2(on); D(r(on(gr)),:) = D2(on(gr),:);
   loc(act) = 0; act = act(on); K = K(:,:,:,on);
 end
+
+end
+
+function F = formulas(M,N)
+% the formula of pageMaxC that pagemtimes takes at every position of M x N pages of dot products on this
+% machine, alone and in a batch; empty where pageMaxC is missing or no formula fits every position
+
+persistent known
+key = sprintf('f%d_%d',M,N); if isempty(known), known = struct; end
+if ~isfield(known,key)
+  known.(key) = [];
+  if exist('pageMaxC','file') == 3
+    s = RandStream('mt19937ar','Seed',M + 1000*N); A = randn(s,4,M,64); B = randn(s,4,N,64);
+    X = pagemtimes(A,'transpose',B,'none'); ok = true(M,N,9); same = true;
+    for p = 1:64
+      ok = ok & pageMaxC(A(:,:,p),B(:,:,p)) == X(:,:,p);
+      same = same && isequal(pagemtimes(A(:,:,p),'transpose',B(:,:,p),'none'),X(:,:,p));
+    end
+    [has,F] = max(ok,[],3);
+    if same && all(has(:)), known.(key) = F; end
+  end
+end
+F = known.(key);
 
 end
 

@@ -179,14 +179,16 @@ end
       return
     end
     key = unique(seeds(:) + n*(sp(:)-1)); seen = false(n*numel(Hp),1); seen(key) = true;
-    Kp = K(Hp); dS1 = @(S,p) bestFit(S,p,Kp);
-    S = mod(key-1,n) + 1; p = (key - S)/n + 1; dS = dS1(S,p); front = find(dS < cap);
-    while ~isempty(front)
-      new = unique(nbr(ranges(S(front))) + n*(repelem(p(front),ptr(S(front)+1) - ptr(S(front)),1) - 1));
-      new = new(~seen(new)); seen(new) = true;
-      Sn = mod(new-1,n) + 1; pn = (new - Sn)/n + 1; dn = dS1(Sn,pn);
-      front = numel(S) + find(dn < cap); S = [S; Sn]; p = [p; pn]; dS = [dS; dn]; %#ok<AGROW>
+    Kp = K(Hp); S = mod(key-1,n) + 1; p = (key - S)/n + 1; dS = bestFit(S,p,Kp);
+    Ss = {S}; ps = {p}; ds = {dS};
+    % the children of the last ring within the cap spread to their neighbours not yet seen
+    while any(dS < cap)
+      on = dS < cap; new = nbr(ranges(S(on))) + n*(repelem(p(on),ptr(S(on)+1) - ptr(S(on)),1) - 1);
+      new = unique(new(~seen(new))); seen(new) = true;
+      S = mod(new-1,n) + 1; p = (new - S)/n + 1; dS = bestFit(S,p,Kp);
+      Ss{end+1} = S; ps{end+1} = p; ds{end+1} = dS; %#ok<AGROW>
     end
+    S = vertcat(Ss{:}); p = vertcat(ps{:}); dS = vertcat(ds{:});
   end
 
   function expand(Hp,S,p,dS)
