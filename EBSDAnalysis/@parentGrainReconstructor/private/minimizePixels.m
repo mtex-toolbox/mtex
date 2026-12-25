@@ -56,8 +56,8 @@ function [pm,info] = minimizePixels(job,model,z,lab,S,k,varargin)
 %  pixelRadius  - (default 2)
 %  pixelStencil - (default 3, on a hexagonal grid 4)
 %  pixelTrace   - (default 1/8)
-%  pixelIsland  - (default 2)
-%  pixelCore    - discount next to a core of the twin (default 0.5)
+%  pixelIsland  - (default 0)
+%  pixelCore    - discount next to a core of the twin (default 0)
 %
 % References
 %
