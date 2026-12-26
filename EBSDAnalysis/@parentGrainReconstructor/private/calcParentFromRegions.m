@@ -236,9 +236,9 @@ end
 
 function [z,H,k] = families(model,show,varargin)
 % step 1, with k measured at the minimum and minimised again until it settles, within the bounds of
-% the passes; show the progress from 0 to 1000
+% the passes, then the rich list at that scale; show the progress from 0 to 1000
 
-lo = [0 450 725 975 990]; w = [450 275 250 15 9];
+lo = [0 450 725 975 990]/2; w = [450 275 250 15 9]/2;
 start = (1:numel(model.a)).';
 k = get_option(varargin,'scale',1);
 [z,H,props] = minimizeFamilies(model,k,start,[],@(x) show(lo(1) + w(1)*x));
@@ -257,5 +257,6 @@ while ~check_option(varargin,'scale') && numel(k) < 5 && ...
   [z,H] = minimizeFamilies(model,k(end),start,props,@(x) show(lo(p) + w(p)*x));
 end
 k = k(end);
+[z,H] = minimizeFamilies(model,k,z,[],@(x) show(500 + 500*x),H);
 
 end

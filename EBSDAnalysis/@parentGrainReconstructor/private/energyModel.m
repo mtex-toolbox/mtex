@@ -32,6 +32,8 @@ function model = energyModel(job,varargin)
 %                     retained parent grain
 %  model.f2(d,k,i)  - the same in E2, with the cap twinCap
 %  model.refit(i,g,Q,k) - hosts Q of the groups g of the children i refitted, and their fidelity
+%  model.voteOnce(i,g,Q,k) - hosts Q of the groups g moved by one vote of their children i, the first
+%                     step of refit without its check that the fidelity falls
 %  model.join(z,H,pr,k,better) - fidelity of the union of the regions pr(:,1), pr(:,2) under the
 %                     better of their hosts or a refit from the better (better true) or the larger
 %                     one, and that host
@@ -117,6 +119,7 @@ model.price = @(e,on,mi,mj,varargin) price(model,e,on,mi,mj,varargin{:});
 model.E2 = @(z,H,m,k) energy2(model,z,H,m,k);
 model.scale = @(z,H) scale(model,z,H);
 model.refit = @(i,g,Q,k) refit(model,i,g,Q,k);
+model.voteOnce = @(i,g,Q,k) voteOnce(model,i,g,Q,k);
 model.join = @(z,H,pr,k,better) join(model,z,H,pr,k,better);
 model.unary2 = @(z,H,k) unary2(model,z,H,k);
 model.margins = @(z,H,m,k) margins(model,z,H,m,k);
@@ -267,8 +270,7 @@ function [Q,F] = refit(model,i,g,Q,k)
 % hosts Q of the groups g as the area weighted mean of the votes of their children, kept while the
 % fidelity falls; a child votes for the host that puts a member onto its nearest candidate
 
-a = model.a; cap = model.cap*k; f = @(d,i) model.f(d,k,i); nm = numel(model.members);
-nc = size(model.candFR,2); n = size(model.candFR,3);
+a = model.a; cap = model.cap*k; f = @(d,i) model.f(d,k,i);
 K = copies(model,Q,cap);
 D = fit(model,i,K,g);
 F = accumarray(g,a(i) .* f(min(D,[],2),i),[numel(Q) 1]);
@@ -276,20 +278,9 @@ act = find(F > 1e-9); loc = zeros(numel(Q),1);
 K = K(:,:,:,act);
 for iter = 1:5
   if isempty(act), break; end
-  loc(act) = 1:numel(act); r = find(loc(g)); ir = i(r); gr = loc(g(r)); Qa = Q(act);
-
-  % the candidate nearest a copy x of a member votes for cand * inv(x) * host
-  [d,m] = min(D(r,:),[],2); x = reshape(K,4,[],nm*numel(act)); c = size(x,2); xm = sub2ind([nm numel(act)],m,gr);
-  fm = formulas(c,nc);
-  if isempty(fm), [~,j] = max(reshape(abs(pagemtimes(x(:,:,xm),'transpose',model.candFR(:,:,ir),'none')),c*nc,[]),[],1);
-  else, j = pageMaxC(x,xm,model.candFR,double(ir),fm,0); end
-  [jc,jv] = ind2sub([c nc],j(:));
-  x = x(:,sub2ind([c nm*numel(act)],jc,xm)); y = model.candFR(:,sub2ind([nc n],jv,ir));
-  q = @(x) quaternion(x(1,:).',x(2,:).',x(3,:).',x(4,:).');
-  vote = q(y) .* inv(q(x)) .* quaternion(Qa(gr));
-  Qg = Qa(gr); wv = a(ir) .* (d < cap) .* sign(vote.a.*Qg.a + vote.b.*Qg.b + vote.c.*Qg.c + vote.d.*Qg.d);
-  S = @(x) accumarray(gr,wv .* x,[numel(act) 1]);
-  Q2 = orientation(normalize(quaternion(S(vote.a),S(vote.b),S(vote.c),S(vote.d))),Q.CS);
+  loc(act) = 1:numel(act); r = find(loc(g)); ir = i(r); gr = loc(g(r));
+  [S,wv] = votes(model,ir,gr,Q(act),K,D(r,:),cap);
+  Q2 = orientation(normalize(S),Q.CS);
   K = copies(model,Q2,cap);
   D2 = fit(model,ir,K,gr); F2 = accumarray(gr,a(ir) .* f(min(D2,[],2),ir),[numel(act) 1]);
 
@@ -299,6 +290,38 @@ for iter = 1:5
 end
 
 end
+
+function Q = voteOnce(model,i,g,Q,k)
+% hosts Q of the groups g moved by one vote of their children i, the first step of refit without its
+% check that the fidelity falls
+
+K = copies(model,Q,model.cap*k);
+S = votes(model,i,g,Q,K,fit(model,i,K,g),model.cap*k);
+on = norm(S) > 0; Q(on) = orientation(normalize(S(on)),Q.CS);
+
+end
+
+
+function [S,wv] = votes(model,i,g,Q,K,D,cap)
+% sum of the area weighted votes of the children i for the hosts Q of their groups g, from the copies
+% K of the hosts and the misfits D, and the weight of every vote: the candidate nearest a copy x of a
+% member votes for cand * inv(x) * host, within the cap
+
+nm = numel(model.members); nc = size(model.candFR,2); n = size(model.candFR,3);
+[d,m] = min(D,[],2); x = reshape(K,4,[],nm*numel(Q)); c = size(x,2); xm = sub2ind([nm numel(Q)],m,g);
+fm = formulas(c,nc);
+if isempty(fm), [~,j] = max(reshape(abs(pagemtimes(x(:,:,xm),'transpose',model.candFR(:,:,i),'none')),c*nc,[]),[],1);
+else, j = pageMaxC(x,xm,model.candFR,double(i),fm,0); end
+[jc,jv] = ind2sub([c nc],j(:));
+x = x(:,sub2ind([c nm*numel(Q)],jc,xm)); y = model.candFR(:,sub2ind([nc n],jv,i));
+q = @(x) quaternion(x(1,:).',x(2,:).',x(3,:).',x(4,:).');
+Qg = quaternion(Q(g)); vote = q(y) .* inv(q(x)) .* Qg;
+wv = model.a(i) .* (d < cap) .* sign(vote.a.*Qg.a + vote.b.*Qg.b + vote.c.*Qg.c + vote.d.*Qg.d);
+s = @(x) accumarray(g,wv .* x,[numel(Q) 1]);
+S = quaternion(s(vote.a),s(vote.b),s(vote.c),s(vote.d));
+
+end
+
 
 function F = formulas(M,N)
 % the formula of pageMaxC that pagemtimes takes at every position of M x N pages of dot products on this
