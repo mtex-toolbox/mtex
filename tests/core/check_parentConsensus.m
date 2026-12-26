@@ -1,9 +1,9 @@
 function check_parentConsensus
-% calcParentFromConsensus on a synthetic map with known parents: three fcc parent grains, one of them with a
+% calcParentFromNeighborEnergy on a synthetic map with known parents: three fcc parent grains, one of them with a
 % Sigma3 twin lamella along the trace of its twin plane, every parent tiled by blocks of its K-S variants with
 % 1 degree scatter. The parents are recovered up to the choice between a host and its twin, nearly all of
 % them exactly, with and without the flag variant and the option twin, and whatever the order of the grains.
-% A misindexed speck of the parent phase becomes notIndexed under both energies.
+% A misindexed speck of the parent phase becomes notIndexed under both energies and their pixel step.
 %
 % Takes about 2 s.
 
@@ -32,7 +32,7 @@ for opt = {{},{'variant'},{'twin',twin},{'twin',twin,'variant'}}
   for shuffled = [false true]
     g = grains; if shuffled, g = grains(randperm(length(grains))); end
     job = parentGrainReconstructor(ebsd,g,p2c); job.reportFit = false;
-    job.calcParentFromConsensus(opt{1}{:});
+    job.calcParentFromNeighborEnergy(opt{1}{:});
     [~,k] = sort(job.grains.id); assert(all(job.grains.phaseId == job.parentPhaseId),'a child grain is left');
     P = orientation(quaternion(job.grains.prop.meanRotation(k)),csP); P = P(:);
     m = inv(P) .* truth(:); right = angle(m) < tol;
@@ -53,9 +53,9 @@ function checkMisindexed(ebsd,A,p2c,twin)
 px = [2 3; 10 11; 18 19] + 48*[1; 1; 1]; rot = [A .* orientation.byAxisAngle(vector3d(1,2,3),25*degree,A.CS,A.CS), A, A .* twin];
 for k = 1:3, ebsd.rotations(px(k,:)) = rotation(rot(k)); ebsd.phaseId(px(k,:)) = 2; end
 [grains,ebsd] = calcGrains(ebsd,'angle',3*degree);
-for energy = {'neighbor','region'}
+for energy = {'calcParentFromNeighborEnergy','calcParentFromRegionEnergy'}
   job = parentGrainReconstructor(ebsd,grains,p2c); job.reportFit = false;
-  job.calcParentFromEnergy(energy{1},'twin',twin,'silent'); parentEBSD = job.ebsd;
+  job.(energy{1})('twin',twin,'silent'); job.calcTwinPixels; parentEBSD = job.ebsd;
   assert(isequal(reshape(parentEBSD.phaseId(px),3,2),[1 1; 2 2; 2 2]),'%s: misindexed parent grains',energy{1});
   job.revert; assert(isequal(job.grains.phaseId,grains.phaseId),'%s: revert restores the misindexed grains',energy{1});
 end

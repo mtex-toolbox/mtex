@@ -10,8 +10,8 @@
 % In parent-phase reconstruction, merging is the second of two distinct
 % steps. The child grains are first transformed to candidate parent
 % orientations and only then merged where those candidates are compatible.
-% See <GrainGraphBasedReconstruction.html Grain Graph Based Reconstruction>
-% for that complete workflow.
+% See <MaParentGrainVariant.html Reconstruction by the Variant Graph> for
+% that complete workflow.
 %
 % This page uses deformation twins in magnesium. It assumes familiarity with
 % <GrainReconstruction.html grain reconstruction>,
@@ -297,7 +297,7 @@ hold off
 %
 % Continue with <TwinningBoundaries.html Inferring Twin Boundaries> when the
 % twin law must be inferred from the data. For a phase transformation, see
-% <GrainGraphBasedReconstruction.html Grain Graph Based Reconstruction> for
-% the transform-then-merge workflow.
+% <MaParentGrainVariant.html Reconstruction by the Variant Graph> for the
+% transform-then-merge workflow.
 
 %#ok<*NOPTS>

@@ -25,7 +25,7 @@ classdef parentGrainReconstructor < handle
 %  mergeId   - connection between prior and reconstructed grains
 %  graph     - grain graph with edges representing probabilities of adjecent grains to form a parent grain
 %  votes     - table of of votes with as many rows as job.grains
-%  familyId    - family of every grain, computed by calcParentFromEnergy
+%  familyId    - family of every grain, computed by calcParentFromRegionEnergy
 %  familyHost  - host orientation of every family
 %  familyScale - scale of the misfit the families were computed at
 %  familyTwin  - twin of the families, empty for none
@@ -63,7 +63,7 @@ classdef parentGrainReconstructor < handle
     votes          % votes computed by calcGBVotes or calcTPVotes
     graph          % graph computed by calcGraph
 
-    familyId       % family of every grain, computed by calcParentFromEnergy
+    familyId       % family of every grain, computed by calcParentFromRegionEnergy
     familyHost     % host orientation of every family
     familyScale    % scale of the misfit the families were computed at
     familyTwin     % twin of the families, empty for none
@@ -108,7 +108,7 @@ classdef parentGrainReconstructor < handle
   end
 
   properties (Hidden=true, Transient=true)
-    familyModel    % regions, members, scale and pixel parents of calcParentFromEnergy, calcParentFromConsensus
+    familyModel    % regions, members, scale and pixel parents of the energies and calcTwinPixels
   end
 
   methods

@@ -1,5 +1,5 @@
 function host = localHosts(model,z,member,ori,k)
-% the host of a family as the nodes around a node see it, for every node of calcParentFromEnergy
+% the host of a family as the nodes around a node see it, for every node of calcParentFromRegionEnergy
 %
 % Of the candidates of a node within 7.5 k degree of its member the one counts at which the candidates of the
 % other nodes of its family around it lie densest, all turned back to the host. The local host is the mean

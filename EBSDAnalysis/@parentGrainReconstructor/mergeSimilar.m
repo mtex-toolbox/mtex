@@ -1,7 +1,7 @@
 function job = mergeSimilar(job, varargin)
 % merge neighboring grains with similar orientation
 %
-% After <parentGrainReconstructor.calcParentFromEnergy.html calcParentFromEnergy> neighbouring
+% After <parentGrainReconstructor.calcParentFromRegionEnergy.html calcParentFromRegionEnergy> neighbouring
 % grains are similar when they belong to one family and to one member of its host, the labels
 % |job.familyId| and |job.grains.twinId|, and they merge into the host and twin domains; the
 % orientation of a domain is the mean of the orientations of its grains, weighted by their
@@ -11,7 +11,7 @@ function job = mergeSimilar(job, varargin)
 % Syntax
 %   job.mergeSimilar('threshold',5*degree)
 %
-%   job.calcParentFromEnergy('region')
+%   job.calcParentFromRegionEnergy
 %   job.mergeSimilar
 %
 % Input
