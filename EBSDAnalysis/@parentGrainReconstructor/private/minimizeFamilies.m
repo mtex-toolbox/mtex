@@ -1,4 +1,4 @@
-function [z,Q,props] = minimizeFamilies(model,k,z,props,progress)
+function [z,Q,props] = minimizeFamilies(model,k,z,props,progress,H)
 % minimiser of E1 by proposing, expanding and refitting hosts (PEARL)
 %
 % A greedy cover of the child grains by area proposes the hosts: a child not yet explained
@@ -9,12 +9,18 @@ function [z,Q,props] = minimizeFamilies(model,k,z,props,progress)
 % proposed again, regions split from their worst child and every host and its twins expanded. Expansions whose floods neither overlap nor touch share
 % one cut.
 %
+% The rich list proposes every exact host that fits a neighbour within the free zone, one per half a
+% degree, each also moved by one vote of the children its flood reaches within the cap and flooded
+% anew from them, a flood passing 400 children dropped; in its rounds every region takes the best
+% exact host of its children nearest its host.
+%
 % Input
 %  model - energyModel
 %  k     - scale of the misfit
 %  z     - start labels, the host of a region is an exact host of its first child
 %  props - seeds, their proposals and the hosts of the proposals, when given the cover is not computed
 %  progress - called with the share of the work done, from 0 to 1
+%  H     - host @orientation of every region z, when given the rich list runs from them
 %
 % Output
 %  z     - region of every child
@@ -36,25 +42,86 @@ K = @(Q) model.copies(Q,cap);
 nbr = [P(:,2);P(:,1)]; [nI,ord] = sort([P(:,1);P(:,2)]); nbr = nbr(ord);
 eid = [1:size(P,1), 1:size(P,1)].'; eid = eid(ord); ptr = [0; cumsum(accumarray(nI,1,[n 1]))];
 
-[~,first,z] = unique(z); Q = model.cand(first,1);
+[~,first,z] = unique(z); Q = model.cand(first,1); if nargin > 5, Q = H; end
 seenHosts = {}; splitKey = {}; splitHost = Q([]);
 u = a .* f(bestFit((1:n).',z,K(Q)),1:n);
 
 % progress: the cover by its position in the area order, most of the work when it is computed, then the rounds
 if nargin < 5, progress = @(x) []; end
 share = 0.8 * (nargin < 4 || isempty(props));
+if nargin > 5, richList; return; end
 if share > 0, props = struct; [props.seed,props.sp,props.host] = proposals; end
-expandFrom(props.seed,props.sp,props.host); hosts(0,0);
-
-% rounds of re-proposal, splits and expansions, a move that raises E1 undone
-for it = 1:8
-  E0 = energy;
-  phase(@merges); phase(@() hosts(2,2)); phase(@splits); phase(@expansions); phase(@() hosts(0,0));
-  progress(share + (1 - share) * it/(it+1));
-  if E0 - energy <= 1e-5 * abs(E0), break; end
-end
+expandFrom(props.seed,props.sp,props.host); hosts(0,0); rounds(@() hosts(2,2));
 
 % the helpers below share only the names of the workspace above, and assign only z, Q and u
+
+  function rounds(propose)
+    % rounds of re-proposal, splits and expansions, a move that raises E1 undone
+    for it = 1:8
+      E0 = energy;
+      phase(@merges); phase(propose); phase(@splits); phase(@expansions); phase(@() hosts(0,0));
+      progress(share + (1 - share) * it/(it+1));
+      if E0 - energy <= 1e-5 * abs(E0), break; end
+    end
+  end
+
+  function richList
+    % the exact hosts that fit a neighbour within the free zone, one per half a degree, and each of
+    % them moved by one vote of the children its flood reaches within the cap and flooded from them,
+    % expanded together, a proposal whose flood passes 400 children dropped; then the rounds with
+    % hostNear
+    phase(@() hostNear(128));
+    [src,X] = pool; kk = dedupe(X); Hk = X(kk); sp = (1:numel(kk)).';
+    [S,p,dS] = flood(src(kk),sp,Hk,400); c = dS < cap;
+    Hv = model.voteOnce(S(c),p(c),Hk,k); [kv,to] = dedupe(Hv);
+    key = unique((to([sp; p(c)]) - 1)*n + [src(kk); S(c)]);
+    [S2,p2,d2] = flood(mod(key-1,n) + 1,floor((key-1)/n) + 1,Hv(kv),400);
+    expand([Hk; Hv(kv)],[S; S2],[p; numel(Hk) + p2],[dS; d2]); compact; hosts(0,0); progress(share);
+    rounds(@() hostNear(128));
+  end
+
+  function [src,X] = pool
+    % exact hosts that fit a neighbour within the free zone, and their children: the exact host
+    % ori_i * R_a fits the neighbour j where inv(ori_i) * ori_j lies within the free zone of
+    % R_a * g * inv(R_b) for g in the symmetry of the parent, one ball search for every pair of
+    % neighbouring children; a retained parent grain and its neighbours with all their exact hosts
+    R = inv(quaternion(model.ori(1))) .* quaternion(exact(1)); ns = numel(model.sym);
+    T = reshape(R,1,1,[]) .* reshape(model.sym,1,[]) .* inv(R(:)); T = [T.a(:) T.b(:) T.c(:) T.d(:)];
+    cc = all(P <= model.nChild,2); M = inv(quaternion(model.ori(P(cc,1)))) .* quaternion(model.ori(P(cc,2)));
+    M = [M.a(:) M.b(:) M.c(:) M.d(:)]; M = M .* (1 - 2*(M(:,1) < 0));
+    [e,t] = pointSearch([T; -T],M,2*sin(1.02*free/4),'range'); t = mod(t-1,size(T,1)); ce = find(cc);
+    ret = unique(P(~cc,:));
+    key = unique([(P(ce(e),1)-1)*nx + floor(t/(ns*nx)) + 1; (P(ce(e),2)-1)*nx + mod(t,nx) + 1; ...
+      reshape((ret(:)-1)*nx + (1:nx),[],1)]);
+    src = floor((key-1)/nx) + 1; [us,~,iu] = unique(src); X = exact(us); X = X((iu-1)*nx + mod(key-1,nx) + 1);
+    xc = repelem((1:numel(key)).',ptr(src+1) - ptr(src),1);
+    on = accumarray(xc,bestFit(nbr(ranges(src)),xc,K(X)) < free,[numel(key) 1]) > 0;
+    src = src(on); X = X(on);
+  end
+
+  function [keep,to] = dedupe(X)
+    % hosts X not within half a degree of an earlier one in the fundamental region, and the kept
+    % position every host goes to
+    c = project2FundamentalRegion(X); c = [c.a(:) c.b(:) c.c(:) c.d(:)]; c = c .* (1 - 2*(c(:,1) < 0));
+    [i1,i2] = pointSearch(c,c,2*sin(0.5*degree/4),'range'); [i1,o] = sort(i1); i2 = i2(o);
+    bp = [0; cumsum(accumarray(i1,1,[numel(X) 1]))]; to = zeros(numel(X),1);
+    for h = 1:numel(X)
+      if ~to(h), b = i2(bp(h)+1:bp(h+1)); to(b(~to(b))) = h; end
+    end
+    keep = find(to == (1:numel(X)).'); [~,to] = ismember(to,keep);
+  end
+
+  function hostNear(M)
+    % every region takes the best of the exact hosts of its children, of each child the one nearest
+    % the host of the region, refitted, where its fidelity falls; in a region of more than M children
+    % from every ceil(size/M)-th child only
+    R = numel(Q); cnt = accumarray(z,1,[R 1]); r = find(mod(rankIn(z,(1:n).') - 1,ceil(cnt(z)/M)) == 0);
+    X = exact(r); [d,j] = min(reshape(angle(X,repelem(Q(z(r)),nx,1)),nx,[]),[],1);
+    c = find(d < cap); cq = X((c-1)*nx + j(c)); c = r(c); r = (1:n).';
+    best = bestHosts(r,z,z(c),cq); h = find(best(1:R)); Qb = Q; Qb(h) = cq(best(h)); [Qb,Fb] = refit(r,z,Qb);
+    better = Fb < accumarray(z,u,[R 1]) - 1e-9; Q(better) = Qb(better);
+    c = find(better(z)); u(c) = a(c) .* f(bestFit(c,z(c),K(Q)),c);
+  end
 
   function [seed,sp,Hp] = proposals
     % a greedy cover of the children by area; the hosts of the next 64 children are proposed at
@@ -173,42 +240,53 @@ end
     [Q,F] = model.refit(i,g,Q,k);
   end
 
-  function [S,p,dS] = flood(seeds,sp,Hp)
+  function [S,p,dS] = flood(seeds,sp,Hp,L)
     % children reached from the seeds of the proposals sp through children within the cap of their
-    % host, and the ring around them; the proposals in chunks of at most 5e7 marks
-    m = max(1,floor(5e7/n));
-    if numel(Hp) > m
-      in = sp > m; [S,p,dS] = flood(seeds(~in),sp(~in),Hp(1:m));
-      [S2,p2,d2] = flood(seeds(in),sp(in) - m,Hp(m+1:end)); S = [S; S2]; p = [p; p2 + m]; dS = [dS; d2];
-      return
+    % host, and the ring around them, a proposal whose flood passes L children dropped; the proposals
+    % in chunks of at most 5e7 marks
+    if nargin < 4, L = inf; end
+    m = max(1,floor(5e7/n)); b = 0:m:max(numel(Hp),1) - 1; [S,p,dS] = deal(cell(numel(b),1));
+    for c = 1:numel(b)
+      on = sp > b(c) & sp <= b(c) + m;
+      [S{c},p{c},dS{c}] = floodChunk(seeds(on),sp(on) - b(c),Hp(b(c)+1:min(b(c)+m,end)),L);
+      p{c} = p{c} + b(c);
     end
+    S = vertcat(S{:}); p = vertcat(p{:}); dS = vertcat(dS{:});
+  end
+
+  function [S,p,dS] = floodChunk(seeds,sp,Hp,L)
     key = unique(seeds(:) + n*(sp(:)-1)); seen = false(n*numel(Hp),1); seen(key) = true;
     Kp = K(Hp); S = mod(key-1,n) + 1; p = (key - S)/n + 1; dS = bestFit(S,p,Kp);
-    Ss = {S}; ps = {p}; ds = {dS};
+    Ss = {S}; ps = {p}; ds = {dS}; cnt = zeros(numel(Hp),1);
     % the children of the last ring within the cap spread to their neighbours not yet seen
     while any(dS < cap)
       on = dS < cap; new = nbr(ranges(S(on))) + n*(repelem(p(on),ptr(S(on)+1) - ptr(S(on)),1) - 1);
       new = unique(new(~seen(new))); seen(new) = true;
-      S = mod(new-1,n) + 1; p = (new - S)/n + 1; dS = bestFit(S,p,Kp);
+      S = mod(new-1,n) + 1; p = (new - S)/n + 1;
+      cnt = cnt + accumarray(p,1,[numel(Hp) 1]); on = cnt(p) <= L; S = S(on); p = p(on);
+      dS = bestFit(S,p,Kp);
       Ss{end+1} = S; ps{end+1} = p; ds{end+1} = dS; %#ok<AGROW>
     end
-    S = vertcat(Ss{:}); p = vertcat(ps{:}); dS = vertcat(ds{:});
+    S = vertcat(Ss{:}); p = vertcat(ps{:}); dS = vertcat(ds{:}); on = cnt(p) <= L;
+    S = S(on); p = p(on); dS = dS(on);
   end
 
   function expand(Hp,S,p,dS)
     % every proposal takes the children of its flood on the sink side of a minimal cut, kept
     % where E1 falls; floods that neither overlap nor touch share one cut
 
-    % greedy colouring of the floods, the largest first
+    % greedy colouring of the floods, the largest first, the colours a child claims as bits of
+    % 64-bit words, their union over a flood by halving
     np = numel(Hp); [p,o] = sort(p); S = S(o); dS = dS(o);
     bnd = [0; cumsum(accumarray(p,1,[np 1]))]; [~,big] = sort(diff(bnd),'descend');
-    col = zeros(np,1); claim = false(n,1); nc = 0;
+    col = zeros(np,1); claim = zeros(n,1,'uint64');
     for q = big.'
-      Sq = S(bnd(q)+1:bnd(q+1));
-      c = find(~any(claim(Sq,1:nc),1),1);
-      if isempty(c), nc = nc + 1; c = nc; end
-      if c > size(claim,2), claim(:,2*c) = false; end
-      col(q) = c; claim([Sq; nbr(ranges(Sq))],c) = true;
+      Sq = S(bnd(q)+1:bnd(q+1)); x = [zeros(1,size(claim,2),'uint64'); claim(Sq,:)];
+      while size(x,1) > 1, h = floor(size(x,1)/2); x = [bitor(x(1:h,:),x(h+1:2*h,:)); x(2*h+1:end,:)]; end
+      wd = find(x ~= intmax('uint64'),1);
+      if isempty(wd), wd = numel(x) + 1; claim(:,wd) = 0; x(wd) = 0; end
+      b = find(~bitget(x(wd),1:64),1); col(q) = 64*(wd-1) + b;
+      r = [Sq; nbr(ranges(Sq))]; claim(r,wd) = bitor(claim(r,wd),bitshift(uint64(1),b-1));
     end
 
     % the floods of one colour after another, pl their proposals numbered within the colour
@@ -217,9 +295,10 @@ end
     cb = [0; cumsum(accumarray(cp,1,[max(col) 1]))]; loc = zeros(n,1);
     for c = 1:max(col)
       in = cb(c)+1:cb(c+1); Sc = S(in); pc = p(in); m = numel(Sc); sw0 = a(Sc) .* f(dS(in),Sc);
-      [~,~,pl] = unique(pc); npc = max([pl; 0]);
-      E = unique(eid(ranges(Sc))); Pe = P(E,:); we = w(E);
-      loc(Sc) = 1:m; li = loc(Pe(:,1)); lj = loc(Pe(:,2)); loc(Sc) = 0;
+      pl = cumsum(diff([0; pc]) ~= 0); npc = max([pl; 0]);
+      % every edge at the floods once: to a child outside, or from the lower end
+      loc(Sc) = 1:m; r = ranges(Sc); E = eid(r(~loc(nbr(r)) | repelem(Sc,ptr(Sc+1) - ptr(Sc),1) < nbr(r)));
+      Pe = P(E,:); we = w(E); li = loc(Pe(:,1)); lj = loc(Pe(:,2)); loc(Sc) = 0;
       A = we .* (z(Pe(:,1)) ~= z(Pe(:,2)));
       oi = li & ~lj; oj = lj & ~li; bo = li & lj;
       acc = @(l,v,n) accumarray(l(:),v(:),[n 1]);
