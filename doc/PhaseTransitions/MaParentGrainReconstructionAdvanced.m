@@ -3,18 +3,20 @@
 % <MaParentGrainReconstruction.html Martensite Parent Grain Reconstruction>
 % reconstructs prior austenite grains with
 % <parentGrainReconstructor.calcParentFromNeighborEnergy.html
-% |calcParentFromNeighborEnergy|> at its defaults.
-% This page discusses the options of that method on the same map: the
-% parent field and the variant, annealing twins of the austenite, a choice
-% between host and twin pixel by pixel, the agreement of the neighbours and
-% the tolerance.
+% |calcParentFromNeighborEnergy|>, its option |'twin'| and the pixel step
+% <parentGrainReconstructor.calcTwinPixels.html |calcTwinPixels|>.
+% This page discusses the options of these methods on the same map: the
+% parent field and the variant, annealing twins, the pixel step, the
+% agreement of the neighbours and the tolerance.
 % It closes with the model behind the method.
 
-%% The default reconstruction
+%% A reconstruction without twins
 %
-% The child grains, the fitted orientation relationship (OR) and the
-% reconstruction at the defaults are those of the previous page.
-% Every option below is compared with them.
+% The child grains and the fitted orientation relationship (OR) are those
+% of the previous page.
+% The options below are compared with a reconstruction at the defaults,
+% without the option |'twin'| and without the pixel step, which takes less
+% time.
 
 plottingConvention.default('y↑→x');
 mtexdata martensite
@@ -90,97 +92,41 @@ numSmallGrains = [nnz(parentGrains.numPixel < 20) ...
 
 %% Annealing twins
 %
-% Austenite frequently contains annealing twins.
-% A twin is misoriented from its host by 60 degrees about the normal of a
-% {111} plane, the misorientation |CSL(3,job.csParent)|.
-% Host and twin share that plane, the twin plane.
-% Martensite that formed on the twin plane fits host and twin alike.
-% Its neighbours have to decide, and to them the boundary between host and
-% twin is a disagreement like any parent grain boundary.
+% Without the option |'twin'| the boundary between a host and its twin is a
+% disagreement like any parent grain boundary.
 % A thin twin lamella is then easily taken for a part of its host.
-%
-% The option |'twin'| names the twin misorientation.
-% A boundary between a candidate and the twin of the candidate next to it
-% then agrees as well, by a quarter, the option |'twinWeight'|.
-% It does so only where it runs along the trace of the twin plane, as a
-% coherent twin boundary does, within the option |'traceTolerance'| of 20
-% degrees.
+% With the option a boundary between a candidate and the twin of the
+% candidate next to it agrees by a quarter, the option |'twinWeight'|.
+% It does so only where it runs along the trace of the twin plane, within
+% the option |'traceTolerance'| of 20 degrees.
 
 jobT = parentGrainReconstructor(ebsd,grains,job.p2c);
 jobT.calcParentFromNeighborEnergy('twin',CSL(3,job.csParent));
 
 grainEBSD = jobT.calcParentEBSD;
-[twinGrains,twinEBSD] = calcGrains(grainEBSD('Iron fcc'),...
-  'angle',5*degree);
+twinGrains = calcGrains(grainEBSD('Iron fcc'),'angle',5*degree);
 
 gB = twinGrains.boundary('Iron fcc','Iron fcc');
 isTwin = angle(gB.misorientation,CSL(3,job.csParent)) < 5*degree;
-
-plot(twinEBSD,twinEBSD.orientations,'figSize','large')
-hold on
-plot(gB(~isTwin),'lineWidth',2)
-plot(gB(isTwin),'lineWidth',2,'lineColor','w')
-hold off
 
 numParentGrainsTwin = length(twinGrains)
 twinBoundaryShare = sum(gB(isTwin).segLength) ./ sum(gB.segLength)
 
 %%
-% The white boundaries are twin boundaries, the black ones general parent
-% grain boundaries.
-% Several parent grains now contain thin lamellae with straight white
-% boundaries on both sides.
-% Without the option most of them are part of their host.
 % The count rises from 273 to 296 parent grains, and 32% of the boundary
 % length between parent grains is a twin boundary.
 % The option costs run time: every candidate is also compared with the four
 % twins of the candidates around it.
 
-%% Host or twin pixel by pixel
+%% The pixel step
 %
-% A child grain takes its parent orientation as a whole.
-% A twin boundary of the parent can then only run along the boundaries of
-% child grains.
-% Martensite on the twin plane fits host and twin alike, however, and the
-% segmentation may join it across a twin boundary into one child grain.
-% <parentGrainReconstructor.calcTwinPixels.html |calcTwinPixels|> lets
-% every pixel choose between the parent orientation of its grain and the
-% twins of that orientation.
-% A pixel pays for the misfit of its own orientation to the parent
-% orientation it takes.
-% A boundary between host and twin pays for its length, and little where it
-% runs along the trace of the twin plane, inside a child grain as well.
-% It needs a reconstruction with the option |'twin'| and a map on a square
-% or hexagonal grid.
+% <parentGrainReconstructor.calcTwinPixels.html |calcTwinPixels|> follows a
+% reconstruction with the option |'twin'|.
+% It changes the parent orientation of a pixel only between a host and its
+% twins.
 
 jobT.calcTwinPixels;
 pixelEBSD = jobT.calcParentEBSD;
-
-%%
-% The pixel step leaves the grains of the job as they are.
-% Its result is the map returned by |calcParentEBSD|, which then holds the
-% parent orientation of every pixel.
-% The following lines show the maps before and after the step in a window
-% of 90 by 60 micrometres.
-
-region = [250 5 90 60];
-inGrain = grainEBSD(inpolygon(grainEBSD,region));
-inPixel = pixelEBSD(inpolygon(pixelEBSD,region));
-
-newMtexFigure('layout',[1 2],'figSize','huge');
-plot(inGrain('Iron fcc'),inGrain('Iron fcc').orientations)
-mtexTitle('by child grain')
-
-nextAxis
-plot(inPixel('Iron fcc'),inPixel('Iron fcc').orientations)
-mtexTitle('by pixel')
-
-%%
-% The window shows a parent grain with two twin lamellae, the light bands.
-% By child grain the edges of the lamellae are ragged, since they follow
-% the boundaries of the child grains.
-% By pixel they are straight and parallel: the twin boundaries run along
-% the trace of the twin plane and cut through child grains.
 
 moved = angle(grainEBSD('Iron fcc').orientations,...
   pixelEBSD('Iron fcc').orientations) > 5*degree;
@@ -189,11 +135,9 @@ movedShare = nnz(moved) ./ numel(moved)
 %%
 % The pixel step changed the parent orientation of 2.6% of the pixels, from
 % a host to its twin or back.
-% It helps most on a map with retained austenite.
-% A retained grain keeps its measured orientation, and the pixels of the
-% child grains next to it choose host or twin against that orientation.
-% On a map without retained austenite, as this one, the step changes
-% little and is not always a gain.
+% On a map with retained austenite, a retained grain keeps its measured
+% orientation, and the pixels of the child grains next to it choose host or
+% twin against that orientation.
 %
 % A misfit below 2 degrees costs a pixel nothing, and the option |'scale'|
 % multiplies this bound.

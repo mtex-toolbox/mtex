@@ -8,8 +8,10 @@
 % Each child grain takes the one that its neighbours agree with.
 % <parentGrainReconstructor.calcParentFromNeighborEnergy.html
 % |calcParentFromNeighborEnergy|> makes this choice for all child grains in
-% one call, and an ordinary grain reconstruction then finds the parent
-% grains.
+% one call.
+% <parentGrainReconstructor.calcTwinPixels.html |calcTwinPixels|> then
+% separates annealing twins of the austenite pixel by pixel, and an
+% ordinary grain reconstruction finds the parent grains.
 
 plottingConvention.default('y↑→x');
 mtexdata martensite
@@ -127,40 +129,96 @@ nearestCandidates = candAngle(1:3)
 % along as much of the boundary length as possible.
 % Two parent orientations agree if their misorientation angle is small
 % compared with the |tolerance|, 5 degrees by default.
+%
+% Austenite frequently contains annealing twins.
+% A twin is misoriented from its host by 60 degrees about the normal of a
+% {111} plane, the misorientation |CSL(3,job.csParent)|.
+% Host and twin share that plane, the twin plane.
+% Martensite that formed on the twin plane fits host and twin alike.
+% With the option |'twin'| a boundary between a candidate and the twin of
+% the candidate next to it agrees as well, where it runs along the trace of
+% the twin plane, as a coherent twin boundary does.
 
-job.calcParentFromNeighborEnergy
+job.calcParentFromNeighborEnergy('twin',CSL(3,job.csParent))
 
 plot(job.parentGrains,job.parentGrains.meanOrientation,'figSize','large')
 
 %%
 % This is the *transform* step of a parent grain reconstruction: a child
 % grain is assigned a parent orientation and changes to the parent phase.
-% The summary lists 15,824 of the 15,872 child grains as parent grains.
-% The 48 remaining ones have no boundary that agrees with a neighbour and
-% cover 0.11% of the map.
+% The summary lists 15,849 of the 15,872 child grains as parent grains.
+% The 23 remaining ones have no boundary that agrees with a neighbour and
+% cover 0.03% of the map.
 % Neighbouring child grains of one parent grain now carry almost the same
 % colour, but they are still separate grains.
 
-%% Parent grains
+%% Host or twin pixel by pixel
+%
+% A child grain takes its parent orientation as a whole, so a twin boundary
+% of the parent can only run along the boundaries of child grains.
+% The segmentation may, however, join martensite across a twin boundary
+% into one child grain.
+% |calcTwinPixels| lets every pixel choose between the parent orientation
+% of its grain and the twins of that orientation.
+% A pixel pays for the misfit of its own orientation to the parent
+% orientation it takes.
+% A boundary between host and twin pays for its length, and little where it
+% runs along the trace of the twin plane, inside a child grain as well.
+% The step needs a reconstruction with the option |'twin'| and a map on a
+% square or hexagonal grid.
 %
 % <parentGrainReconstructor.calcParentEBSD.html |calcParentEBSD|> transfers
-% the parent orientations to the pixels of the map.
-% The parent grains follow from an ordinary grain reconstruction of that map
-% at a threshold of 5 degrees.
+% the parent orientations to the pixels of the map, before and after the
+% step.
 
+grainEBSD = job.calcParentEBSD;
+job.calcTwinPixels;
 parentEBSD = job.calcParentEBSD;
+
+region = [250 5 90 60];
+inGrain = grainEBSD(inpolygon(grainEBSD,region));
+inPixel = parentEBSD(inpolygon(parentEBSD,region));
+
+newMtexFigure('layout',[1 2],'figSize','huge');
+plot(inGrain('Iron fcc'),inGrain('Iron fcc').orientations)
+mtexTitle('by child grain')
+
+nextAxis
+plot(inPixel('Iron fcc'),inPixel('Iron fcc').orientations)
+mtexTitle('by pixel')
+
+%%
+% The window of 90 by 60 micrometres shows a parent grain with two twin
+% lamellae, the light bands.
+% By child grain the edges of the lamellae are ragged, since they follow
+% the boundaries of the child grains.
+% By pixel they are straight and parallel: the twin boundaries run along
+% the trace of the twin plane and cut through child grains.
+
+%% Parent grains
+%
+% The parent grains follow from an ordinary grain reconstruction of the
+% parent map at a threshold of 5 degrees.
+
 [parentGrains,parentEBSD] = calcGrains(parentEBSD('Iron fcc'),...
   'angle',5*degree);
 parentGrains = smoothBoundary(parentGrains);
 numParentGrains = length(parentGrains)
 
+gB = parentGrains.boundary('Iron fcc','Iron fcc');
+isTwin = angle(gB.misorientation,CSL(3,job.csParent)) < 5*degree;
+twinBoundaryShare = sum(gB(isTwin).segLength) ./ sum(gB.segLength)
+
 plot(parentEBSD,parentEBSD.orientations,'figSize','large')
 hold on
 plot(parentGrains.boundary,'lineWidth',2)
+plot(gB(isTwin),'lineWidth',2,'lineColor','w')
 hold off
 
 %%
-% The map holds 273 parent grains.
+% The map holds 291 parent grains.
+% White lines are twin boundaries, which make up 31% of the boundary length
+% between parent grains; black lines are general parent grain boundaries.
 % No merge step was needed.
 % Inside a parent grain the parent orientations of neighbouring child
 % grains differ by less than the threshold, so the segmentation joins them.
@@ -291,6 +349,6 @@ hold off
 %% Next
 %
 % <MaParentGrainReconstructionAdvanced.html Advanced Parent Grain
-% Reconstruction> discusses the options of |calcParentFromNeighborEnergy|:
-% annealing twins of the austenite, a choice between host and twin pixel by
-% pixel, the tolerance, and the model behind the method.
+% Reconstruction> discusses the options of |calcParentFromNeighborEnergy|
+% and |calcTwinPixels|, the tolerance among them, and the model behind the
+% method.
