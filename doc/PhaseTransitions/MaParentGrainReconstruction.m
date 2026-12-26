@@ -142,7 +142,7 @@ nearestCandidates = candAngle(1:3)
 
 job.calcParentFromNeighborEnergy('twin',CSL(3,job.csParent))
 
-plot(job.parentGrains,job.parentGrains.meanOrientation,'figSize','large')
+plot(job.parentGrains,'ipfz','figSize','large')
 
 %%
 % This is the *transform* step of a parent grain reconstruction: a child
@@ -206,10 +206,16 @@ mtexTitle('by pixel')
 %
 % Every grain of the job now lies on one side of a twin boundary.
 % <parentGrainReconstructor.mergeSimilar.html |mergeSimilar|> merges
-% neighbouring grains that lie on the same host, or on the same twin of it.
+% neighbouring grains whose parent orientations differ by less than the
+% |threshold|.
 % The merged grains are the parent grains.
+%
+% The threshold has to be small, since small grains between two parent
+% grains can link them in several steps.
+% At 5 degrees this joins parent grains of this map that differ by more
+% than 6 degrees.
 
-job.mergeSimilar;
+job.mergeSimilar('threshold',2.5*degree);
 
 parentGrains = smoothBoundary(job.parentGrains);
 numParentGrains = length(parentGrains)
@@ -226,7 +232,7 @@ plot(gB(isTwin),'lineWidth',2,'lineColor','w')
 hold off
 
 %%
-% The map holds 295 parent grains.
+% The map holds 340 parent grains, 98 of them smaller than 10 pixels.
 % White lines are twin boundaries, which make up 31% of the boundary length
 % between parent grains; black lines are general parent grain boundaries.
 % The white areas are the few child grains without a parent orientation.
