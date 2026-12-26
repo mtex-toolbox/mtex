@@ -524,6 +524,29 @@ including 6.1 have one combined list there and no entry here.
   false under `-batch`. `MTEXmenu` reads the branch name from `HEAD`, also in a worktree;
   `extern/getGitInfo.m` is gone
 
+### Toolboxes
+
+- MTEX runs without the Statistics and Machine Learning, Image Processing, Optimization
+  and Curve Fitting toolboxes; without the first, `vector3d/find`, `EBSD/interp` and with
+  them six core tests failed on `knnsearch`. Nearest neighbour and
+  range searches go through `tools/math_tools/pointSearch.m`: with the Statistics toolbox
+  it calls `knnsearch`/`rangesearch` at no cost (0.063 vs 0.065 s), without it the
+  nearest neighbour in 2d and 3d comes from a Delaunay triangulation and the rest from a
+  blockwise brute force search - 4.0 s instead of 1.4 s for 2e5 queries on 241000 map
+  points, 5.4 s instead of 0.44 s for 1e4 on 1e5 directions. Callers: `vector3d/find`,
+  `quaternion/find`, `orientation/find`, both `calcCluster`, `S2FunMLS`, `EBSD/interp`,
+  both `hexify`
+- Replaced outright, with identical results: `ordfilt2` by `movmax` in both
+  `weightedBurgersVec`, `imdilate` by `movmax` in `SO3FunHarmonic/max('gradDescent')`
+  (2.3 -> 0.03 s on an 80^3 grid), `pca` by `svd` with the sign rule of `pca` in
+  `embedding/plot`, `mat2gray` and `fnval` by `rescale` and `interp1` in `export_crc`,
+  and `pdist2`/`corr` in four tests. `S2FunBingham.fit` falls back to `fminsearch`
+  without `fsolve`, the same `Z` to six digits
+- Still toolbox only, and listed in the README: `calcCluster(...,'method','matlab')`,
+  the `'lsqlin'` option of the RBF approximation and the optimal subsampling of MLS
+  functions (`findOptimalSubset`). `orientation/calcInvTaylor` is removed, nothing used
+  it; `vector3d/find` drops the undocumented `'distance'` option, which nothing passed
+
 ## MTEX 7.2 - 10/2026
 
 Most of these are defects the Python port found in MATLAB, checked against the port or
