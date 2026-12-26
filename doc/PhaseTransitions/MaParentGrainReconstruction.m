@@ -10,8 +10,9 @@
 % |calcParentFromNeighborEnergy|> makes this choice for all child grains in
 % one call.
 % <parentGrainReconstructor.calcTwinPixels.html |calcTwinPixels|> then
-% separates annealing twins of the austenite pixel by pixel, and an
-% ordinary grain reconstruction finds the parent grains.
+% separates annealing twins of the austenite pixel by pixel.
+% Merging the grains that share a parent orientation gives the parent
+% grains.
 
 plottingConvention.default('y↑→x');
 mtexdata martensite
@@ -203,37 +204,32 @@ mtexTitle('by pixel')
 
 %% Parent grains
 %
-% The parent grains follow from an ordinary grain reconstruction of the
-% parent map at a threshold of 5 degrees.
+% Every grain of the job now lies on one side of a twin boundary.
+% <parentGrainReconstructor.mergeSimilar.html |mergeSimilar|> merges
+% neighbouring grains that lie on the same host, or on the same twin of it.
+% The merged grains are the parent grains.
 
-[parentGrains,parentEBSD] = calcGrains(parentEBSD('Iron fcc'),...
-  'angle',5*degree);
-parentGrains = smoothBoundary(parentGrains);
+job.mergeSimilar;
+
+parentGrains = smoothBoundary(job.parentGrains);
 numParentGrains = length(parentGrains)
 
 gB = parentGrains.boundary('Iron fcc','Iron fcc');
-isTwin = angle(gB.misorientation,CSL(3,job.csParent)) < 5*degree;
+ori = parentGrains('id',gB.grainId).meanOrientation;
+isTwin = angle(inv(ori(:,1)) .* ori(:,2),CSL(3,job.csParent)) < 5*degree;
 twinBoundaryShare = sum(gB(isTwin).segLength) ./ sum(gB.segLength)
 
-plot(parentEBSD,parentEBSD.orientations,'figSize','large')
+plot(parentGrains,parentGrains.meanOrientation,'figSize','large')
 hold on
 plot(parentGrains.boundary,'lineWidth',2)
 plot(gB(isTwin),'lineWidth',2,'lineColor','w')
 hold off
 
 %%
-% The map holds 292 parent grains.
+% The map holds 295 parent grains.
 % White lines are twin boundaries, which make up 31% of the boundary length
 % between parent grains; black lines are general parent grain boundaries.
-% No merge step was needed.
-% Inside a parent grain the parent orientations of neighbouring child
-% grains differ by less than the threshold, so the segmentation joins them.
-% At a parent grain boundary they jump.
-% The threshold limits the step between neighbouring pixels, not the spread
-% across a grain.
-% A parent grain whose orientation turns by more than 5 degrees from one
-% side to the other stays one grain.
-% White pixels carry no parent orientation.
+% The white areas are the few child grains without a parent orientation.
 
 %% Identify variants and packets
 %
@@ -266,11 +262,11 @@ hold off
 %
 % <calcVariantId.html |calcVariantId|> independently assigns variant and
 % packet IDs to every measured child orientation inside the selected parent.
-% <grain2d.checkInside.html |checkInside|> finds the pixels of the child map
-% inside its outline.
+% |job.mergeId| holds for every child grain the id of its parent grain, and
+% |job.grainsPrior| the child grains themselves.
 
-childEBSD = ebsd('Iron bcc');
-childOri = childEBSD(grainSelected.checkInside(childEBSD)).orientations;
+childGrains = job.grainsPrior(job.mergeId == grainSelected.id);
+childOri = job.ebsdPrior(childGrains).orientations;
 parentOri = grainSelected.meanOrientation;
 [variantId,packetId] = calcVariantId(parentOri,childOri,job.p2c);
 
@@ -296,9 +292,13 @@ hold off
 
 %% Check the per-pixel reconstruction fit
 %
-% |parentEBSD.fit| is the angle between the misorientation from the parent
-% orientation of a pixel to its measured child orientation and the nearest
+% After the merge |calcParentEBSD| gives every pixel the mean orientation of
+% its parent grain.
+% |parentEBSD.fit| is the angle between the misorientation from this
+% orientation to the measured child orientation of the pixel and the nearest
 % variant of the OR.
+
+parentEBSD = job.calcParentEBSD;
 
 plot(parentEBSD,parentEBSD.fit./degree,'figSize','large')
 mtexColorbar('title','fit (degrees)')
@@ -314,25 +314,22 @@ hold off
 % The black boundaries reveal whether larger fits concentrate at parent-grain
 % edges or occupy a grain interior.
 
-%% Fill the parent map
+%% The parent orientation map
 %
-% Some pixels carry no parent orientation: they are notIndexed, or their
-% child grain agreed with no neighbour.
-% <EBSD.smooth.html |smooth|> with an <l1TVFilter.l1TVFilter.html
-% |l1TVFilter|> fills them and denoises the map, without crossing the
-% outlines of the parent grains.
+% |calcParentEBSD| also gives the notIndexed pixels inside a parent grain
+% the orientation of this grain, but no fit.
 
-F = l1TVFilter;
-parentEBSD = smooth(parentEBSD,F,parentGrains);
-
-plot(parentEBSD,parentEBSD.orientations,'figSize','large')
+plot(parentEBSD('Iron fcc'),parentEBSD('Iron fcc').orientations,...
+  'figSize','large')
 hold on
 plot(parentGrains.boundary,'lineWidth',2)
 hold off
 
 %%
-% The filled map is continuous inside each parent grain.
-% The boundaries still preserve the grain partition used during filtering.
+% The map is filled inside every parent grain.
+% Blank pixels remain on the outlines of the parent grains, where a
+% notIndexed pixel belongs to neither side, and in the few child grains
+% without a parent orientation.
 
 %% References
 %

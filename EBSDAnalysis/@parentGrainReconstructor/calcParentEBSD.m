@@ -12,7 +12,7 @@ function ebsd = calcParentEBSD(job,varargin)
 %
 % Output
 %  ebsd - reconstructed parent @EBSD
-%  ebsd.grainId   - ids to the reconstructed parent grains
+%  ebsd.grainId   - ids to the reconstructed parent grains, also of the notIndexed pixels inside a merged one
 %  ebsd.variantId - the variantId of the child phase
 %  ebsd.packetId  - the packetId of the child phase
 %  ebsd.fit       - fit of the reconstruction
@@ -21,12 +21,22 @@ function ebsd = calcParentEBSD(job,varargin)
 % copy prior EBSD
 ebsd = job.ebsdPrior;
 
+% compute new grainIds
+ebsd.grainId(ebsd.grainId>0) = job.mergeId(ebsd.grainId(ebsd.grainId>0));
+
+% the pixels on the boundaries a merge removed take the grain around them
+isMerged = [false; job.numChilds > 1];
+if any(isMerged)
+  id = absorbInteriorPixels(ebsd,job.grains,ebsd.grainId,ebsd.lattice);
+  isNew = ebsd.grainId(:) == 0 & isMerged(max(id(:),0)+1);
+  ebsd.grainId(isNew) = id(isNew);
+  ebsd.phaseId(isNew) = job.childPhaseId;
+  ebsd.rotations(isNew) = nan;
+end
+
 % find Ids of grains that are either parent or child phase
 isRecData = ebsd.phaseId == job.childPhaseId | ...
   ebsd.phaseId == job.parentPhaseId;
-
-% compute new grainIds
-ebsd.grainId(ebsd.grainId>0) = job.mergeId(ebsd.grainId(ebsd.grainId>0));
 
 grainIds = max(1,ebsd.grainId);
 grainIds(~isRecData) = 1;

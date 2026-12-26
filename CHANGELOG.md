@@ -86,7 +86,7 @@ including 6.1 have one combined list there and no entry here.
   notIndexed pixel now takes a grain when no boundary segment meets its pulled-in unit
   cell, from a neighbour sharing an edge or a corner that no segment separates from it.
   Every segment is tested only against the pixels of the lattice cells it passes
-  (`private/absorbInteriorPixels.m`). 1C_1: 8384 pixels gained, 11926 lost, none
+  (`@EBSD/absorbInteriorPixels.m`). 1C_1: 8384 pixels gained, 11926 lost, none
   changes grain; absorption 24.5 -> 4.2 s, 5-6x on the other maps
 - `calcGrains` calls `calcPolygonsC`, which traces in MATLAB when the mex fails; the
   EBSD and grain2d copies of `calcPolygons` are gone. The fallback took the first loop
@@ -281,6 +281,11 @@ including 6.1 have one combined list there and no entry here.
   neighbouring child grain fits within 5 degree under the OR, directly or as a twin. They
   are notIndexed in `job.grains` and in the parent map of `calcParentEBSD`; `job.revert`
   restores them
+- `calcParentEBSD` gives a notIndexed pixel without a grain that lies inside a merged grain
+  the id, the phase and the mean orientation of this grain, and no fit, as it does for the
+  notIndexed pixels inside a child grain. On `mtexdata martensite` these are 58875 pixels on
+  former boundaries between child grains; 11110 stay blank on the outlines of the parent
+  grains. Without a merge the parent map is unchanged
 - `calcTwinPixels`, after either energy with the option `twin`, refines the choice between
   a parent orientation and its twins pixel by pixel (`private/minimizePixels.m`). After
   `calcParentFromNeighborEnergy` the grains whose parent orientations agree or are twins

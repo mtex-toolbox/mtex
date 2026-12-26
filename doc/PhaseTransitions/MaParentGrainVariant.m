@@ -210,8 +210,8 @@ plot(parentEBSD('Iron fcc'),'ipfz','figSize','large')
 % The reconstructed pixel colours follow the parent-grain partition.
 % Remaining blank pixels were not assigned a parent orientation.
 % <MaParentGrainReconstruction.html Martensite Parent Grain Reconstruction>
-% goes on from such a map: it classifies the variants and packets, checks
-% the fit of every pixel and fills the map.
+% goes on from such a map: it classifies the variants and packets and checks
+% the fit of every pixel.
 
 %% Comparison with the neighbour energy
 %
