@@ -22,10 +22,10 @@ function job = calcTwinPixels(job,varargin)
 % pixels of the retained parent grains take part at the cost of their grain, which keeps them on
 % its member. Minimised by expansion moves, one minimal cut over all families per member.
 %
-% job.grains stay as they are. <parentGrainReconstructor.calcParentEBSD.html calcParentEBSD>
-% gives every pixel the host of its child grain turned to the pixel's own member,
-% <parentGrainReconstructor.calcParentGrainsPixel.html calcParentGrainsPixel> makes parent grains of
-% them. Run it before the grains are merged.
+% A child grain whose pixels take different members is cut along them, and every piece takes the
+% host of the grain turned to its member as parent orientation. The pieces are the child grains of
+% the job from then on, with new ids, in job.grains, job.grainsPrior and job.ebsdPrior, and
+% job.revert does not join them. Run it before the grains are merged.
 %
 % Syntax
 %   job.calcParentFromRegionEnergy('twin',CSL(3,job.csParent))
@@ -38,9 +38,10 @@ function job = calcTwinPixels(job,varargin)
 %        or hexagonal grid
 %
 % Output
-%  job.familyModel.pixelMember, pixelParent, pixelTwinId, pixelFamily - the member (1 the host,
-%                  0 none), the parent @orientation, the twinId (0 the host, 1-4 its twins, as
-%                  job.grains.twinId) and the family of every pixel of job.ebsdPrior
+%  job.grains        - the parent grains, a cut child grain in pieces
+%  job.grains.twinId - 0 the host, 1-4 its twins
+%  job.familyId      - family of every grain of job.grains, 0 for the grains of no family
+%  job.familyHost    - host @orientation of every family
 %
 % Options
 %  radius      - pixels over which the misfit of a pixel is averaged (default 2)
@@ -48,6 +49,8 @@ function job = calcTwinPixels(job,varargin)
 %  traceWeight - cost of a host-twin boundary along the trace, relative to lambda (default 1/8)
 %  scale       - the scale k of the misfit after the neighbour energy (default 1); after the region
 %                energy the scale it measured
+%  alpha       - as in the <EBSD.calcGrains.html calcGrains> the grains are from, since the outlines of
+%                all grains are drawn anew (default as there)
 %
 % See also
 % parentGrainReconstructor.calcParentFromRegionEnergy parentGrainReconstructor.calcParentFromNeighborEnergy
@@ -56,7 +59,7 @@ function job = calcTwinPixels(job,varargin)
 
 fm = job.familyModel;
 assert(isstruct(fm) && numel(fm.model.members) > 1,'calcTwinPixels needs an energy reconstruction with a twin.');
-assert(isequal(job.mergeId,fm.mergeId),'calcTwinPixels has to run before the grains are merged.');
+assert(length(job.grains) == length(job.grainsPrior),'calcTwinPixels has to run before the grains are merged.');
 assert(any(length(job.ebsdPrior.unitCell) == [4 6]),'calcTwinPixels needs EBSD on a square or hexagonal grid.');
 model = fm.model; z = fm.z; host = fm.host; n = numel(z); M = model.members(:);
 
@@ -71,27 +74,45 @@ else
   St.D2 = model.dist(1:n,St.Q);
   St.U = model.a .* model.f(St.D2,k,1:n);
 end
-[pm,info] = minimizePixels(job,model,z,fm.member,St,k,varargin{:});
+pm = minimizePixels(job,model,z,fm.member,St,k,varargin{:});
 
-% every pixel the host of its child grain, turned to its own member
-use = pm > 0; family = zeros(size(pm)); family(use) = z(info.child(use));
-parent = orientation(quaternion.nan(numel(pm),1),job.csParent);
-parent(use) = host(info.child(use)) .* M(pm(use));
-pixelTwinId = nan(size(pm));
-if isfield(fm,'S2')
-  pixelTwinId(use) = fm.twinId(sub2ind(size(fm.twinId),family(use),pm(use)));
-  % the pixels of the retained parent grains keep their orientation and take the member of their grain
-  gid = job.ebsdPrior.grainId(:); r = find(job.ebsdPrior.phaseId(:) == job.parentPhaseId & gid > 0);
-  loc = zeros(max(job.grains.id)+1,1); loc(model.id+1) = 1:numel(model.id);
-  nr = loc(job.grains.id(job.mergeId(job.grainsPrior.id2ind(gid(r))))+1); r = r(nr > 0); nr = nr(nr > 0);
-  family(r) = z(nr); parent(r) = orientation(job.ebsdPrior.rotations(r),job.csParent);
-  pixelTwinId(r) = fm.twinId(sub2ind(size(fm.twinId),z(nr),fm.member(nr)));
-else
-  pixelTwinId(use) = pm(use) - 1;
+% cut every child grain that became a parent along the members of its pixels
+ebsd = job.ebsdPrior; in = ebsd.grainId(:) > 0; isMeasured = in & ~isnan(ebsd.rotations(:));
+old = zeros(length(ebsd),1); old(in) = job.grainsPrior.id2ind(ebsd.grainId(in));
+tr = [false; job.isTransformed]; pm(~tr(old+1)) = 0;
+[~,~,label] = unique([old pm(:)],'rows'); label(~in) = 0;
+ebsd.grainId = reshape(label,size(ebsd));
+[pieces,ebsd] = calcGrains(ebsd,'grainId',varargin{:});
+
+% the grain and the member every piece is cut from, read at one of its measured pixels, 0 for a
+% notIndexed pocket the new outlines leave open
+px = find(ebsd.grainId(:) > 0); [~,o] = sort(isMeasured(px),'descend'); px = px(o);
+[~,first] = unique(ebsd.grainId(px)); px = px(first); old = old(px); pm = pm(px); has = old > 0;
+
+% every piece takes the host of its grain, turned to its member, the other grains stay as they are
+node = zeros(length(job.grains)+1,1); node(job.grains.id2ind(model.id)+1) = 1:n; node = node(old+1); cut = pm > 0;
+grains = inherit(pieces,job.grains,old);
+grains.phaseId(has) = job.grains.phaseId(old(has));
+grains.prop.meanRotation(has) = job.grains.prop.meanRotation(old(has));
+grains.prop.meanRotation(cut) = rotation(host(node(cut)) .* M(pm(cut)));
+
+% the family and the twin of every parent grain
+pm(~cut & node > 0) = fm.member(node(~cut & node > 0)); in = node > 0 & grains.phaseId == job.parentPhaseId;
+familyId = zeros(size(node)); familyId(in) = z(node(in));
+grains.prop.twinId = nan(size(node)); grains.prop.twinId(in) = fm.twinId(sub2ind(size(fm.twinId),familyId(in),pm(in)));
+
+job.ebsdPrior = ebsd; job.grainsPrior = inherit(pieces,job.grainsPrior,old); job.grains = grains.update;
+job.mergeId = (1:length(grains)).'; job.familyId = familyId;
+
+% votes, graph and model were of the grains before the cut
+job.votes = []; job.graph = []; job.familyModel = [];
+
 end
 
-fm.pixelMember = pm; fm.pixelParent = parent; fm.pixelFamily = family;
-fm.pixelTwinId = pixelTwinId; fm.pixelInfo = info;
-job.familyModel = fm;
-
+function grains = inherit(grains,from,ind)
+% every property the pieces do not have themselves from the grain they are cut from
+for fn = setdiff(fieldnames(from.prop),fieldnames(grains.prop)).'
+  p = from.prop.(fn{1})(max(ind,1),:); if isfloat(p), p(ind == 0,:) = nan; end
+  grains.prop.(fn{1}) = p;
+end
 end

@@ -141,7 +141,7 @@
 % <parentGrainReconstructor.calcTwinPixels.html |calcTwinPixels|> then lets
 % every pixel choose between the parent orientation of its grain and the
 % twins of that orientation, so a twin boundary can run straight through
-% child grains.
+% child grains. A child grain with pixels on both sides is cut there.
 % <parentGrainReconstructor.calcParentEBSD.html |calcParentEBSD|> returns
 % the parent orientation of every pixel:
 %

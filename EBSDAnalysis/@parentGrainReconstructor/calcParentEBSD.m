@@ -11,13 +11,12 @@ function ebsd = calcParentEBSD(job,varargin)
 %  exactOR - enforce exact orientation relationship
 %
 % Output
-%  ebsd - reconstructed parent @EBSD, the parent orientation per pixel after calcTwinPixels
+%  ebsd - reconstructed parent @EBSD
 %  ebsd.grainId   - ids to the reconstructed parent grains
 %  ebsd.variantId - the variantId of the child phase
 %  ebsd.packetId  - the packetId of the child phase
 %  ebsd.fit       - fit of the reconstruction
-%  ebsd.familyId, ebsd.twinId - after calcTwinPixels, the family and the member of
-%                   every pixel (twinId 0 the host, 1-4 its twins, as job.grains.twinId)
+%  ebsd.familyId, ebsd.twinId - job.familyId and job.grains.twinId of its grain, if the job has families
 
 % copy prior EBSD
 ebsd = job.ebsdPrior;
@@ -45,14 +44,8 @@ isNowParent = ebsd.phaseId == job.childPhaseId &...
 % maybe there is nothing to do
 if nnz(isNowParent) == 0, return; end
 
-% parent orientation: the parent grain's, or the pixel's own where calcTwinPixels gave one
+% the parent orientation of the grain
 ori = job.grains(ebsd.grainId(isNowParent)).meanOrientation;
-fm = job.familyModel;
-isPixel = isstruct(fm) && isfield(fm,'pixelParent') && numel(fm.pixelParent) == length(job.ebsdPrior);
-if isPixel
-  pp = fm.pixelParent(isNowParent); use = ~isnan(pp.a);
-  ori(use) = pp(use);
-end
 if check_option(varargin,'exactOR')
   ori = calcParent(ebsd(isNowParent).orientations, ori, job.p2c);
 end
@@ -78,12 +71,11 @@ ebsd.prop.fit = nan(size(ebsd));
 ebsd(isNowParent).orientations = ori;
 ebsd.prop.fit(isNowParent) = fit;
 
-% the family and the member of every pixel of the pixel level
-if isPixel && isfield(fm,'pixelTwinId')
-  ebsd.prop.familyId = reshape(fm.pixelFamily,size(ebsd));
-  ebsd.prop.twinId = reshape(fm.pixelTwinId,size(ebsd));
-  keep = isNowParent | ebsd.phaseId == job.parentPhaseId;
-  ebsd.prop.familyId(~keep) = 0; ebsd.prop.twinId(~keep) = NaN;
+% the family and the twin of the grain
+if ~isempty(job.familyId)
+  in = ebsd.grainId(:) > 0 & ebsd.phaseId(:) == job.parentPhaseId; ind = ebsd.grainId(in);
+  ebsd.prop.familyId = zeros(size(ebsd)); ebsd.prop.familyId(in) = job.familyId(ind);
+  ebsd.prop.twinId = nan(size(ebsd)); ebsd.prop.twinId(in) = job.grains.prop.twinId(ind);
 end
 
 end

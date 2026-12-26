@@ -135,12 +135,14 @@ k = job.familyScale
 % <parentGrainReconstructor.calcTwinPixels.html |calcTwinPixels|> carries
 % out this step, and <parentGrainReconstructor.calcParentEBSD.html
 % |calcParentEBSD|> gives every pixel the parent orientation of its member.
+% A child grain whose pixels take different members is cut along them, and
+% the pieces are the child grains of the job from then on.
 % We colour every pixel by its parent orientation and let its opacity show
 % the fit of its child orientation to the OR, |parentEBSD.fit|, the angle
 % between the misorientation from the parent to the child and the nearest
 % variant of the OR: opaque for a perfect fit, fading out towards 5 degrees.
 
-job.calcTwinPixels
+job.calcTwinPixels('alpha',12)
 parentEBSD = job.calcParentEBSD;
 
 %%

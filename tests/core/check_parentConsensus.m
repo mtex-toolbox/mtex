@@ -4,6 +4,7 @@ function check_parentConsensus
 % 1 degree scatter. The parents are recovered up to the choice between a host and its twin, nearly all of
 % them exactly, with and without the flag variant and the option twin, and whatever the order of the grains.
 % A misindexed speck of the parent phase becomes notIndexed under both energies and their pixel step.
+% A child grain across the twin boundary is cut along it, and the job agrees with its parent map.
 %
 % Takes about 2 s.
 
@@ -45,6 +46,26 @@ end
 
 checkMisindexed(ebsd,A,p2c,twin)
 
+% two blocks on both sides of the twin boundary on one variant that host and twin share
+[d,k] = min(min(angle_outer(variants(p2c,A),variants(p2c,A .* twin)),[],2)); assert(d < 0.1*degree)
+V = variants(p2c,A); px = kron(sparse([3 3],[4 5],1,nb,nb),ones(blk)) > 0; ebsd.rotations(px) = rotation(V(k));
+checkCut(ebsd,px,reshape(parents(kron(pId,ones(blk))),n,n),p2c,twin)
+
+end
+
+function checkCut(ebsd,px,truth,p2c,twin)
+% the child grain on the pixels px is cut between host and twin
+
+[grains,ebsd] = calcGrains(ebsd,'angle',3*degree); assert(isscalar(unique(ebsd.grainId(px))));
+for energy = {'calcParentFromNeighborEnergy','calcParentFromRegionEnergy'}
+  job = parentGrainReconstructor(ebsd,grains,p2c); job.reportFit = false;
+  job.(energy{1})('twin',twin,'silent'); job.calcTwinPixels; job.calcVariants; e = job.ebsd; id = e.grainId(px);
+  assert(numel(unique(id)) == 2,'%s: the child grain is cut in two',energy{1});
+  assert(max(angle(e(px).orientations,job.grains(id).meanOrientation)) < 1e-3*degree,'%s: parents of the grains and of the map',energy{1});
+  assert(mean(angle(e(px).orientations,reshape(truth(px),[],1)) < 2.5*degree) > 0.7,'%s: host and twin on their side',energy{1});
+  assert(isequal(job.variantId(id),e.prop.variantId(px)),'%s: variants of the grains and of the map',energy{1});
+end
+
 end
 
 function checkMisindexed(ebsd,A,p2c,twin)
@@ -57,7 +78,7 @@ for energy = {'calcParentFromNeighborEnergy','calcParentFromRegionEnergy'}
   job = parentGrainReconstructor(ebsd,grains,p2c); job.reportFit = false;
   job.(energy{1})('twin',twin,'silent'); job.calcTwinPixels; parentEBSD = job.ebsd;
   assert(isequal(reshape(parentEBSD.phaseId(px),3,2),[1 1; 2 2; 2 2]),'%s: misindexed parent grains',energy{1});
-  job.revert; assert(isequal(job.grains.phaseId,grains.phaseId),'%s: revert restores the misindexed grains',energy{1});
+  job.revert; assert(isequal(job.grains.phaseId,job.grainsPrior.phaseId),'%s: revert restores the misindexed grains',energy{1});
 end
 
 end

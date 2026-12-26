@@ -83,14 +83,9 @@ model.len = len ./ job.ebsdPrior.dPos;
 model.dir = mod(angle(S(c.^2 + d.^2/12) - S(c).^2)/2,pi);
 c = [job.grains(isChild).centroid; job.grains(isRet).centroid]; model.cen = [c.x c.y] ./ job.ebsdPrior.dPos;
 
-% the host and the conjugates s*t*inv(s) of the twin t distinct up to the symmetry of the host
-R = quaternion(job.csParent.properGroup.rot);
-t = get_option(varargin,'twin',[]); if isempty(t), t = quaternion.id(1,0); end
-t = R(:) .* reshape(quaternion(t),1,[]) .* inv(R(:)); t = t(:);
-same = reshape(max(abs(dot_outer(reshape(inv(t) .* t.',[],1),R)),[],2),numel(t),[]) > 1 - 1e-9;
-[~,first] = max(same,[],1); t = reshape(t(unique(first)),1,[]);
-model.members = orientation([quaternion.id, t],job.csParent,job.csParent);
-model.planes = normalize(t.axis);
+% the host and its twins
+model.members = twinMembers(get_option(varargin,'twin',[]),job.csParent);
+model.planes = normalize(axis(quaternion(model.members(2:end))));
 
 sigma = 2*degree;
 % a retained parent grain pays its misfit without free zone and cap

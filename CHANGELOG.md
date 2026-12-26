@@ -290,10 +290,15 @@ including 6.1 have one combined list there and no entry here.
   then takes a member of the host of its grain by its own misfit, which costs nothing up
   to 2 degree times the option `scale` (default 1), and a boundary between host and twin
   is cheap along the trace of the twin plane, through child grains too. `minimizePixels`
-  takes the members and the hosts by child grain. `calcParentEBSD` returns the parent
-  orientation of every pixel and `job.grains` stay as they are; parent grains follow from
-  `calcGrains` on that map or from `calcParentGrainsPixel`. The step needs EBSD on a
-  square or hexagonal grid and runs before `mergeSimilar`. Share of the scored pixels
+  takes the members and the hosts by child grain. A child grain whose pixels take
+  different members is cut along them: the pieces replace it in `job.grains`,
+  `job.grainsPrior` and `job.ebsdPrior` with new ids, each with one parent orientation, so
+  `calcVariants`, `mergeSimilar` and `calcParentEBSD` agree, and `job.familyId`,
+  `job.familyHost` and `job.grains.twinId` hold the families. `job.revert` does not join
+  the pieces. The outlines of all grains are drawn anew, with the option `alpha` of
+  `calcGrains`. Parent grains follow from `calcGrains` on the parent map, from
+  `calcParentGrainsPixel` or from `mergeSimilar`. The step needs EBSD on a square or
+  hexagonal grid and runs before `mergeSimilar`. Share of the scored pixels
   within 5 degree of the true parent with and without the step: 82.5 and 81.2 % on five
   measured parent and child pairs, 91.4 and 90.0 % on 21 in situ frames with retained
   austenite, 0.2 points lower in the mean on ten maps with the austenite hidden; at

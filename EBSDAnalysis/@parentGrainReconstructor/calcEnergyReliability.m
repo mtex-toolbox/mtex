@@ -38,7 +38,8 @@ function job = calcEnergyReliability(job)
 %
 
 S = job.familyModel;
-assert(isstruct(S) && isfield(S,'k'),'calcEnergyReliability needs the families of calcParentFromRegionEnergy.');
+assert(isstruct(S) && isfield(S,'k'), ...
+  'calcEnergyReliability has to run after calcParentFromRegionEnergy, before calcTwinPixels.');
 mg = S.model.margins(S.z,S.H,S.member,S.k);
 
 % the margins as sign(x) log(1 + |x|), standardised, in the logistic model

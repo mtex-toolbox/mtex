@@ -63,7 +63,7 @@ classdef parentGrainReconstructor < handle
     votes          % votes computed by calcGBVotes or calcTPVotes
     graph          % graph computed by calcGraph
 
-    familyId       % family of every grain, computed by calcParentFromRegionEnergy
+    familyId       % family of every grain, computed by calcParentFromRegionEnergy or calcTwinPixels
     familyHost     % host orientation of every family
     familyScale    % scale of the misfit the families were computed at
     familyTwin     % twin of the families, empty for none
@@ -108,7 +108,7 @@ classdef parentGrainReconstructor < handle
   end
 
   properties (Hidden=true, Transient=true)
-    familyModel    % regions, members, scale and pixel parents of the energies and calcTwinPixels
+    familyModel    % regions, members and scale of the energies, for calcTwinPixels
   end
 
   methods

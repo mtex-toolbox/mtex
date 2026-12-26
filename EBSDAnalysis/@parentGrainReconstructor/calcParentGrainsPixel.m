@@ -1,10 +1,10 @@
 function [grains,ebsd] = calcParentGrainsPixel(job,varargin)
-% parent grains from the pixel members of calcTwinPixels
+% parent grains from the host and twin domains of the families
 %
-% <parentGrainReconstructor.calcTwinPixels.html calcTwinPixels> gives every pixel of the child
-% grains a member of its family, the host or one of its twins. Connected pixels with member orientations within the angle threshold form a parent grain.
+% After <parentGrainReconstructor.calcTwinPixels.html calcTwinPixels> every grain of a family is on
+% its host or on one of its twins. Every pixel takes the orientation of that member, and connected
+% pixels with orientations within the angle threshold form a parent grain.
 %
-% Each reconstructed pixel takes the orientation of its member for segmentation.
 % Pixels whose child orientation fits the orientation relationship worse
 % than |maxFit| (|parentEBSD.fit|), and parent pixels without orientation, are notIndexed. The
 % closing of <EBSD.calcGrains.html calcGrains> fills them, and its option |straighten| draws the
@@ -17,7 +17,7 @@ function [grains,ebsd] = calcParentGrainsPixel(job,varargin)
 %   grains = smoothBoundary(grains,curvatureFilter('smoothingLength',4));
 %
 % Input
-%  job - @parentGrainReconstructor after calcTwinPixels
+%  job - @parentGrainReconstructor with families, after calcTwinPixels or calcParentFromRegionEnergy
 %
 % Output
 %  grains - the parent grains, with grains.familyId and grains.twinId (0 the host, 1-4 its twins,
@@ -35,10 +35,8 @@ function [grains,ebsd] = calcParentGrainsPixel(job,varargin)
 % parentGrainReconstructor.calcTwinPixels parentGrainReconstructor.calcParentEBSD
 %
 
-fm = job.familyModel;
-if ~isstruct(fm) || ~isfield(fm,'pixelTwinId')
-  error('calcParentGrainsPixel needs the pixel members of calcTwinPixels');
-end
+assert(~isempty(job.familyId), ...
+  'calcParentGrainsPixel needs the families of calcTwinPixels or calcParentFromRegionEnergy.');
 
 ebsd = job.calcParentEBSD;
 maxFit = get_option(varargin,'maxFit',3.5*degree);
@@ -46,13 +44,11 @@ maxFit = get_option(varargin,'maxFit',3.5*degree);
 % mask poor fits before closing the gaps between parent pixels
 isParent = ebsd.phaseId == ebsd.cs2phaseId(job.csParent);
 e = ebsd(isParent);
-parent = fm.pixelParent(isParent);
 retained = job.ebsdPrior.phaseId(isParent) == job.parentPhaseId;
-good = e.prop.familyId > 0 & (e.prop.fit <= maxFit | retained) & ~isnan(parent.a);
+good = e.prop.familyId > 0 & (e.prop.fit <= maxFit | retained) & ~isnan(e.rotations);
 % the child pixels segmented by the orientation of their member
-members = fm.H(:) .* fm.model.members; m = fm.pixelMember(isParent); ch = m > 0 & ~retained;
-parent(ch) = members(sub2ind(size(members),e(ch).prop.familyId,m(ch)));
-e(good).orientations = parent(good);
+ch = good & ~retained; [~,members] = twinMembers(job.familyTwin,job.csParent);
+e(ch).orientations = reshape(job.familyHost(e(ch).prop.familyId),[],1) .* reshape(members(e(ch).prop.twinId+1),[],1);
 e(~good) = 'notIndexed';
 
 opt = delete_option(varargin,'maxFit',1);

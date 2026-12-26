@@ -164,16 +164,21 @@ plot(job.parentGrains,job.parentGrains.meanOrientation,'figSize','large')
 % orientation it takes.
 % A boundary between host and twin pays for its length, and little where it
 % runs along the trace of the twin plane, inside a child grain as well.
+% A child grain whose pixels take both the host and a twin is cut there.
+% Every piece has one parent orientation and is a grain of the job.
 % The step needs a reconstruction with the option |'twin'| and a map on a
 % square or hexagonal grid.
+% It draws the grain outlines anew, so it takes the option |'alpha'| of the
+% segmentation above.
 %
 % <parentGrainReconstructor.calcParentEBSD.html |calcParentEBSD|> transfers
 % the parent orientations to the pixels of the map, before and after the
 % step.
 
 grainEBSD = job.calcParentEBSD;
-job.calcTwinPixels;
+job.calcTwinPixels('alpha',12);
 parentEBSD = job.calcParentEBSD;
+numGrains = [length(grains) length(job.grains)]
 
 region = [250 5 90 60];
 inGrain = grainEBSD(inpolygon(grainEBSD,region));
@@ -194,6 +199,7 @@ mtexTitle('by pixel')
 % the boundaries of the child grains.
 % By pixel they are straight and parallel: the twin boundaries run along
 % the trace of the twin plane and cut through child grains.
+% The cuts raise the number of child grains from 15,872 to 16,487.
 
 %% Parent grains
 %
@@ -216,7 +222,7 @@ plot(gB(isTwin),'lineWidth',2,'lineColor','w')
 hold off
 
 %%
-% The map holds 291 parent grains.
+% The map holds 292 parent grains.
 % White lines are twin boundaries, which make up 31% of the boundary length
 % between parent grains; black lines are general parent grain boundaries.
 % No merge step was needed.

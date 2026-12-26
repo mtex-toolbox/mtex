@@ -123,18 +123,22 @@ twinBoundaryShare = sum(gB(isTwin).segLength) ./ sum(gB.segLength)
 % <parentGrainReconstructor.calcTwinPixels.html |calcTwinPixels|> follows a
 % reconstruction with the option |'twin'|.
 % It changes the parent orientation of a pixel only between a host and its
-% twins.
+% twins, and cuts the child grains whose pixels take different ones.
+% The pieces replace these grains in the job, with new ids.
 
-jobT.calcTwinPixels;
+jobT.calcTwinPixels('alpha',12);
 pixelEBSD = jobT.calcParentEBSD;
 
-moved = angle(grainEBSD('Iron fcc').orientations,...
-  pixelEBSD('Iron fcc').orientations) > 5*degree;
+isFcc = grainEBSD.phaseId == jobT.parentPhaseId & ...
+  pixelEBSD.phaseId == jobT.parentPhaseId;
+moved = angle(grainEBSD(isFcc).orientations,...
+  pixelEBSD(isFcc).orientations) > 5*degree;
 movedShare = nnz(moved) ./ numel(moved)
+numCut = length(jobT.grains) - length(grains)
 
 %%
 % The pixel step changed the parent orientation of 2.6% of the pixels, from
-% a host to its twin or back.
+% a host to its twin or back, and the cuts add 615 grains.
 % On a map with retained austenite, a retained grain keeps its measured
 % orientation, and the pixels of the child grains next to it choose host or
 % twin against that orientation.

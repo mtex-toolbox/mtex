@@ -63,7 +63,7 @@ function job = calcParentFromNeighborEnergy(job,varargin)
 %  job.grains.prop.agreement - share of the boundary of a grain that agrees with its parent
 %                 orientation, weighted by exp(-w^2 / sigma^2), NaN for the other grains
 %  job.familyTwin  - the twin
-%  job.familyModel - with a twin, the regions and members calcTwinPixels starts from
+%  job.familyHost, job.familyModel - with a twin, the regions and members calcTwinPixels starts from
 %
 % Options
 %  tolerance   - sigma (default 5 degree)
@@ -171,13 +171,15 @@ if ~check_option(varargin,'variant')
 end
 
 % the regions of one host and the members of their grains, from which calcTwinPixels starts
-job.familyTwin = get_option(varargin,'twin',[]); job.familyModel = [];
+job.familyTwin = get_option(varargin,'twin',[]); job.familyModel = []; job.familyId = [];
 if ~isempty(T)
   model = energyModel(job,varargin{:}); assert(isequal(model.pairs,pairs));
   m = quaternion(model.members);
   [z,member,h,H] = regionMembers(p,pairs,len,model.a,[m.a(:) m.b(:) m.c(:) m.d(:)].',S,sigma);
   ori = @(x) orientation(quaternion(x(1,:).',x(2,:).',x(3,:).',x(4,:).'),job.csParent);
-  job.familyModel = struct('model',model,'z',z,'member',member,'host',ori(h),'H',ori(H),'sigma',sigma,'mergeId',job.mergeId);
+  job.familyHost = ori(H);
+  job.familyModel = struct('model',model,'z',z,'member',member,'host',ori(h),'sigma',sigma, ...
+    'twinId',repmat(0:numel(m)-1,size(H,2),1));
 end
 
 % transform the child grains, a child grain that agrees with no neighbour stays a child grain
