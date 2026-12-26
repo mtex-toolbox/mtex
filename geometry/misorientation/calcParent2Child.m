@@ -57,9 +57,6 @@ moriAll = mori;
 mori = subSample(mori,get_option(varargin,'maxSample',50000));
 h = ceil(quant * length(mori));
 
-vdisp(' ',varargin{:});
-vdisp(' optimizing parent to child orientation relationship',varargin{:});
-
 % the iteration is local, so a bad p2c0 costs more than the scan does
 if ~check_option(varargin,'local')
   p2c = globalSearch(mori,p2c,h,tau,varargin{:});
@@ -145,9 +142,13 @@ k = repmat(1:length(c2c),length(S),1,length(S));
 Y = [y.a(:) y.b(:) y.c(:) y.d(:)];
 near = acos(min(abs(Y(:,1)),1)) <= acos(min(max(abs(Y * Sq.'),[],2),1)) + cap + 1e-9;
 
-% the nearest copy per variant; of variants equal up to symmetry always the first
-D = abs([m.a(:) m.b(:) m.c(:) m.d(:)] * Y(near,:).'); k = k(near);
-D = cell2mat(arrayfun(@(v) max(D(:,k == v),[],2),1:length(c2c),'UniformOutput',false));
+% the nearest copy per variant, in blocks that stay in the cache; of variants equal up to symmetry
+% always the first
+mq = [m.a(:) m.b(:) m.c(:) m.d(:)]; Y = Y(near,:); k = k(near); D = zeros(size(mq,1),length(c2c));
+for b = 1:2000:size(mq,1)
+  r = b:min(b+1999,size(mq,1)); X = abs(mq(r,:) * Y.');
+  for v = 1:length(c2c), D(r,v) = max(X(:,k == v),[],2); end
+end
 d = max(D,[],2); [~,variant] = max(D >= d - 1e-12,[],2); omega = 2*acos(min(d,1));
 
 end
@@ -171,7 +172,7 @@ g = reshape(orientation(equispacedSO3Grid(p2c.CS,p2c.SS,'resolution',res)),[],1)
 S = p2c.CS.properGroup.rot;
 S = reshape(S(angle(S) > 1e-3*degree),1,[]);
 
-vdisp(['  scanning ' int2str(length(g)) ' orientations'],varargin{:});
+%vdisp(['  scanning ' int2str(length(g)) ' orientations'],varargin{:});
 
 % grid points in blocks, sized so that the residual matrix stays a few million entries
 fit = zeros(length(g),1);
@@ -180,7 +181,7 @@ for a = 1:block:length(g)
 
   b = min(a+block-1,length(g));
   q = reshape(quaternion(g(a:b)),[],1);
-  c2c = orientation(reshape(q .* inv(S) .* inv(q),[],1),p2c.SS,p2c.SS); %#ok<MINV>
+  c2c = orientation(reshape(q .* inv(S) .* inv(q),[],1),p2c.SS,p2c.SS);
 
   omega = min(reshape(angle_outer(sub,c2c),length(sub),b-a+1,[]),[],3);
   r = sort(min(1-cos(omega),tau),1);

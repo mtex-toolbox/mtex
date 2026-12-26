@@ -344,6 +344,33 @@ out = isequal(c1,c2) && isequal(p1,p2) && isequal(e1,e2);
 
 end
 
+function out = check_expansionMoveC
+
+% three pixels in a row, the middle one far cheaper in member 2: it alone takes 2
+u = [0 1; 0 -5; 0 1]; W = [0 0.5 0.5]; code = [0 1; 2 0];
+[mv,better,Enew] = expansionMoveC(2,true,[1;1;1],[0;0;0],u,[1;1;1],[1;1],[1;2],[2;3],[1;1],W,code,0);
+out = isequal(mv,2) && better && Enew == -4;
+
+end
+
+function out = check_closeCandidatesC
+
+% the candidate of the second grain turned by the second symmetry is that of the first
+c = cos(pi/4); S = [1 0 0 0; c 0 0 c].';
+[k,X,sx] = closeCandidatesC([1;0;0;0],[c;0;0;-c],S,zeros(4,0),0.9);
+out = isequal(k,{1}) && abs(X{1} - 1) < 1e-12 && isequal(sx,{2});
+
+end
+
+function out = check_pageMaxC
+
+% the dot products of the columns, the largest per column of B and the position of the largest of all
+A = [1 0 0 0; 0 1 1 0].'; B = [0 2 -3 0; NaN NaN NaN NaN].'; F = 2*ones(2);
+V = pageMaxC(A,B); D = pageMaxC(A,1,B,1,F,1); j = pageMaxC(A,1,B,1,F,0);
+out = isequaln(V,repmat([0 NaN; -1 NaN],1,1,9)) && isequaln(D,[1 NaN]) && j == 2;
+
+end
+
 function out = check_jcvoronoi2_mex
 
 % a unit square of sites framed by a ring of dummies

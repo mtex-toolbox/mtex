@@ -67,7 +67,11 @@ titled so a reader can skip it — "The maths behind this".
 
 ### Markup traps
 
-Four ways to write markup that publishes as something other than what it says:
+Five ways to write markup that publishes as something other than what it says:
+
+- **Angle brackets in prose are a link.** `publish` reads `<111>` as a link to a page named
+  `111`. Write the family in words, "the normal of a {111} plane", or as maths,
+  `$\langle 111 \rangle$`.
 
 - **`||` inside a `|…|` span eats itself.** `publish` reads every `|` as a delimiter, so
   `|X||a*, Y||b|` publishes as `Xa*, Yb`. Write it as plain text, or use `&#124;&#124;`.
