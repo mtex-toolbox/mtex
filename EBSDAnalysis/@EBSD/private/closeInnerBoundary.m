@@ -60,27 +60,23 @@ end
 
 rel = min(rel,1); rel(isBnd) = 1;
 
-% the faces of the cells at a free face
-k = find(isFree); nF = size(F,1);
-use = false(nD,1); use(c(k,:)) = true;
-cs = c(c > 0); fs = repmat((1:nF).',1,2); fs = fs(c > 0);
-[cs,o] = sort(cs(use(cs))); fs = fs(use(c(c > 0))); fs = fs(o);
+% the faces of every cell, one after the other
+nF = size(F,1);
+[fs,cs] = find(sparse(find(c),c(c > 0),1,2*nF,nD)); fs = mod(fs-1,nF) + 1;
 n = accumarray(cs,1,[nD 1]); first = cumsum([0;n(1:end-1)]);
-CF = zeros(nD,max(n));
-CF(sub2ind(size(CF),cs,(1:numel(cs)).' - first(cs))) = fs;
 
 % ridge: a free face counts by what its misorientation has above the faces opposite to it in its
-% two cells, the farthest ones without a common vertex; cells taken by their number of faces
+% two cells, the farthest ones without a common vertex
+k = find(isFree);
 mid = (V(F(:,1),:) + V(F(:,2),:))/2;
 opp = nan(numel(k),2);
 for j = 1:2
-  for w = reshape(unique(n(c(k,j))),1,[])
-    r = find(n(c(k,j)) == w); kr = k(r); cand = CF(c(kr,j),1:w);
-    Fc = reshape(F(cand,:),[],w,2);
-    d = reshape(vecnorm(mid(cand,:) - repmat(mid(kr,:),w,1),2,2),[],w);
-    d(any(Fc == F(kr,1),3) | any(Fc == F(kr,2),3)) = -1;
-    [d,i] = max(d,[],2); i = cand(sub2ind(size(cand),(1:numel(kr)).',i));
-    opp(r(d > 0),j) = rel(i(d > 0));
+  cj = c(k,j); far = zeros(size(k));
+  for w = 1:max(n(cj))
+    r = find(n(cj) >= w); fw = fs(first(cj(r)) + w); fk = k(r);
+    d = vecnorm(mid(fw,:) - mid(fk,:),2,2); s = find(d > far(r));
+    s = s(all(F(fw(s),:) ~= F(fk(s),1) & F(fw(s),:) ~= F(fk(s),2),2));
+    far(r(s)) = d(s); opp(r(s),j) = rel(fw(s));
   end
 end
 opp = mean(opp,2,'omitnan'); opp(isnan(opp)) = 0;
@@ -118,7 +114,7 @@ while ~isempty(ends)
 
   % the own boundary close by is no target
   R = sparse(ends,1:nE,1,nV,nE);
-  for it = 1:minLoop, R = spones(R + A*R); end
+  for it = 1:minLoop, R = R + A*R; end
 
   % the cheapest paths from all ends at once: states (vertex, end) with
   % their cost, relaxed along the free faces until nothing improves

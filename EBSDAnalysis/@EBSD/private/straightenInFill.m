@@ -95,11 +95,12 @@ isInner(cyc(f)) = false;
 isNode = deg > 0 & ~isInner;
 
 % lattice coordinates, the nodes on the fill edge exactly on the cell corner next to them
-U = G.toU(V);
+U = nan(nV,2); U(vB,:) = G.toU(V(vB,:));
+s = find(isNode & ~isFree);
 for k = 1:size(G.C,1)
-  r = round(U - G.C(k,:)) + G.C(k,:);
-  s = all(abs(U - r) < 0.1,2) & ~isFree;
-  U(s,:) = r(s,:);
+  r = round(U(s,:) - G.C(k,:)) + G.C(k,:);
+  at = all(abs(U(s,:) - r) < 0.1,2);
+  U(s(at),:) = r(at,:);
 end
 
 % the two segments of every inner vertex
@@ -186,7 +187,7 @@ for it = 1:11
     % at last junctions a tenth of a pixel apart become one point
     a = jf > 0 & len < 0.1 * out.dxy;
     lab = conncomp(graph(jS(a),jf(a),[],nJ)).';
-    d = [accumarray(lab,Xj(:,1),[],@mean), accumarray(lab,Xj(:,2),[],@mean)];
+    d = [accumarray(lab,Xj(:,1)), accumarray(lab,Xj(:,2))] ./ accumarray(lab,1);
     d = d(lab,:) - Xj;
   end
 

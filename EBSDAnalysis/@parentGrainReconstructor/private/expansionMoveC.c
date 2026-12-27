@@ -34,6 +34,7 @@
 
 #include "mex.h"
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define TERMINAL (-1)
@@ -42,11 +43,13 @@
 
 typedef int32_t idx;
 
-/* the graph of one family, its nodes 0..n-1 */
+/* the graph of one family, its nodes 0..n-1; the families run in parallel, one graph per thread */
 static idx *first, *head, *sister, *parent, *nextActive, *orphans, *ts, *dist;
 static double *rcap, *tr;
 static char *sink;
 static idx actFirst, actLast, nOrph, orphHead, orphTail, orphCap, timeNow;
+#pragma omp threadprivate(first,head,sister,parent,nextActive,orphans,ts,dist,rcap,tr,sink)
+#pragma omp threadprivate(actFirst,actLast,nOrph,orphHead,orphTail,orphCap,timeNow)
 
 static void setActive(idx i)
 {
@@ -195,11 +198,10 @@ static void minCut(idx n, idx m, const double *q, const idx *ii, const idx *jj, 
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 {
-  idx np, nE, nR, nm, nT, f, k, e, p, nMv, *cur, *pixPtr, *pix, *ePtr, *loc, *ii, *jj, *deg, maxN, maxE;
-  double al, *L, *unary, *u, *rp, *re, *ei, *ej, *et, *W, *code, *Ecur, *Enew, *q, *acc, *w, *mvOut;
+  idx np, nE, nR, nm, nT, f, k, e, p, nMv, *cur, *pixPtr, *pix, *ePtr, *loc, maxN, maxE;
+  double al, *L, *unary, *u, *rp, *re, *ei, *ej, *et, *W, *code, *Ecur, *Enew, *mvOut;
   mxLogical *fam, *better;
-  char *move;
-  idx *mvList;
+  char *moved; int noMemory = 0;
 
   if (nrhs != 13) mexErrMsgIdAndTxt("MTEX:expansionMoveC:nargin","13 inputs expected");
   for (k = 0; k < 13; k++)
@@ -239,63 +241,73 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     if (pixPtr[f+1] - pixPtr[f] > maxN) maxN = pixPtr[f+1] - pixPtr[f];
     if (ePtr[f+1] - ePtr[f] > maxE) maxE = ePtr[f+1] - ePtr[f];
   }
-  loc = mxMalloc(np * sizeof(idx) + 1); q = mxMalloc(maxN * sizeof(double) + 1);
-  acc = mxMalloc(maxN * sizeof(double) + 1); move = mxMalloc(maxN + 1);
-  ii = mxMalloc(maxE * sizeof(idx) + 1); jj = mxMalloc(maxE * sizeof(idx) + 1); w = mxMalloc(maxE * sizeof(double) + 1);
-  deg = mxMalloc(maxN * sizeof(idx) + 1); first = mxMalloc((maxN + 1) * sizeof(idx));
-  head = mxMalloc(2 * maxE * sizeof(idx) + 1); sister = mxMalloc(2 * maxE * sizeof(idx) + 1);
-  rcap = mxMalloc(2 * maxE * sizeof(double) + 1); tr = mxMalloc(maxN * sizeof(double) + 1);
-  parent = mxMalloc(maxN * sizeof(idx) + 1); nextActive = mxMalloc(maxN * sizeof(idx) + 1);
-  ts = mxMalloc(maxN * sizeof(idx) + 1); dist = mxMalloc(maxN * sizeof(idx) + 1);
-  sink = mxMalloc(maxN + 1); orphans = mxMalloc((maxN + 1) * sizeof(idx));
-  mvList = mxMalloc(np * sizeof(idx) + 1); nMv = 0;
+  loc = mxMalloc(np * sizeof(idx) + 1); moved = mxCalloc(np + 1, 1);
 
   plhs[1] = mxCreateLogicalMatrix(nR,1); better = mxGetLogicals(plhs[1]);
   plhs[2] = mxCreateDoubleMatrix(nR,1,mxREAL); Enew = mxGetPr(plhs[2]);
 
 #define PRICE(li,lj,t) W[(t) - 1 + nT * (idx)code[(idx)(li) - 1 + nm * ((idx)(lj) - 1)]]
 
-  for (f = 0; f < nR; f++) {
-    idx n, m, p0 = pixPtr[f], e0 = ePtr[f];
-    double Eu = 0, Eb = 0;
-    if (!fam[f]) continue;
-    n = pixPtr[f+1] - p0; m = ePtr[f+1] - e0;
-
-    /* q = u(p,al) - unary(p) + sum over the edges leaving p of C - A - sum over those entering p of C */
-    for (k = 0; k < n; k++) { loc[pix[p0+k]] = k; q[k] = 0; acc[k] = 0; }
-    for (e = 0; e < m; e++) {
-      idx a = (idx)ei[e0+e] - 1, b = (idx)ej[e0+e] - 1, t = (idx)et[e0+e];
-      double A = PRICE(L[a],L[b],t), B = PRICE(L[a],al,t), C = PRICE(al,L[b],t), x = B + C - A;
-      ii[e] = loc[a]; jj[e] = loc[b];
-      q[ii[e]] += C - A; acc[jj[e]] += C;
-      w[e] = x > 0 ? x : 0;
-    }
-    for (k = 0; k < n; k++) {
-      p = pix[p0+k];
-      q[k] = u[p + np * ((idx)al - 1)] - unary[p] + q[k] - acc[k];
+  #pragma omp parallel
+  {
+    /* the work arrays of this thread, in one block, the doubles first */
+    size_t n8 = 3 * (size_t)maxN + 3 * (size_t)maxE, n4 = 7 * (size_t)maxN + 2 + 6 * (size_t)maxE;
+    double *q = malloc(n8 * sizeof(double) + n4 * sizeof(idx) + 2 * (size_t)maxN + 1), *acc, *w;
+    idx *deg, *ii, *jj, g;
+    char *move;
+    if (!q) {
+      #pragma omp critical
+      noMemory = 1;
+    } else {
+      acc = q + maxN; tr = acc + maxN; w = tr + maxN; rcap = w + maxE;
+      deg = (idx *)(rcap + 2 * (size_t)maxE); parent = deg + maxN; nextActive = parent + maxN; ts = nextActive + maxN;
+      dist = ts + maxN; first = dist + maxN; orphans = first + maxN + 1; ii = orphans + maxN + 1; jj = ii + maxE;
+      head = jj + maxE; sister = head + 2 * (size_t)maxE; sink = (char *)(sister + 2 * (size_t)maxE); move = sink + maxN;
     }
 
-    minCut(n, m, q, ii, jj, w, deg, move);
+    #pragma omp for schedule(dynamic)
+    for (g = 0; g < nR; g++) {
+      idx n, m, k, e, p, p0 = pixPtr[g], e0 = ePtr[g];
+      double Eu = 0, Eb = 0;
+      if (!fam[g] || !q) continue;
+      n = pixPtr[g+1] - p0; m = ePtr[g+1] - e0;
 
-    /* the energy of the family with the move */
-    for (k = 0; k < n; k++) {
-      p = pix[p0+k];
-      Eu += u[p + np * ((move[k] ? (idx)al : (idx)L[p]) - 1)];
+      /* q = u(p,al) - unary(p) + sum over the edges leaving p of C - A - sum over those entering p of C */
+      for (k = 0; k < n; k++) { loc[pix[p0+k]] = k; q[k] = 0; acc[k] = 0; }
+      for (e = 0; e < m; e++) {
+        idx a = (idx)ei[e0+e] - 1, b = (idx)ej[e0+e] - 1, t = (idx)et[e0+e];
+        double A = PRICE(L[a],L[b],t), B = PRICE(L[a],al,t), C = PRICE(al,L[b],t), x = B + C - A;
+        ii[e] = loc[a]; jj[e] = loc[b];
+        q[ii[e]] += C - A; acc[jj[e]] += C;
+        w[e] = x > 0 ? x : 0;
+      }
+      for (k = 0; k < n; k++) {
+        p = pix[p0+k];
+        q[k] = u[p + np * ((idx)al - 1)] - unary[p] + q[k] - acc[k];
+      }
+
+      minCut(n, m, q, ii, jj, w, deg, move);
+
+      /* the energy of the family with the move */
+      for (k = 0; k < n; k++) {
+        p = pix[p0+k];
+        Eu += u[p + np * ((move[k] ? (idx)al : (idx)L[p]) - 1)];
+      }
+      for (e = 0; e < m; e++) {
+        idx a = (idx)ei[e0+e] - 1, b = (idx)ej[e0+e] - 1;
+        Eb += PRICE(move[ii[e]] ? al : L[a], move[jj[e]] ? al : L[b], (idx)et[e0+e]);
+      }
+      Enew[g] = Eu + Eb;
+      better[g] = Enew[g] < Ecur[g] - 1e-9;
+      if (better[g]) for (k = 0; k < n; k++) moved[pix[p0+k]] = move[k];
     }
-    for (e = 0; e < m; e++) {
-      idx a = (idx)ei[e0+e] - 1, b = (idx)ej[e0+e] - 1;
-      Eb += PRICE(move[ii[e]] ? al : L[a], move[jj[e]] ? al : L[b], (idx)et[e0+e]);
-    }
-    Enew[f] = Eu + Eb;
-    better[f] = Enew[f] < Ecur[f] - 1e-9;
-    if (better[f]) for (k = 0; k < n; k++) if (move[k]) mvList[nMv++] = pix[p0+k];
+    free(q);
   }
+  if (noMemory) mexErrMsgIdAndTxt("MTEX:expansionMoveC:memory","out of memory");
 
+  nMv = 0; for (p = 0; p < np; p++) nMv += moved[p];
   plhs[0] = mxCreateDoubleMatrix(nMv,1,mxREAL); mvOut = mxGetPr(plhs[0]);
-  for (k = 0; k < nMv; k++) mvOut[k] = mvList[k] + 1;
+  for (k = p = 0; p < np; p++) if (moved[p]) mvOut[k++] = p + 1;
 
-  mxFree(pixPtr); mxFree(pix); mxFree(ePtr); mxFree(loc); mxFree(q); mxFree(acc); mxFree(move);
-  mxFree(ii); mxFree(jj); mxFree(w); mxFree(deg); mxFree(first); mxFree(head); mxFree(sister);
-  mxFree(rcap); mxFree(tr); mxFree(parent); mxFree(nextActive); mxFree(ts); mxFree(dist);
-  mxFree(sink); mxFree(orphans); mxFree(mvList);
+  mxFree(pixPtr); mxFree(pix); mxFree(ePtr); mxFree(loc); mxFree(moved);
 }

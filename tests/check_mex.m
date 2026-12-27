@@ -353,12 +353,12 @@ out = isequal(mv,2) && better && Enew == -4;
 
 end
 
-function out = check_closeCandidatesC
+function out = check_agreementC
 
 % the candidate of the second grain turned by the second symmetry is that of the first
-c = cos(pi/4); S = [1 0 0 0; c 0 0 c].';
-[k,X,sx] = closeCandidatesC([1;0;0;0],[c;0;0;-c],S,zeros(4,0),0.9);
-out = isequal(k,{1}) && abs(X{1} - 1) < 1e-12 && isequal(sx,{2});
+c = cos(pi/4); S = [1 0 0 0; c 0 0 c].'; Q = cat(3,[1;0;0;0],[c;0;0;-c]);
+[i,j,k] = agreementC(Q,[1 2],3,0,S,zeros(4,0),zeros(3,0),5*degree,0.25,20*degree);
+out = i == 1 && j == 2 && abs(k - 3) < 1e-12;
 
 end
 
