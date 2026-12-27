@@ -709,6 +709,13 @@ including 6.1 have one combined list there and no entry here.
   functions (`findOptimalSubset`). `orientation/calcInvTaylor` is removed, nothing used
   it; `vector3d/find` drops the undocumented `'distance'` option, which nothing passed
 
+### License
+
+- MTEX is licensed under the GNU General Public License, version 3 or any later version.
+  `COPYING.txt` holds the text. Parts of MTEX are under version 3 already, `PatalaColorKey` and
+  `extern/libDirectional`, and `finufft`, which the Python version needs, is under the Apache
+  License 2.0, which goes together with version 3 of the GPL and not with version 2.
+
 ## MTEX 7.2 - 10/2026
 
 Most of these are defects the Python port found in MATLAB, checked against the port or

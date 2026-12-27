@@ -70,4 +70,10 @@ explained above.
 License
 =======
 
-See `COPYING.txt` for MTEX's licensing information.
+MTEX is free software: you can redistribute it and/or modify it under the terms
+of the GNU General Public License as published by the Free Software Foundation,
+either version 3 of the License, or (at your option) any later version. See
+`COPYING.txt` for the text of the license.
+
+The code in `extern` and a few other files come from other authors and carry
+their own license notice.

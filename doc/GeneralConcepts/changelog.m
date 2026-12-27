@@ -150,6 +150,8 @@
 %
 % <MaParentGrainReconstruction.html Martensite Parent Grain
 % Reconstruction> explains the method on a martensite map.
+% This and the next method are introduced in R. Hielscher, Parent grain
+% reconstruction by energy minimisation, _arXiv_ (2026).
 %
 % *Parent grains with one host orientation*
 %
@@ -237,6 +239,11 @@
 %
 % The help texts of 127 functions and classes have a summary and a Syntax
 % section, and the function reference lists every class.
+%
+% *License*
+%
+% MTEX is now licensed under the GNU General Public License, version 3 or
+% any later version. Earlier releases keep version 2.
 %
 % *Changes that may affect existing scripts*
 %
