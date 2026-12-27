@@ -228,6 +228,9 @@ mtexTitle('neighbour energy')
 
 %% References
 %
+% * R. Hielscher, Parent grain reconstruction by energy minimisation,
+% _arXiv_ (2026), introduces the neighbour energy and compares it with the
+% variant graph on 249 maps with a known reference.
 % * F. Niessen, T. Nyyssönen, A. A. Gazder, and R. Hielscher,
 % <https://doi.org/10.1107/S1600576721011560 Parent grain reconstruction
 % from partially or fully transformed microstructures in MTEX>, _Journal

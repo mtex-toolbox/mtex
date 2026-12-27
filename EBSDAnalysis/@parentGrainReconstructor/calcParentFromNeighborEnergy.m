@@ -79,6 +79,11 @@ function job = calcParentFromNeighborEnergy(job,varargin)
 % Flags
 %  variant - the child grains take their variant P_i in place of the parent field
 %
+% References
+%
+% * R. Hielscher, Parent grain reconstruction by energy minimisation, arXiv,
+% 2026
+%
 % See also
 % parentGrainReconstructor.calcParentFromRegionEnergy parentGrainReconstructor.calcTwinPixels
 % parentGrainReconstructor.calcParentFromVote parentGrainReconstructor.calcParentFromGraph

@@ -109,6 +109,11 @@ function job = calcParentFromRegionEnergy(job,varargin)
 % Flags
 %  localHost - the parent orientation varies within a family, see above
 %
+% References
+%
+% * R. Hielscher, Parent grain reconstruction by energy minimisation, arXiv,
+% 2026
+%
 % See also
 % parentGrainReconstructor.calcParentFromNeighborEnergy parentGrainReconstructor.calcTwinPixels
 % parentGrainReconstructor.mergeSimilar parentGrainReconstructor.calcEnergyReliability

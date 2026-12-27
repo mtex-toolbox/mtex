@@ -52,6 +52,11 @@ function job = calcTwinPixels(job,varargin)
 %  alpha       - as in the <EBSD.calcGrains.html calcGrains> the grains are from, since the outlines of
 %                all grains are drawn anew (default as there)
 %
+% References
+%
+% * R. Hielscher, Parent grain reconstruction by energy minimisation, arXiv,
+% 2026
+%
 % See also
 % parentGrainReconstructor.calcParentFromRegionEnergy parentGrainReconstructor.calcParentFromNeighborEnergy
 % parentGrainReconstructor.calcParentEBSD parentGrainReconstructor.calcParentGrainsPixel
