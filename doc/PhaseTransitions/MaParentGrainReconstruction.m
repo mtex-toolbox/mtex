@@ -16,7 +16,7 @@
 % # fit the OR to the map,
 % # give every child grain the candidate its neighbours agree with,
 % # separate the annealing twins of the austenite pixel by pixel,
-% # merge the grains that share a parent orientation.
+% # merge the grains that share a parent orientation and remove the noise.
 
 plottingConvention.default('y↑→x');
 mtexdata martensite
@@ -181,24 +181,16 @@ plot(job.parentGrains,'ipfz','figSize','large')
 % grains can link them in several steps.
 % At 5 degrees it would join parent grains of this map that are clearly
 % different.
-
-job.mergeSimilar('threshold',2.5*degree);
-
-%% Remove the noise
 %
 % A badly measured child grain gets a parent orientation as well, but one
 % that hardly any other child grain shares.
-% It ends up as a tiny parent grain.
-% Many of them line up in the lower left corner, along a narrow band where
-% the diffraction patterns are poor.
-%
-% <parentGrainReconstructor.revert.html |revert|> turns the parent grains of
-% fewer than 25 pixels back into child grains.
-% <parentGrainReconstructor.mergeInclusions.html |mergeInclusions|> then
-% gives those that lie inside a single parent grain to this grain.
+% After the merge it is left as a tiny parent grain.
+% Many of them line up along a scratch in the lower left corner.
+% The option |'minPixel'| removes all parent grains of fewer than 25 pixels.
+% The parent grains around them grow over their pixels, and |'alpha'| is the
+% distance in pixels they may grow from each side.
 
-job.revert(job.parentGrains(job.parentGrains.numPixel < 25));
-job.mergeInclusions('maxSize',25);
+job.mergeSimilar('threshold',2.5*degree,'minPixel',25,'alpha',12);
 
 %% The parent grains
 %
@@ -225,8 +217,7 @@ hold off
 %%
 % Almost a third of the boundary length between the parent grains belongs to
 % twins.
-% The band in the lower left corner stays blank: its pixels support no
-% parent orientation.
+% In the lower left corner the parent grains continue across the scratch.
 
 %% Identify variants and packets
 %
@@ -311,6 +302,8 @@ hold off
 %%
 % A parent grain with a wrong orientation would stand out as a dark area.
 % Here the dark pixels form only small patches inside the grains.
+% The white band in the lower left corner is the scratch, whose pixels have
+% no fit.
 
 %% The parent orientation map
 %
@@ -326,7 +319,7 @@ hold off
 %%
 % The map is filled inside every parent grain.
 % Blank pixels remain on the outlines, where a notIndexed pixel belongs to
-% neither side, and in the child grains without a parent.
+% neither side.
 
 %% References
 %

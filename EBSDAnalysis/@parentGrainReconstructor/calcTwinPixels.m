@@ -77,42 +77,19 @@ end
 pm = minimizePixels(job,model,z,fm.member,St,k,varargin{:});
 
 % cut every child grain that became a parent along the members of its pixels
-ebsd = job.ebsdPrior; in = ebsd.grainId(:) > 0; isMeasured = in & ~isnan(ebsd.rotations(:));
-old = zeros(length(ebsd),1); old(in) = job.grainsPrior.id2ind(ebsd.grainId(in));
+ebsd = job.ebsdPrior; in = ebsd.grainId(:) > 0; old = zeros(length(ebsd),1); old(in) = job.grainsPrior.id2ind(ebsd.grainId(in));
 tr = [false; job.isTransformed]; pm(~tr(old+1)) = 0;
 [~,~,label] = unique([old pm(:)],'rows'); label(~in) = 0;
-ebsd.grainId = reshape(label,size(ebsd));
-[pieces,ebsd] = calcGrains(ebsd,'grainId',varargin{:});
-
-% the grain and the member every piece is cut from, read at one of its measured pixels, 0 for a
-% notIndexed pocket the new outlines leave open
-px = find(ebsd.grainId(:) > 0); [~,o] = sort(isMeasured(px),'descend'); px = px(o);
-[~,first] = unique(ebsd.grainId(px)); px = px(first); old = old(px); pm = pm(px); has = old > 0;
+node = zeros(length(job.grains)+1,1); node(job.grains.id2ind(model.id)+1) = 1:n;
+[old,px] = redrawGrains(job,label,varargin{:}); pm = pm(px); node = node(old+1); cut = pm > 0;
 
 % every piece takes the host of its grain, turned to its member, the other grains stay as they are
-node = zeros(length(job.grains)+1,1); node(job.grains.id2ind(model.id)+1) = 1:n; node = node(old+1); cut = pm > 0;
-grains = inherit(pieces,job.grains,old);
-grains.phaseId(has) = job.grains.phaseId(old(has));
-grains.prop.meanRotation(has) = job.grains.prop.meanRotation(old(has));
-grains.prop.meanRotation(cut) = rotation(host(node(cut)) .* M(pm(cut)));
+job.grains.prop.meanRotation(cut) = rotation(host(node(cut)) .* M(pm(cut)));
+job.grains = job.grains.update;
 
 % the family and the twin of every parent grain
-pm(~cut & node > 0) = fm.member(node(~cut & node > 0)); in = node > 0 & grains.phaseId == job.parentPhaseId;
-familyId = zeros(size(node)); familyId(in) = z(node(in));
-grains.prop.twinId = nan(size(node)); grains.prop.twinId(in) = fm.twinId(sub2ind(size(fm.twinId),familyId(in),pm(in)));
+pm(~cut & node > 0) = fm.member(node(~cut & node > 0)); in = node > 0 & job.grains.phaseId == job.parentPhaseId;
+familyId = zeros(size(node)); familyId(in) = z(node(in)); job.familyId = familyId;
+twinId = nan(size(node)); twinId(in) = fm.twinId(sub2ind(size(fm.twinId),familyId(in),pm(in))); job.grains.prop.twinId = twinId;
 
-job.ebsdPrior = ebsd; job.grainsPrior = inherit(pieces,job.grainsPrior,old); job.grains = grains.update;
-job.mergeId = (1:length(grains)).'; job.familyId = familyId;
-
-% votes, graph and model were of the grains before the cut
-job.votes = []; job.graph = []; job.familyModel = [];
-
-end
-
-function grains = inherit(grains,from,ind)
-% every property the pieces do not have themselves from the grain they are cut from
-for fn = setdiff(fieldnames(from.prop),fieldnames(grains.prop)).'
-  p = from.prop.(fn{1})(max(ind,1),:); if isfloat(p), p(ind == 0,:) = nan; end
-  grains.prop.(fn{1}) = p;
-end
 end

@@ -293,6 +293,11 @@ including 6.1 have one combined list there and no entry here.
   notIndexed pixels inside a child grain. On `mtexdata martensite` these are 58875 pixels on
   former boundaries between child grains; 11110 stay blank on the outlines of the parent
   grains. Without a merge the parent map is unchanged
+- `mergeSimilar` takes the options `minPixel` and `alpha`: child grains that end up in a
+  merged grain of fewer than `minPixel` pixels are removed from the job, their pixels become
+  notIndexed, and the neighbouring grains grow over them by up to `alpha` pixels from each
+  side before they are merged, so a parent grain cut in two by a scratch becomes one grain.
+  Without `minPixel` the merge is unchanged. Doc page MaParentGrainReconstruction
 - `calcTwinPixels`, after either energy with the option `twin`, refines the choice between
   a parent orientation and its twins pixel by pixel (`private/minimizePixels.m`). After
   `calcParentFromNeighborEnergy` the grains whose parent orientations agree or are twins
