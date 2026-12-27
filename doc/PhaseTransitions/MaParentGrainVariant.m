@@ -147,10 +147,16 @@ plot(job.parentGrains,'ipfz','figSize','large')
 % *Merge* is the second parent grain reconstruction step.
 % Neighbouring transformed grains with compatible parent orientations are
 % combined into one parent-grain footprint.
-% <parentGrainReconstructor.mergeSimilar.html |mergeSimilar|> uses a
-% 7.5-degree threshold here.
+% <parentGrainReconstructor.mergeSimilar.html |mergeSimilar|> combines
+% neighbours whose parent orientations differ by less than the |threshold|.
+%
+% The threshold balances two errors.
+% Small fragments can link two parent grains in several steps, so at 7.5
+% degrees parent grains merge that differ by more than 9 degrees.
+% The parent orientations of the fragments of one parent grain scatter as
+% well, so at 3 degrees many small fragments stay separate.
 
-job.mergeSimilar('threshold',7.5*degree);
+job.mergeSimilar('threshold',4*degree);
 job.grains = smoothBoundary(job.grains);
 
 plot(job.parentGrains,'ipfz','figSize','large')
@@ -217,15 +223,15 @@ plot(parentEBSD('Iron fcc'),'ipfz','figSize','large')
 %
 % The following lines reconstruct the same child grains with the same OR
 % by <parentGrainReconstructor.calcParentFromNeighborEnergy.html
-% |calcParentFromNeighborEnergy|>, and segment its parent map at 5 degrees.
+% |calcParentFromNeighborEnergy|>, and merge its parent grains at 2.5
+% degrees.
 
 jobN = parentGrainReconstructor(ebsd,grains,job.p2c);
 jobN.calcParentFromNeighborEnergy;
+jobN.mergeSimilar('threshold',2.5*degree);
 neighborEBSD = jobN.calcParentEBSD;
-[neighborGrains,neighborEBSD] = calcGrains(neighborEBSD('Iron fcc'),...
-  'angle',5*degree);
 
-numParentGrains = [length(job.parentGrains) length(neighborGrains)]
+numParentGrains = [length(job.parentGrains) length(jobN.parentGrains)]
 medianFit = [median(parentEBSD.fit(:),'omitnan') ...
   median(neighborEBSD.fit(:),'omitnan')] ./ degree
 
@@ -244,20 +250,21 @@ hold off
 mtexTitle('variant graph')
 
 nextAxis
-plot(neighborEBSD,neighborEBSD.orientations)
+plot(neighborEBSD('Iron fcc'),neighborEBSD('Iron fcc').orientations)
 hold on
-plot(neighborGrains.boundary,'lineWidth',1.5)
+plot(jobN.parentGrains.boundary,'lineWidth',1.5)
 hold off
 mtexTitle('neighbour energy')
 
 %%
 % Both routes find the same large parent grains.
-% The variant graph ends with 270 parent grains and a median fit of 1.8
-% degrees, the neighbour energy with 273 and 1.6 degrees.
+% The variant graph ends with 364 parent grains, the neighbour energy with
+% 310, both with a median fit of 1.7 degrees.
 % The maps differ in thin lamellae and in small grains along the parent
 % grain boundaries.
-% The neighbour energy needs no thresholds on probabilities and no merge
-% step.
+% The neighbour energy needs no thresholds on probabilities.
+% Its parent orientations scatter less within a parent grain, so the merge
+% needs a smaller threshold.
 
 %% References
 %
