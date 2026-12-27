@@ -51,7 +51,7 @@ classdef refractiveIndexTensor < tensor
     end
     
     function rI = olivin
-      cs = loadCIF('olivin.cif');
+      cs = loadCIF('olivine.cif');
       rI = refractiveIndexTensor(diag([1.640 1.660 1.680]),cs);
     end
     
