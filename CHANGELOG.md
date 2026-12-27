@@ -271,9 +271,9 @@ including 6.1 have one combined list there and no entry here.
   that E = sum l_ij (1 - exp(-w(P_i,P_j)^2 / sigma^2)) over the common boundaries is
   small, l_ij the boundary length, w the misorientation angle of the two parent
   orientations and sigma the option `tolerance` (5 degree). E is minimised by mean field
-  annealing in which the support of a candidate follows chains of agreeing candidates over
-  two further grains. No host orientation and no families enter, so the parent may turn
-  slowly within a parent grain. The grains take the parent field, the mean parent
+  annealing in which the neighbours of a grain support the candidates they agree with, the
+  option `depth` adds chains of further grains. No host orientation and no families enter, so
+  the parent may turn slowly within a parent grain. The grains take the parent field, the mean parent
   orientation along their agreeing boundaries, or with the flag `variant` P_i itself;
   with the option `twin` a boundary between a parent orientation and its twin agrees by a
   quarter along the trace of the twin plane, where the normal of the plane is the mean of
