@@ -326,8 +326,7 @@ including 6.1 have one combined list there and no entry here.
   the bcc grains whose parent agrees within 5 degree with the retained neighbour they are
   in the OR with cover 87.6 % of their area instead of 27.5 %. The result is in
   `job.familyId`, `job.familyHost`, `job.familyScale`, `job.familyTwin`,
-  `job.grains.twinId` and the hidden `job.familyModel`. Doc pages MaParentGrainRegion and,
-  for the beta grains of alphaBetaTitanium with the Burgers members, TiBetaReconstruction2
+  `job.grains.twinId` and the hidden `job.familyModel`. Doc page MaParentGrainRegion
 - `calcParentFromRegionEnergy` and `calcParentFromNeighborEnergy` set misindexed parent
   grains to notIndexed: measured parent grains without a neighbouring parent grain that no
   neighbouring child grain fits within 5 degree under the OR, directly or as a twin. They

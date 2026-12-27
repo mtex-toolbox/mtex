@@ -241,8 +241,6 @@ mtexTitle('neighbour energy')
 
 %% Next
 %
-% <TiBetaReconstruction.html Parent Beta Phase Reconstruction> applies the
-% variant graph to the beta phase of a titanium alloy.
 % <TransformationTexture.html Transformation Texture> uses a
 % parent-to-child OR to predict how a parent texture transforms into the
 % child variants.

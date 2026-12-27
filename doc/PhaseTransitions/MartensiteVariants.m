@@ -319,6 +319,6 @@ plot(grains('Fe'),bainColor)
 
 %% Next
 %
-% Continue with <TiBetaReconstruction.html Parent Beta Reconstruction> to
-% use a fitted orientation relationship and variant consistency to recover
-% a parent-grain map when only the child phase remains.
+% Continue with <MaParentGrainReconstruction.html Parent Austenite
+% Reconstruction> to recover the parent grains of a steel in which only the
+% child phase remains.

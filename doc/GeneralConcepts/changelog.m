@@ -187,8 +187,9 @@
 % and, called after a reconstruction, refits the orientation relationship
 % to the reconstructed parent grains
 %
-% The pages on phase transitions are arranged by method: the neighbour
-% energy and its options, the region energy and the variant graph.
+% <PhaseTransitions.html Phase Transitions> gives the recommended workflow
+% and a table of the methods. The pages behind it treat martensite and
+% titanium with the neighbour energy, and then every method on its own.
 %
 % *No toolboxes needed*
 %

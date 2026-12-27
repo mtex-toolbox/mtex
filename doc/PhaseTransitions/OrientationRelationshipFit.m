@@ -106,6 +106,36 @@ localToGlobal = angle(p2cLocal,p2cGlobal)./degree
 % Use |'local'| when refining a trusted OR or fitting many small data sets in a
 % loop, where the fixed cost of the scan dominates.
 
+%% Refit to a reconstruction
+%
+% The fit so far uses pairs of child grains, some of which have different
+% parents.
+% After a reconstruction the parent of every child grain is known.
+% <parentGrainReconstructor.calcParent2Child.html |job.calcParent2Child|>
+% then compares the child grains with the parent orientation around them.
+%
+% The reconstruction here starts on purpose from the worse, local fit.
+% <parentGrainReconstructor.revert.html |revert|> takes back the parent
+% orientations and keeps the refitted OR, so the two steps can be repeated.
+
+job.p2c = p2cLocal;
+angleToGlobal = zeros(1,3);
+for k = 1:3
+  angleToGlobal(k) = angle(job.p2c,p2cGlobal)./degree;
+  job.calcParentFromNeighborEnergy('twin',CSL(3,csParent));
+  job.calcParent2Child;
+  job.revert;
+end
+angleToGlobal
+
+%%
+% One round brings the OR from 1.6 degrees to 0.2 degrees of the global fit,
+% the second one to about 0.1 degrees, and further rounds hardly move it.
+% The reconstruction tolerates an OR that is off by a degree or two, and the
+% refit then removes the error.
+% A refit that moves the OR by more than a few tenths of a degree is
+% therefore a reason to repeat the reconstruction.
+
 %% The model: child variants determine the observed misorientations
 %
 % A <ParentChildVariants.html variant> is one crystallographically equivalent
@@ -300,3 +330,9 @@ norm(Aeven)
 % martensite transformation of prior austenite in intercritically annealed
 % high-aluminum steel>, _Metallurgical and Materials Transactions A_ 49 (2018),
 % 6426-6441, provides the reconstruction setting used by the example.
+
+%% Next
+%
+% <MaParentGrainReconstructionAdvanced.html Options of the Neighbour
+% Energy> continues with the choice of the parent orientations once the OR
+% is fitted.
