@@ -1,13 +1,18 @@
-%% Parent Austenite Reconstruction with Twins
+%% Parent Grain Reconstruction by Regions
 %
 % This page reconstructs prior austenite grains and their annealing twins
-% from a martensite EBSD map, pixel by pixel. It works in two steps. The
-% first finds the parent grains up to annealing twins on the child grains.
-% The second decides for every pixel whether it belongs to the host or to
-% one of its twins.
+% from a martensite EBSD map with the *region energy*.
+% <MaParentGrainReconstruction.html Martensite Parent Grain Reconstruction>
+% chooses a parent orientation for every child grain from the agreement of
+% its neighbours.
+% The region energy instead fits one host orientation to every parent grain.
+% It works in two steps. The first finds the parent grains up to annealing
+% twins on the child grains. The second decides for every pixel whether it
+% belongs to the host or to one of its twins.
 %
 % An *annealing twin* of austenite is a region rotated by 60 degrees about
-% a <111> axis against its host, the $\Sigma 3$ relationship.
+% the normal of a {111} plane against its host, the $\Sigma 3$
+% relationship.
 % A host has four such twins, one for each {111} plane.
 % A *family* is a host together with its twins.
 % Both steps choose their result as the minimum of an energy, so they need
@@ -50,21 +55,19 @@ job.calcParent2Child
 
 %% Step 1: parent grains up to twins
 %
-% <parentGrainReconstructor.calcParentFromEnergy.html
-% |calcParentFromEnergy|> partitions the child grains into connected
+% <parentGrainReconstructor.calcParentFromRegionEnergy.html
+% |calcParentFromRegionEnergy|> partitions the child grains into connected
 % families and gives each family a host orientation.
 % It balances two costs.
 % Every child grain pays for its misfit, weighted by its area.
-% Every family pays for the length of its boundary, at a price that grows
-% with the mean diameter of the parent grains. A first pass measures that
-% diameter on the families it finds.
+% Every family pays for the length of its boundary.
 % A misfit below 2 degrees costs nothing, and from 7 degrees on the cost
 % stays constant, so a badly fitting grain cannot dominate the result.
 % The option |'twin'| names the twin of the families, here $\Sigma 3$.
-% The flag |'region'| selects this energy. The same call carries out step 2
-% below as well and decides host and twin for every pixel.
+% The same call gives every child grain a member of its family, the host or
+% one of its twins, which step 2 below refines pixel by pixel.
 
-job.calcParentFromEnergy('region','twin',CSL(3,job.csParent))
+job.calcParentFromRegionEnergy('twin',CSL(3,job.csParent))
 
 numFamilies = numel(job.familyHost)
 
@@ -129,13 +132,17 @@ k = job.familyScale
 % neighbouring one carries, so that no twin is invented far from the
 % others.
 %
-% <parentGrainReconstructor.calcParentEBSD.html |calcParentEBSD|> gives
-% every pixel the parent orientation of its member.
+% <parentGrainReconstructor.calcTwinPixels.html |calcTwinPixels|> carries
+% out this step, and <parentGrainReconstructor.calcParentEBSD.html
+% |calcParentEBSD|> gives every pixel the parent orientation of its member.
+% A child grain whose pixels take different members is cut along them, and
+% the pieces are the child grains of the job from then on.
 % We colour every pixel by its parent orientation and let its opacity show
 % the fit of its child orientation to the OR, |parentEBSD.fit|, the angle
 % between the misorientation from the parent to the child and the nearest
 % variant of the OR: opaque for a perfect fit, fading out towards 5 degrees.
 
+job.calcTwinPixels('alpha',12)
 parentEBSD = job.calcParentEBSD;
 
 %%
@@ -294,15 +301,16 @@ medianDeviation = median(omega(~isnan(omega))) / degree
 
 %% Alternative: step 2 grain by grain
 %
-% With the flag |'noPixel'|, step 2 gives every child grain one member,
-% the host or one of its twins; a boundary between two of them costs less
-% where it runs along the trace of the twin plane. Step 1 is the same.
+% Without |calcTwinPixels| every child grain keeps the one member that
+% |calcParentFromRegionEnergy| gives it, the host or one of its twins; a
+% boundary between two of them costs less where it runs along the trace of
+% the twin plane.
 % <parentGrainReconstructor.mergeSimilar.html |mergeSimilar|> then merges
 % neighbouring grains of one family on the same member into one domain.
 
 jobG = parentGrainReconstructor(ebsd,grains);
 jobG.p2c = job.p2c;
-jobG.calcParentFromEnergy('region','twin',CSL(3,jobG.csParent),'noPixel')
+jobG.calcParentFromRegionEnergy('twin',CSL(3,jobG.csParent))
 
 jobG.mergeSimilar
 jobG.mergeSimilar('threshold',3*degree)
@@ -351,11 +359,21 @@ hold off
 % orientation relationship between austenite and martensite from a large
 % amount of grain pair misorientations>, _Metallurgical and Materials
 % Transactions A_ 47 (2016), 2587-2590, gives the OR-fitting method.
+% * H. Isack and Y. Boykov,
+% <https://doi.org/10.1007/s11263-011-0474-7 Energy-based geometric
+% multi-model fitting>, _International Journal of Computer Vision_ 97
+% (2012), 123-147, gives the PEARL scheme by which
+% |calcParentFromRegionEnergy| minimises the energy of step 1.
+% * Y. Boykov, O. Veksler, and R. Zabih,
+% <https://doi.org/10.1109/34.969114 Fast approximate energy minimization
+% via graph cuts>, _IEEE Transactions on Pattern Analysis and Machine
+% Intelligence_ 23 (2001), 1222-1239, gives the expansion moves that
+% minimise the energies of step 2.
 
 %% Next
 %
-% <MaParentGrainReconstruction.html Parent Austenite Reconstruction>
-% reconstructs the same map through the variant graph and shows how to
-% classify the variants and packets of the reconstructed parents.
-% <TransformationTexture.html Transformation Texture> uses the OR to predict
-% how a parent texture transforms into the child variants.
+% <MaParentGrainVariant.html Parent Grain Reconstruction by the Variant
+% Graph> reconstructs the same map by clustering the candidates of the
+% child grains.
+% <TiBetaReconstruction2.html Parent Beta Reconstruction by Energy
+% Minimisation> applies the region energy to a titanium alloy.

@@ -408,6 +408,6 @@ hold off
 
 %% Next
 %
-% Continue with <MaParentGrainReconstructionAdvanced.html Advanced Low-Level
-% Parent Grain Reconstruction> to apply low-level candidate fitting and graph
-% clustering to a martensitic steel map.
+% Continue with <TransformationTexture.html Transformation Texture> to use a
+% parent-to-child OR to predict how a parent texture transforms into the
+% child variants.

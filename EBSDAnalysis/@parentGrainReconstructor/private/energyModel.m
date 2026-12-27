@@ -1,8 +1,8 @@
 function model = energyModel(job,varargin)
-% the child grains, their neighbours and the energies E1 and E2 of calcParentFromEnergy
+% the child grains, their neighbours and the energies E1 and E2 of calcParentFromRegionEnergy
 %
 % Syntax
-%   model = energyModel(job,'freeZone',2*degree,'cap',7*degree,'boundaryCost',8)
+%   model = energyModel(job,'freeZone',2*degree,'cap',6.25,'boundaryCost',8)
 %
 % Output
 %  model.id         - grain ids of the nodes: the child grains of job.grains, then the retained
@@ -16,8 +16,6 @@ function model = energyModel(job,varargin)
 %  model.pairs      - neighbouring children as indices into model.ori
 %  model.len, dir   - length in steps and direction in [0,pi) of their common boundary
 %  model.cen        - their centroids in steps, numel(ori) x 2
-%  model.vote       - weight of the lamella vote of step 2, 0 for none
-%  model.lamellaMove - whether step 2 ends with the lamella moves
 %  model.members    - the identity and the twins, members of a host h are h .* model.members
 %  model.planes     - the twin planes, the axes of the twins
 %  model.dist(i,Q)  - misfit of the nodes i to the parent orientations Q, numel(i) x size(Q,2)
@@ -30,14 +28,13 @@ function model = energyModel(job,varargin)
 %  model.fit(i,K,g,true) - smallest misfit over the members of each child's host
 %  model.f(d,k,i)   - cost of the misfit d of the nodes i at the scale k in E1, uncapped for a
 %                     retained parent grain
-%  model.f2(d,k,i)  - the same in E2, with the cap twinCap
 %  model.refit(i,g,Q,k) - hosts Q of the groups g of the children i refitted, and their fidelity
 %  model.voteOnce(i,g,Q,k) - hosts Q of the groups g moved by one vote of their children i, the first
 %                     step of refit without its check that the fidelity falls
 %  model.join(z,H,pr,k,better) - fidelity of the union of the regions pr(:,1), pr(:,2) under the
 %                     better of their hosts or a refit from the better (better true) or the larger
 %                     one, and that host
-%  model.unary2(z,H,k) - cost of every child on every member in E2, the lamella vote included
+%  model.unary2(z,H,k) - cost of every child on every member in E2
 %  model.margins(z,H,m,k) - per child the rise of E1 when it alone moves to its best neighbouring
 %                     region (move) and the lowest when two regions it borders join, per length
 %                     (boundary); the rise of E2 when its domain takes its best other member (domain);
@@ -48,8 +45,6 @@ function model = energyModel(job,varargin)
 %                     (three variants where the OR has no packets), NaN for fewer than five of them
 %  model.onTrace(e,H) - pairs e run along the trace of the twin planes of their host H, numel(e) x twins
 %  model.price(e,on,mi,mj) - boundary cost of the pairs e between the members mi and mj
-%  model.price(e,on,mi,mj,near) - the same, off the trace half the higher cost where the twin side
-%                     lies near a core of its twin, near(:,t,1) of the second child, (:,t,2) of the first
 %
 
 isChild = job.isChild; isRet = job.isParent & get_option(varargin,'retained',true);
@@ -66,17 +61,11 @@ model.candFR = permute(cat(3,c.a,c.b,c.c,c.d),[3 2 1]);
 model.p2c = job.p2c; model.sym = quaternion(model.p2c.CS.properGroup.rot(:));
 
 model.freeZone = get_option(varargin,'freeZone',2*degree);
-model.cap = get_option(varargin,'cap',7*degree);
-model.twinCap = get_option(varargin,'twinCap',model.cap);
+% the misfit at which the cost reaches the cap, at k = 1
+model.cap = model.freeZone + 2*degree*sqrt(get_option(varargin,'cap',6.25));
 model.lambda = get_option(varargin,'boundaryCost',8);
-model.twinCost = get_option(varargin,'twinBoundaryCost',model.lambda*[1/32 1]);
+model.twinCost = model.lambda * [get_option(varargin,'traceWeight',1/32) 1];
 model.traceTol = get_option(varargin,'traceTolerance',20*degree);
-% additions to E2, off by default
-model.vote = get_option(varargin,'lamellaVote',0);
-model.lamellaMove = get_option(varargin,'lamellaMove',false);
-model.memberMeans = get_option(varargin,'memberMeans',false);
-model.twinRate = get_option(varargin,'twinRate',0);
-model.twinCore = get_option(varargin,'twinCore',0);
 
 % common boundary of neighbouring children
 gB = job.grains.boundary;
@@ -94,20 +83,15 @@ model.len = len ./ job.ebsdPrior.dPos;
 model.dir = mod(angle(S(c.^2 + d.^2/12) - S(c).^2)/2,pi);
 c = [job.grains(isChild).centroid; job.grains(isRet).centroid]; model.cen = [c.x c.y] ./ job.ebsdPrior.dPos;
 
-% the host and the conjugates s*t*inv(s) of the twin t distinct up to the symmetry of the host
-R = quaternion(job.csParent.properGroup.rot);
-t = get_option(varargin,'twin',[]); if isempty(t), t = quaternion.id(1,0); end
-t = R(:) .* reshape(quaternion(t),1,[]) .* inv(R(:)); t = t(:);
-same = reshape(max(abs(dot_outer(reshape(inv(t) .* t.',[],1),R)),[],2),numel(t),[]) > 1 - 1e-9;
-[~,first] = max(same,[],1); t = reshape(t(unique(first)),1,[]);
-model.members = orientation([quaternion.id, t],job.csParent,job.csParent);
-model.planes = normalize(t.axis);
+% the host and its twins
+model.members = twinMembers(get_option(varargin,'twin',[]),job.csParent);
+model.planes = normalize(axis(quaternion(model.members(2:end))));
 
 sigma = 2*degree;
 % a retained parent grain pays its misfit without free zone and cap
 isC = @(i) i(:) <= model.nChild;
 f = @(d,k,cap,i) min((max(d - model.freeZone*k*isC(i),0)/(sigma*k)).^2, ((cap - model.freeZone)/sigma)^2 ./ isC(i));
-model.f = @(d,k,i) f(d,k,model.cap,i); model.f2 = @(d,k,i) f(d,k,model.twinCap,i);
+model.f = @(d,k,i) f(d,k,model.cap,i);
 model.f5 = @(d,k,i) f(d,k,5*degree,i);
 model.dist = @(i,Q) dist(model,i,Q);
 model.misfit = @(i,H) misfit(model,i,H);
@@ -115,7 +99,7 @@ model.copies = @(H,cap) copies(model,H,cap);
 model.fit = @(i,K,varargin) fit(model,i,K,varargin{:});
 model.onTrace = @(e,H) onTrace(model,e,H);
 model.E1 = @(z,H,k) energy1(model,z,H,k);
-model.price = @(e,on,mi,mj,varargin) price(model,e,on,mi,mj,varargin{:});
+model.price = @(e,on,mi,mj) price(model,e,on,mi,mj);
 model.E2 = @(z,H,m,k) energy2(model,z,H,m,k);
 model.scale = @(z,H) scale(model,z,H);
 model.refit = @(i,g,Q,k) refit(model,i,g,Q,k);
@@ -218,15 +202,13 @@ E = fid + bnd;
 
 end
 
-function c = price(model,e,on,mi,mj,near)
+function c = price(model,e,on,mi,mj)
 % boundary cost of the pairs e on the members mi, mj: host and twin t along the trace of plane t
-% at the lower twinBoundaryCost, any other pair of different members at the higher, off the trace
-% halved where near says the twin side lies near a core of twin t
+% at traceWeight lambda, any other pair of different members at lambda
 
 t = max(mi,mj) - 1; ht = find(min(mi,mj) == 1 & t > 0); x = sub2ind(size(on),ht,t(ht));
 c = repmat(model.twinCost(2),size(e));
 c(ht) = model.twinCost(2 - on(x));
-if nargin > 5, h = ~on(x) & near(x + numel(on)*(mi(ht) > 1)); c(ht(h)) = c(ht(h)) * (1 - model.twinCore); end
 c = model.len(e) .* c .* (mi ~= mj);
 
 end
@@ -363,33 +345,18 @@ q0 = qa; q0(sw) = qb(sw); [qr,Fr] = refit(model,i,g,q0,k);
 end
 
 function [U,D] = unary2(model,z,H,k)
-% the cost a_i f(d) of every child on every member and the lamella vote: a child within the free zone
-% of the host and beyond the cap of twin m, or the reverse, votes for its member at the children of
-% its region, weighted by a Gaussian of their displacement, 6 s along and 0.8 s across the trace of
-% plane m, s the square root of the median child area; where host and twin m both lie within 3
-% degree k and the plane is inclined by 25 degree or more to the section, the cost of twin m changes
-% by -vote a_i (N_twin - N_host) / (1 + N_twin + N_host)
+% the cost a_i f(d) of every child on every member
 
-n = numel(z); D = misfit(model,1:n,H(z)); U = model.a .* model.f2(D,k,1:n);
-if model.vote == 0 || size(D,2) == 1, return; end
-s = sqrt(median(model.a)); c = model.cen; free = model.freeZone*k; cap = model.twinCap*k;
-[i,j] = pointSearch(c,c,15*s,'range');
-in = z(i) == z(j) & i ~= j; i = i(in); j = j(in); dv = c(j,:) - c(i,:);
-for m = 2:size(D,2)
-  v = H(z) * model.planes(m-1); t = atan2(v.x,-v.y); t = t(i);
-  G = exp(-(dv(:,1).*cos(t) + dv(:,2).*sin(t)).^2/(2*(6*s)^2) - (dv(:,1).*sin(t) - dv(:,2).*cos(t)).^2/(2*(0.8*s)^2));
-  Nt = accumarray(i,G .* (D(j,m) <= free & D(j,1) >= cap),[n 1]);
-  Nh = accumarray(i,G .* (D(j,1) <= free & D(j,m) >= cap),[n 1]);
-  on = D(:,1) < 3*degree*k & D(:,m) < 3*degree*k & hypot(v.x,v.y) >= sin(25*degree);
-  U(:,m) = U(:,m) - model.vote * model.a .* on .* (Nt - Nh) ./ (1 + Nt + Nh);
-end
+n = numel(z); D = misfit(model,1:n,H(z)); U = model.a .* model.f(D,k,1:n);
 
 end
 
 function mg = margins(model,z,H,lab,k)
 % per child the margins of the two steps and the possible-twin flag
 
-% reliability is calibrated with a cap at 5 degree for both margins of step 1
+% the costs of step 2 at its own cap, the reliability is calibrated with a cap at 5 degree for both
+% margins of step 1
+U = unary2(model,z,H,k);
 model.cap = 5*degree;
 model.f = model.f5;
 n = numel(z); a = model.a; P = model.pairs; w = model.lambda * model.len; f = @(d,i) model.f(d,k,i);
@@ -411,7 +378,7 @@ if ~isempty(o)
 end
 
 % step 2: domains, connected children of one region on one member, each to its best other member
-U = unary2(model,z,H,k); nm = size(U,2); e = find(in); i = P(e,1); j = P(e,2); li = lab(i); lj = lab(j);
+nm = size(U,2); e = find(in); i = P(e,1); j = P(e,2); li = lab(i); lj = lab(j);
 on = onTrace(model,e,H(z(i))); V = @(x,y) price(model,e,on,x + 0*i,y + 0*j); V0 = V(li,lj);
 d = conncomp(graph(i(li == lj),j(li == lj),[],n)).'; x = d(i) ~= d(j);
 T = U - U(sub2ind([n nm],(1:n).',lab(:)));

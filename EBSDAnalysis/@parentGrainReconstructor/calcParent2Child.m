@@ -20,7 +20,7 @@ function job = calcParent2Child(job, varargin)
 %   job.calcParent2Child
 %
 %   % refit it to a reconstruction
-%   job.calcParentFromEnergy('twin',CSL(3,job.csParent),'noPixel')
+%   job.calcParentFromNeighborEnergy('twin',CSL(3,job.csParent))
 %   job.calcParent2Child
 %
 %   % display distribtion of the misfit

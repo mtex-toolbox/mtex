@@ -286,6 +286,6 @@ hold off
 
 %% Next
 %
-% Continue with <MaParentGrainReconstruction.html Parent Austenite
-% Reconstruction> for a steel workflow that first fits the OR and then
-% combines variant-graph reconstruction with further cleanup strategies.
+% Continue with <TiBetaReconstruction2.html Parent Beta Reconstruction by
+% Energy Minimisation> to reconstruct the same map as the minimum of the
+% region energy.

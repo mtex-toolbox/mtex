@@ -1,5 +1,5 @@
 /*
- * closeCandidatesC - the close candidates of neighbouring grains, for calcParentFromConsensus
+ * closeCandidatesC - the close candidates of neighbouring grains, for calcParentFromNeighborEnergy
  *
  *   [k,X,sx] = closeCandidatesC(P1,P2,S,T,c)
  *
@@ -14,9 +14,9 @@
  *             into nv x nv x nr of the candidates u of the first and v of the second grain of pair e
  *             where X = max over s of |P1(:,u,e) t . P2(:,v,e) s| > c, X and the first s of the maximum
  *
- * The products are those of calcParentFromConsensus>hamilton, from left to right, and every dot product
+ * The products are those of calcParentFromNeighborEnergy>hamilton, from left to right, and every dot product
  * is the chain of fused multiply-adds from the first coordinate to the last, which is what MKL computes
- * for pagemtimes of these pages where nv fills its kernel; calcParentFromConsensus uses closeCandidatesC
+ * for pagemtimes of these pages where nv fills its kernel; calcParentFromNeighborEnergy uses closeCandidatesC
  * only where it found the same numbers as pagemtimes.
  */
 

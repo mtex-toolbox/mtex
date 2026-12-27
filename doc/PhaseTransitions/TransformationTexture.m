@@ -174,7 +174,7 @@ mtexColorbar('title','mrd')
 
 %% Next
 %
-% Continue with <GrainGraphBasedReconstruction.html Grain Graph Based
+% Continue with <MaParentGrainReconstruction.html Parent Austenite
 % Reconstruction> to return to the inverse problem. That page uses shared
 % boundaries to decide which measured martensite grains have a common parent.
 

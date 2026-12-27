@@ -2,9 +2,9 @@
 %
 % This page reconstructs former beta grains in a titanium alloy from places
 % where three measured alpha grains meet. It continues
-% <GrainGraphBasedReconstruction.html Grain Graph Based Reconstruction>, but
-% uses a triple point rather than a boundary between two grains as its first
-% source of evidence.
+% <TiBetaReconstruction.html Parent Beta Phase Reconstruction>, but uses a
+% triple point rather than a boundary between two grains as its first source
+% of evidence.
 
 mtexdata alphaBetaTitanium
 

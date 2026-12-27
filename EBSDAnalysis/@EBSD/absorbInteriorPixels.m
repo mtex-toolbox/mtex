@@ -1,4 +1,4 @@
-function grainId = absorbInteriorPixels(grains,ebsd,grainId,lat)
+function grainId = absorbInteriorPixels(ebsd,grains,grainId,lat)
 % assign a grainId to pixels at 0 that lie entirely within one grain
 %
 % A pixel at 0 whose unit cell, pulled slightly towards its centre, no
@@ -8,8 +8,8 @@ function grainId = absorbInteriorPixels(grains,ebsd,grainId,lat)
 % lattice cells around it, so nothing is searched.
 %
 % Input
-%  grains  - @grain2d
 %  ebsd    - @EBSD
+%  grains  - @grain2d
 %  grainId - nEbsd × 1 grain id per pixel (0 = unassigned)
 %  lat     - ebsd.lattice
 %
@@ -20,10 +20,10 @@ z = find(grainId == 0);
 if isempty(z), return; end
 
 % raster of the lattice slots, 0 where the map has no pixel
-ij = lat.ij - min(lat.ij,[],1) + 2; sz = max(ij,[],1) + 1;
+o0 = 2 - min(lat.ij,[],1); ij = lat.ij + o0; sz = max(ij,[],1) + 1;
 slot = ij(:,1) + (ij(:,2) - 1) * sz(1);
 P = zeros(sz); P(slot) = 1:numel(slot);
-xy = [ebsd.pos.x(:) ebsd.pos.y(:)];
+R = ebsd.rot2Plane; pos = R .* ebsd.pos; xy = [pos.x(:) pos.y(:)];
 
 % the neighbours sharing an edge before those sharing a corner, 0 for an empty slot
 [di,dj] = ndgrid(-1:1); o = [di(:) dj(:)];
@@ -32,13 +32,17 @@ nb = P(slot(z) + o(:,1).' + o(:,2).' * sz(1));
 
 % every boundary segment in the cells within half a cell of its box, of the zero pixels and their neighbours
 isI = false(sz); isI(slot(z)) = true; isI(slot(nb(nb > 0))) = true;
-gB = grains.boundary;
-a = [gB.allV.x(gB.F(:,1)) gB.allV.y(gB.F(:,1))];
-b = [gB.allV.x(gB.F(:,2)) gB.allV.y(gB.F(:,2))];
-k = ebsd.id2ind(max(gB.ebsdId,[],2));   % a pixel beside every segment, the map may be distorted
-u1 = (a - xy(k,:)) / lat.A.' + ij(k,:);
-u2 = (b - xy(k,:)) / lat.A.' + ij(k,:);
-mg = max(abs([ebsd.unitCell.x(:) ebsd.unitCell.y(:)] / lat.A.'),[],1);
+gB = grains.boundary; V = R .* gB.allV;
+a = [V.x(gB.F(:,1)) V.y(gB.F(:,1))];
+b = [V.x(gB.F(:,2)) V.y(gB.F(:,2))];
+% counted from a pixel beside every segment, as the map may be distorted, or from the origin where it has none
+id = max(gB.ebsdId,[],2); has = id > 0;
+xy0 = repmat(lat.origin,numel(id),1); ij0 = repmat(o0,numel(id),1);
+k = ebsd.id2ind(id(has)); xy0(has,:) = xy(k,:); ij0(has,:) = ij(k,:);
+u1 = (a - xy0) / lat.A.' + ij0;
+u2 = (b - xy0) / lat.A.' + ij0;
+uc = R .* ebsd.unitCell; uc = [uc.x(:) uc.y(:)];
+mg = max(abs(uc / lat.A.'),[],1);
 lo = max(round(min(u1,u2) - mg),1); hi = min(round(max(u1,u2) + mg),sz);
 w = hi(:,1) - lo(:,1) + 1; n = w .* (hi(:,2) - lo(:,2) + 1);
 s = repelem((1:size(a,1)).',n);
@@ -49,7 +53,7 @@ cnt = accumarray(c,1,[numel(P) 1]); first = cumsum(cnt) - cnt;
 
 % a zero pixel is crossed if a segment meets its nudged unit cell
 [i,e] = segsOf(slot(z));
-uc = 0.95 * [ebsd.unitCell.x(:) ebsd.unitCell.y(:)];
+uc = 0.95 * uc;
 crossed = false(size(z));
 crossed(i(~separated(xy(z(i),:),uc,a(e,:),b(e,:)))) = true;
 

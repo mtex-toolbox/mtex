@@ -14,7 +14,7 @@ function job = clusterGraph(job, varargin)
 %  inflationPower - controls the size of the clusters, default 1.6
 %
 % See also
-% MaParentGrainReconstruction mclComponents
+% mclComponents
 %
 
 if job.hasVariantGraph

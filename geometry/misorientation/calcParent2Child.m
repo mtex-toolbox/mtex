@@ -58,40 +58,12 @@ mori = subSample(mori,get_option(varargin,'maxSample',50000));
 h = ceil(quant * length(mori));
 
 % the iteration is local, so a bad p2c0 costs more than the scan does
-if ~check_option(varargin,'local')
-  p2c = globalSearch(mori,p2c,h,tau,varargin{:});
+if check_option(varargin,'local')
+  [p2c,fitState] = fitLocal(mori,p2c,h,tau,maxIt);
+else
+  [p2c,fitState] = globalSearch(mori,p2c,h,tau,maxIt,varargin{:});
 end
-
-fitState = misfit(mori,p2c,h,tau);
-report(p2c,fitState.fit,varargin{:});
-
-for k = 1:maxIt
-
-  % every misorientation together with its variant is a measurement of p2c
-  pTrial = voteMean(mori,p2c,fitState);
-  if isempty(pTrial), break; end
-
-  % the update is a fixed point step, not a descent step - backtrack until it descends
-  % ties are accepted, otherwise rounding at a flat minimum stops the step test early
-  % the full step is always tried, halved steps only down to 0.01 degree
-  s = 1; ok = fitState.fit * (1 + 1e-9); newState = [];
-  while s == 1 || s >= max(2^-7, 0.01*degree / angle(pTrial,p2c))
-    pNew = mean([p2c,pTrial],'weights',[1-s s]);
-    newState = misfit(mori,pNew,h,tau);
-    if newState.fit <= ok, break; end
-    s = s/2; newState = [];
-  end
-
-  if isempty(newState), break; end
-
-  step = angle(pNew,p2c);
-  p2c = pNew; fitState = newState;
-  report(p2c,fitState.fit,varargin{:});
-
-  if step < 0.01*degree, break; end
-
-end
-
+vdisp(['  ' fillStr(char(p2c,'Euler'),22) xnum2str(acos(1-fitState.fit)./degree)],varargin{:})
 vdisp(' ',varargin{:});
 
 if nargout > 1
@@ -103,25 +75,56 @@ end
 
 % ---------------------------------------------------------------------------------
 
-function s = misfit(mori,p2c,h,tau)
-% trimmed chordal misfit of mori to the c2c variants of p2c, plus the inlier assignment
+function [p2c,s] = fitLocal(mori,p2c,h,tau,maxIt)
+% fixed point iteration from p2c, s the misfit it ends at
 
-% the identity variant is c2c = id whatever p2c is, so it fits nothing and only damps
-s.pVariants = p2c.variants;
-s.c2c = p2c * inv(s.pVariants); %#ok<MINV>
-isId = angle(s.c2c) < 1e-3*degree;
-s.pVariants(isId) = []; s.c2c(isId) = [];
+s = misfit(mori,p2c,h,tau);
+for k = 1:maxIt
+
+  % every misorientation together with its variant is a measurement of p2c
+  if ~any(s.ind), break; end
+  pTrial = orientation(mean(s.vote(s.ind)),p2c.CS,p2c.SS);
+
+  % the update is a fixed point step, not a descent step - backtrack until it descends
+  % ties are accepted, otherwise rounding at a flat minimum stops the step test early
+  % the full step is always tried, halved steps only down to 0.01 degree
+  t = 1; ok = s.fit * (1 + 1e-9); new = [];
+  while t == 1 || t >= max(2^-7, 0.01*degree / angle(pTrial,p2c))
+    pNew = mean([p2c,pTrial],'weights',[1-t t]);
+    new = misfit(mori,pNew,h,tau);
+    if new.fit <= ok, break; end
+    t = t/2; new = [];
+  end
+  if isempty(new), break; end
+
+  step = angle(pNew,p2c); p2c = pNew; s = new;
+  if step < 0.01*degree, break; end
+
+end
+
+end
+
+% ---------------------------------------------------------------------------------
+
+function s = misfit(mori,p2c,h,tau)
+% trimmed chordal misfit of mori to the c2c variants of p2c, the inliers and their votes for p2c
+
+% the identity variant is c2c = id whatever p2c is, so it fits nothing and only damps, and of
+% variants equal up to symmetry the first counts
+V = reshape(p2c.variants,[],1); c2c = p2c .* inv(V);
+[~,first] = max(dot_outer(c2c,c2c) > 1 - 1e-12,[],2);
+keep = angle(c2c) >= 1e-3*degree & first == (1:length(V)).';
+V = quaternion(V(keep)); c2c = quaternion(c2c(keep));
 
 % the residuals are exact below 10 degree; where the trimmed set reaches beyond, all are computed
-[s.omega, s.variant] = nearestCopy(mori,s.c2c,10*degree);
-r = min(1-cos(s.omega),tau); rs = sort(r);
-if rs(min(h,numel(rs))) >= 1 - cos(10*degree)
-  [s.omega, s.variant] = min(angle_outer(mori,s.c2c),[],2);
-  r = min(1-cos(s.omega),tau); rs = sort(r);
+for cap = [10*degree pi]
+  [s.omega, s.vote] = nearestCopy(mori,c2c,V,cap);
+  r = min(1-cos(s.omega),tau); rs = sort(r); rh = rs(min(h,numel(rs)));
+  if rh < 1 - cos(cap), break; end
 end
 
 % cut on the residual value, not on the rank - ties would make the inlier set order dependent
-s.ind = r <= rs(min(h,numel(rs)));
+s.ind = r <= rh;
 s.fit = mean(r(s.ind));
 s.ind = s.ind & r < tau;
 
@@ -129,33 +132,54 @@ end
 
 % ---------------------------------------------------------------------------------
 
-function [omega,variant] = nearestCopy(mori,c2c,cap)
-% angle of misorientations to the nearest copy g*c*h of the c2c variants, exact below cap: with m
-% turned to the equivalent m*inv(s) nearest the identity, a copy y comes within cap of it only if
-% angle(y,id) <= angle(y,s) + 2 cap for all symmetries s
+function [omega,vote] = nearestCopy(mori,c2c,V,cap)
+% angle of misorientations to the nearest copy g*c*h of the c2c variants, exact below cap, and the
+% vote for p2c, the equivalent of the misorientation next to the variant c times its child variant
 
-S = mori.CS.properGroup.rot; Sq = [S.a(:) S.b(:) S.c(:) S.d(:)];
-M = [mori.a(:) mori.b(:) mori.c(:) mori.d(:)];
-[~,j] = max(abs(M * Sq.'),[],2); m = quaternion(M(:,1),M(:,2),M(:,3),M(:,4)) .* inv(S(j));
-y = quaternion(S(:)) .* reshape(quaternion(c2c),1,[]) .* reshape(quaternion(S),1,1,[]);
-k = repmat(1:length(c2c),length(S),1,length(S));
-Y = [y.a(:) y.b(:) y.c(:) y.d(:)];
-near = acos(min(abs(Y(:,1)),1)) <= acos(min(max(abs(Y * Sq.'),[],2),1)) + cap + 1e-9;
+[m,S] = nearIdentity(mori);
+[y,k,h] = closeCopies(c2c,S,cap);
+Y = S(:) .* reshape(y,1,[]) .* inv(S(:)); W = S(:) .* reshape(S(h) .* V(k),1,[]);
 
-% the nearest copy per variant, in blocks that stay in the cache; of variants equal up to symmetry
-% always the first
-mq = [m.a(:) m.b(:) m.c(:) m.d(:)]; Y = Y(near,:); k = k(near); D = zeros(size(mq,1),length(c2c));
-for b = 1:2000:size(mq,1)
-  r = b:min(b+1999,size(mq,1)); X = abs(mq(r,:) * Y.');
-  for v = 1:length(c2c), D(r,v) = max(X(:,k == v),[],2); end
+% in blocks that stay in the cache
+Y = [Y.a(:) Y.b(:) Y.c(:) Y.d(:)]; M = [m.a(:) m.b(:) m.c(:) m.d(:)].'; d = zeros(length(m),1); i = d;
+for b = 1:500:length(m)
+  r = b:min(b+499,length(m)); [d(r),i(r)] = max(abs(Y * M(:,r)),[],1);
 end
-d = max(D,[],2); [~,variant] = max(D >= d - 1e-12,[],2); omega = 2*acos(min(d,1));
+omega = 2*acos(min(d,1));
+vote = inv(S(mod(i-1,length(S))+1)) .* m .* W(i);
 
 end
 
 % ---------------------------------------------------------------------------------
 
-function p2c = globalSearch(mori,p2c,h,tau,varargin)
+function [m,S] = nearIdentity(mori)
+% the equivalent mori * inv(s) nearest the identity, S the child symmetries
+
+S = quaternion(mori.CS.properGroup.rot); S = S(:); q = quaternion(mori); q = q(:);
+[~,j] = max(abs(dotMat(q,S)),[],2); m = q .* inv(S(j));
+
+end
+
+% ---------------------------------------------------------------------------------
+
+function [y,k,h] = closeCopies(c2c,S,cap)
+% the equivalents y = c2c(k) * inv(S(h)) whose conjugates s*y*inv(s) come within cap of a
+% misorientation nearest the identity: only if angle(y,id) <= angle(y,s) + 2 cap for all s
+
+A = acos(min(abs(dotMat(c2c,S)),1));
+[h,k] = find((A <= min(A,[],2) + cap + 1e-9).'); y = c2c(k) .* inv(S(h));
+
+end
+
+% ---------------------------------------------------------------------------------
+
+function d = dotMat(p,q)
+d = [p.a(:) p.b(:) p.c(:) p.d(:)] * [q.a(:) q.b(:) q.c(:) q.d(:)].';
+end
+
+% ---------------------------------------------------------------------------------
+
+function [p2c,best] = globalSearch(mori,p2c,h,tau,maxIt,varargin)
 % scan the misorientation fundamental zone, then locally fit the best basins
 
 res = get_option(varargin,'searchResolution',4*degree);
@@ -169,24 +193,16 @@ g = reshape(orientation(equispacedSO3Grid(p2c.CS,p2c.SS,'resolution',res)),[],1)
 
 % conjugating the parent group directly avoids a variants call per grid point - the
 % duplicates that variants would remove cannot change a minimum over the variants
-S = p2c.CS.properGroup.rot;
-S = reshape(S(angle(S) > 1e-3*degree),1,[]);
+P = quaternion(p2c.CS.properGroup.rot); P = reshape(P(angle(P) > 1e-3*degree),1,[]);
+q = quaternion(g); c2c = q .* inv(P) .* inv(q);
 
-%vdisp(['  scanning ' int2str(length(g)) ' orientations'],varargin{:});
-
-% grid points in blocks, sized so that the residual matrix stays a few million entries
-fit = zeros(length(g),1);
-block = max(1,round(2e6 / (length(sub)*length(S))));
-for a = 1:block:length(g)
-
-  b = min(a+block-1,length(g));
-  q = reshape(quaternion(g(a:b)),[],1);
-  c2c = orientation(reshape(q .* inv(S) .* inv(q),[],1),p2c.SS,p2c.SS);
-
-  omega = min(reshape(angle_outer(sub,c2c),length(sub),b-a+1,[]),[],3);
-  r = sort(min(1-cos(omega),tau),1);
-  fit(a:b) = mean(r(1:hSub,:),1).';
-
+% distances beyond 10 degree may come out too large, which only moves a poor grid point back
+[m,S] = nearIdentity(sub); M = reshape(inv(S) .* reshape(m,1,[]) .* S,[],1); M = [M.a M.b M.c M.d];
+[y,k] = closeCopies(c2c(:),S,10*degree); k = mod(k-1,length(g))+1; [k,o] = sort(k); y = y(o); Y = [y.a y.b y.c y.d].';
+last = cumsum(accumarray(k,1)); fit = zeros(length(g),1); from = 1;
+for j = 1:length(g)
+  d = max(reshape(max(abs(M * Y(:,from:last(j))),[],2),length(S),[]),[],1); from = last(j) + 1;
+  r = sort(min(2 - 2*min(d,1).^2,tau)); fit(j) = mean(r(1:hSub));
 end
 
 % the best grid basins, separated from each other but not from p2c0, whose basin may
@@ -201,28 +217,24 @@ end
 % always fit from p2c0 too
 seed = [p2c; seed];
 
-% iterating a candidate only has to reach its basin, so it may use a subsample
-opt = [varargin,{'local','silent'}];
-pSub = subSample(mori,3000);
-
 % progress in candidate fits - a fit on all the data takes about as long as three
 pC = progressCounter(length(seed)+6,'caption',' fitting the orientation relationship: ',varargin{:});
 
+% iterating a candidate only has to reach its basin, so it may use a subsample
+pSub = subSample(mori,3000); hLocal = ceil(h/length(mori)*length(pSub));
 fit = zeros(size(seed));
 for j = 1:length(seed)
-  seed(j) = calcParent2Child(pSub,seed(j),opt{:});
-  s = misfit(mori,seed(j),h,tau); fit(j) = s.fit;
+  seed(j) = fitLocal(pSub,seed(j),hLocal,tau,maxIt);
+  fit(j) = misfit(mori,seed(j),h,tau).fit;
   pC.show(j);
 end
 
 % the subsample moves the basins' minima by different amounts, so the two best
 % candidates are refined on all the data before one is chosen
-[~,order] = sort(fit);
-best = inf;
+[~,order] = sort(fit); best.fit = inf;
 for i = 1:min(2,length(order))
-  pj = calcParent2Child(mori,seed(order(i)),opt{:});
-  s = misfit(mori,pj,h,tau);
-  if s.fit < best, best = s.fit; p2c = pj; end
+  [pj,s] = fitLocal(mori,seed(order(i)),h,tau,maxIt);
+  if s.fit < best.fit, best = s; p2c = pj; end
   pC.show(length(seed)+3*i);
 end
 
@@ -241,29 +253,5 @@ if length(mori) <= n, return; end
 
 [~,order] = sort(angle(mori));
 mori = mori(order(unique(round(linspace(1,length(mori),n)))));
-
-end
-
-% ---------------------------------------------------------------------------------
-
-function p = voteMean(mori,p2c,s)
-% chordal mean of the votes mori * p2c * S, one per inlier misorientation
-
-votes = [];
-for iv = 1:length(s.pVariants)
-  sel = s.ind & s.variant == iv;
-  if ~any(sel), continue; end
-  votes = [votes; project2FundamentalRegion(mori(sel),s.c2c(iv)) * s.pVariants(iv)]; %#ok<AGROW>
-end
-
-if isempty(votes), p = []; else, p = mean(votes,'q0',p2c); end
-
-end
-
-% ---------------------------------------------------------------------------------
-
-function report(p2c,fit,varargin)
-
-vdisp(['  ' fillStr(char(p2c,'Euler'),22) xnum2str(acos(1-fit)./degree)],varargin{:})
 
 end

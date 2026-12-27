@@ -5,7 +5,7 @@
 % <TiBetaReconstruction.html Parent Beta Reconstruction> does through the
 % variant graph.
 % Here the parent grains are the minimum of an energy of the child grains,
-% the method of <MaParentGrainReconstruction2.html Reconstruction with Twins>.
+% the method of <MaParentGrainRegion.html Reconstruction by Regions>.
 % Beta titanium is reconstructed without twins, so the first step alone
 % finds the parent grains.
 
@@ -45,27 +45,27 @@ job.p2c = beta2alpha
 
 %% Parent grains as the minimum of an energy
 %
-% <parentGrainReconstructor.calcParentFromEnergy.html
-% |calcParentFromEnergy|> partitions the alpha grains into connected
+% <parentGrainReconstructor.calcParentFromRegionEnergy.html
+% |calcParentFromRegionEnergy|> partitions the alpha grains into connected
 % families and gives each family one beta orientation, its *host*.
 % A child grain fits its host when one of its six candidates lies close
 % to it; the angle between the two is the *misfit* of the child grain.
 % The partition balances two costs.
 % Every child grain pays for its misfit, weighted by its area.
 % Every family pays for the length of its boundary.
-% A misfit below 2 degrees costs nothing, and from 5 degrees on the cost
+% A misfit below 2 degrees costs nothing, and from 7 degrees on the cost
 % stays constant.
 % By default both limits shrink by a factor measured on the map, from how
 % closely the alpha grains fit their beta grains.
 % The orientation of a large beta grain of this map varies by about 2
-% degrees across it, so the option |'scale',1| keeps the limits at 2 and 5
+% degrees across it, so the option |'scale',1| keeps the limits at 2 and 7
 % degrees.
 %
 % Without the option |'twin'| a family holds no twins, so a family here is
 % one beta grain.
 % The same call transforms every alpha grain to a beta orientation.
 
-job.calcParentFromEnergy('region','scale',1)
+job.calcParentFromRegionEnergy('scale',1)
 
 numFamilies = numel(job.familyHost)
 
@@ -150,11 +150,11 @@ hold off
 % <https://doi.org/10.1007/s11263-011-0474-7 Energy-based geometric
 % multi-model fitting>, _International Journal of Computer Vision_ 97
 % (2012), 123-147, gives the PEARL scheme by which
-% |calcParentFromEnergy| minimises the energy.
+% |calcParentFromRegionEnergy| minimises the energy.
 
 %% Next
 %
-% <MaParentGrainReconstruction2.html Reconstruction with Twins> applies the
+% <MaParentGrainRegion.html Reconstruction by Regions> applies the
 % same energy to martensite, where a second step separates every austenite
 % grain into its host and twin domains.
 % <TiBetaReconstruction.html Parent Beta Reconstruction> reconstructs this

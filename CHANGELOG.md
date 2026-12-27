@@ -86,7 +86,7 @@ including 6.1 have one combined list there and no entry here.
   notIndexed pixel now takes a grain when no boundary segment meets its pulled-in unit
   cell, from a neighbour sharing an edge or a corner that no segment separates from it.
   Every segment is tested only against the pixels of the lattice cells it passes
-  (`private/absorbInteriorPixels.m`). 1C_1: 8384 pixels gained, 11926 lost, none
+  (`@EBSD/absorbInteriorPixels.m`). 1C_1: 8384 pixels gained, 11926 lost, none
   changes grain; absorption 24.5 -> 4.2 s, 5-6x on the other maps
 - `calcGrains` calls `calcPolygonsC`, which traces in MATLAB when the mex fails; the
   EBSD and grain2d copies of `calcPolygons` are gone. The fallback took the first loop
@@ -256,10 +256,17 @@ including 6.1 have one combined list there and no entry here.
   1.31 instead of 1.59 degree, 3.8 degree from Kurdjumov-Sachs, and on Taylor et al.'s
   bainite 0.15 instead of 0.87 degree from the measured relationship. The global fit
   takes 1.4 to 1.7 times as long
+- `calcParent2Child` turns every misorientation to its equivalent nearest the identity and
+  compares it, in the global scan as well, only with the conjugates of the forms of the
+  variants near the identity, about 1000 of 13248 copies for cubic phases. The nearest
+  copy gives the vote for the relationship, and a local fit returns its misfit instead of
+  the function calling itself. On 33016 pairs of `mtexdata martensite` 2.4 instead of
+  10.9 s (2 threads) with the same relationship, on 104628 of alphaBetaTitanium 1.6
+  instead of 4.1 s, 0.07 degree away at a misfit of 0.574 instead of 0.579 degree
 
 ### Parent Grain Reconstruction
 
-- `calcParentFromConsensus` transforms the child grains of a `parentGrainReconstructor` in
+- `calcParentFromNeighborEnergy` transforms the child grains of a `parentGrainReconstructor` in
   one call. Every child grain takes one of its variants as parent orientation P_i such
   that E = sum l_ij (1 - exp(-w(P_i,P_j)^2 / sigma^2)) over the common boundaries is
   small, l_ij the boundary length, w the misorientation angle of the two parent
@@ -275,43 +282,49 @@ including 6.1 have one combined list there and no entry here.
   its parent orientation. On `mtexdata martensite` (7173 child grains at 3 degree, OR
   fitted from Kurdjumov-Sachs, 4 threads) it takes 1.9 s and `calcGrains` at 5 degree on
   `calcParentEBSD` gives 197 parent grains without a merge, 208 with the flag `variant`,
-  and 208 in 4.0 s with `'twin',CSL(3,csParent)`. Doc page ConsensusBasedReconstruction
-- `calcParentFromEnergy` and `calcParentFromConsensus` set misindexed parent grains to
-  notIndexed: measured parent grains without a neighbouring parent grain that no
+  and 208 in 4.0 s with `'twin',CSL(3,csParent)`. Doc page MaParentGrainReconstruction
+- `calcParentFromRegionEnergy` and `calcParentFromNeighborEnergy` set misindexed parent
+  grains to notIndexed: measured parent grains without a neighbouring parent grain that no
   neighbouring child grain fits within 5 degree under the OR, directly or as a twin. They
   are notIndexed in `job.grains` and in the parent map of `calcParentEBSD`; `job.revert`
   restores them
-- the flag `pixel` of `calcParentFromConsensus`, with the option `twin`, refines the
-  choice between a parent orientation and its twins pixel by pixel, on the pixel step of
-  `calcParentFromEnergy` (`private/minimizePixels.m`). The grains whose parent
-  orientations agree or are twins of one host form a region; from its largest grain
-  outwards every grain takes its member, the host or one of its twins, and its own host,
-  its parent orientation turned back from its member, so the host follows the parent
-  where it turns within a region. Every pixel then takes a member of the host of its
-  grain by its own misfit, which costs nothing up to 2 degree times the option `scale`
-  (default 1), and a boundary between host and twin is cheap along the trace of the twin
-  plane, through child grains too. `minimizePixels` takes the members and the hosts by
-  child grain, and `calcParentFromEnergy` passes them so. `calcParentEBSD` returns the
-  parent orientation of every pixel and `job.grains` stay as they are; parent grains
-  follow from `calcGrains` on that map, `calcParentGrainsPixel` needs the families of
-  `calcParentFromEnergy`. The step needs EBSD on a square or hexagonal grid. Share of
-  the scored pixels within 5 degree of the true parent with and without the step: 82.5
-  and 81.2 % on five measured parent and child pairs, 91.4 and 90.0 % on 21 in situ
-  frames with retained austenite, 0.2 points lower in the mean on ten maps with the
-  austenite hidden; at `scale` 1.5 and 2 the frames gain 1.6 points and the hidden maps
-  lose 0.5 and 0.7, so the step is an option. On `mtexdata martensite` with the child
-  grains of the doc page (15873 grains, no retained austenite, 4 threads) it adds 9 s to
-  13 s and moves 2.4 % of the pixels between host and twin. A boundary between two grains
-  of a region whose hosts differ by more than the tolerance costs nothing: a region may
-  hold two parents of nearly the same orientation, and their boundary to a third is not
-  a twin boundary
-- the flag `shortest` of `calcParentFromConsensus`, with `pixel`, minimises the length of
-  the twin boundaries, cheap along the trace, among the members within the tolerance that
-  the child grain or a neighbour in its region carries, in place of the misfit. It needs
-  none of the options `scale`, `twinBoundaryCost`, `pixelSupport`, `pixelMisfit`,
-  `pixelRadius` and `pixelRounds`. Share within 5 degree of the true parent on the closed
-  parent map, `pixel` and `shortest`: 82.7 and 82.8 % on the five pairs, 91.0 and 91.3 %
-  on the 21 frames, 93.6 and 93.6 % on six maps with the austenite hidden
+- `calcParentEBSD` gives a notIndexed pixel without a grain that lies inside a merged grain
+  the id, the phase and the mean orientation of this grain, and no fit, as it does for the
+  notIndexed pixels inside a child grain. On `mtexdata martensite` these are 58875 pixels on
+  former boundaries between child grains; 11110 stay blank on the outlines of the parent
+  grains. Without a merge the parent map is unchanged
+- `mergeSimilar` takes the options `minPixel` and `alpha`: child grains that end up in a
+  merged grain of fewer than `minPixel` pixels are removed from the job, their pixels become
+  notIndexed, and the neighbouring grains grow over them by up to `alpha` pixels from each
+  side before they are merged, so a parent grain cut in two by a scratch becomes one grain.
+  Without `minPixel` the merge is unchanged. Doc page MaParentGrainReconstruction
+- `calcTwinPixels`, after either energy with the option `twin`, refines the choice between
+  a parent orientation and its twins pixel by pixel (`private/minimizePixels.m`). After
+  `calcParentFromNeighborEnergy` the grains whose parent orientations agree or are twins
+  of one host form a region; from its largest grain outwards every grain takes its member,
+  the host or one of its twins, and its own host, its parent orientation turned back from
+  its member, so the host follows the parent where it turns within a region. Every pixel
+  then takes a member of the host of its grain by its own misfit, which costs nothing up
+  to 2 degree times the option `scale` (default 1), and a boundary between host and twin
+  is cheap along the trace of the twin plane, through child grains too. `minimizePixels`
+  takes the members and the hosts by child grain. A child grain whose pixels take
+  different members is cut along them: the pieces replace it in `job.grains`,
+  `job.grainsPrior` and `job.ebsdPrior` with new ids, each with one parent orientation, so
+  `calcVariants`, `mergeSimilar` and `calcParentEBSD` agree, and `job.familyId`,
+  `job.familyHost` and `job.grains.twinId` hold the families. `job.revert` does not join
+  the pieces. The outlines of all grains are drawn anew, with the option `alpha` of
+  `calcGrains`. Parent grains follow from `calcGrains` on the parent map, from
+  `calcParentGrainsPixel` or from `mergeSimilar`. The step needs EBSD on a square or
+  hexagonal grid and runs before `mergeSimilar`. Share of the scored pixels
+  within 5 degree of the true parent with and without the step: 82.5 and 81.2 % on five
+  measured parent and child pairs, 91.4 and 90.0 % on 21 in situ frames with retained
+  austenite, 0.2 points lower in the mean on ten maps with the austenite hidden; at
+  `scale` 1.5 and 2 the frames gain 1.6 points and the hidden maps lose 0.5 and 0.7, so
+  the step is a call of its own. On `mtexdata martensite` with the child grains of the doc
+  page (15873 grains, no retained austenite, 4 threads) it adds 9 s to 13 s and moves 2.4
+  % of the pixels between host and twin. A boundary between two grains of a region whose
+  hosts differ by more than the tolerance costs nothing: a region may hold two parents of
+  nearly the same orientation, and their boundary to a third is not a twin boundary
 
 ### Grain Boundaries
 

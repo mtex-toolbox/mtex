@@ -1,9 +1,9 @@
 function job = calcEnergyReliability(job)
-% reliability of the parent grains of calcParentFromEnergy
+% reliability of the parent grains of calcParentFromRegionEnergy
 %
 % For every child grain the probability that its parent orientation is right up to a twin of its
 % family, from a logistic model of three margins of the energies of
-% <parentGrainReconstructor.calcParentFromEnergy.html calcParentFromEnergy>, fitted on simulated maps:
+% <parentGrainReconstructor.calcParentFromRegionEnergy.html calcParentFromRegionEnergy>, fitted on simulated maps:
 %
 %  moveMargin     - rise of E1 when the child grain alone moves to its best neighbouring family, at
 %                   most lambda times its boundary inside its family less its fidelity
@@ -20,7 +20,7 @@ function job = calcEnergyReliability(job)
 % probability.
 %
 % Syntax
-%   job.calcParentFromEnergy('region','twin',CSL(3,job.csParent))
+%   job.calcParentFromRegionEnergy('twin',CSL(3,job.csParent))
 %   job.calcEnergyReliability
 %   childGrains = job.grainsPrior(~isnan(job.grainsPrior.familyProbability));
 %   plot(childGrains,childGrains.familyProbability)
@@ -34,11 +34,12 @@ function job = calcEnergyReliability(job)
 %  job.grainsPrior.moveMargin, boundaryMargin, domainMargin - as above
 %
 % See also
-% parentGrainReconstructor.calcParentFromEnergy
+% parentGrainReconstructor.calcParentFromRegionEnergy
 %
 
 S = job.familyModel;
-assert(~isempty(S),'You need to compute the families in this session first, see calcParentFromEnergy!');
+assert(isstruct(S) && isfield(S,'k'), ...
+  'calcEnergyReliability has to run after calcParentFromRegionEnergy, before calcTwinPixels.');
 mg = S.model.margins(S.z,S.H,S.member,S.k);
 
 % the margins as sign(x) log(1 + |x|), standardised, in the logistic model
@@ -51,7 +52,7 @@ p = 1 ./ (1 + exp(-(b(1) + ((x - mu) ./ sd) * b(2:end).')));
 
 v = {p,double(mg.possibleTwin),mg.move,mg.boundary,mg.domain};
 names = {'familyProbability','possibleTwin','moveMargin','boundaryMargin','domainMargin'};
-ind = job.grainsPrior.id2ind(S.id);
+ind = job.grainsPrior.id2ind(S.model.id);
 for n = 1:numel(names)
   y = nan(length(job.grainsPrior),1); y(ind) = v{n}; job.grainsPrior.prop.(names{n}) = y;
 end

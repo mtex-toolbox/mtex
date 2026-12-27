@@ -127,8 +127,8 @@
 %
 % *Parent grains from the agreement of neighbours*
 %
-% <parentGrainReconstructor.calcParentFromConsensus.html
-% |calcParentFromConsensus|> transforms all child grains in one step. Every
+% <parentGrainReconstructor.calcParentFromNeighborEnergy.html
+% |calcParentFromNeighborEnergy|> transforms all child grains in one step. Every
 % child grain takes the parent orientation on which it agrees with most of
 % its neighbours, and the parent orientation may turn slowly within a parent
 % grain. Annealing twins of the parent are kept apart with the option
@@ -136,18 +136,19 @@
 % variants, as <parentGrainReconstructor.calcParentFromVote.html
 % |calcParentFromVote|> does:
 %
-%   job.calcParentFromConsensus('twin',CSL(3,job.csParent))
+%   job.calcParentFromNeighborEnergy('twin',CSL(3,job.csParent))
 %
-% With the flag |pixel| every pixel chooses between the parent orientation
-% of its grain and the twins of that orientation, so a twin boundary can
-% run straight through child grains.
+% <parentGrainReconstructor.calcTwinPixels.html |calcTwinPixels|> then lets
+% every pixel choose between the parent orientation of its grain and the
+% twins of that orientation, so a twin boundary can run straight through
+% child grains. A child grain with pixels on both sides is cut there.
 % <parentGrainReconstructor.calcParentEBSD.html |calcParentEBSD|> returns
 % the parent orientation of every pixel:
 %
-%   job.calcParentFromConsensus('twin',CSL(3,job.csParent),'pixel')
+%   job.calcTwinPixels
 %   parentEBSD = job.calcParentEBSD
 %
-% <ConsensusBasedReconstruction.html Consensus Based Reconstruction>
+% <MaParentGrainReconstruction.html Parent Austenite Reconstruction>
 % explains the method on a martensite map.
 %
 % *Importing instrument data*

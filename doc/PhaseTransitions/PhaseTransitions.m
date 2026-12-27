@@ -97,21 +97,24 @@ plotPDF(oriChild,Miller(0,0,1,csChild),...
 % assigns variant, packet, and Bain group IDs.
 %
 % Two complete reconstructions follow.
-% <TiBetaReconstruction.html Parent Beta Phase Reconstruction> treats titanium,
-% and <MaParentGrainReconstruction.html Parent Austenite Reconstruction> treats
-% steel.
+% <MaParentGrainReconstruction.html Parent Austenite Reconstruction> treats
+% steel with the neighbour energy, the method to start with.
+% <TiBetaReconstruction.html Parent Beta Phase Reconstruction> treats titanium.
 % Start with the material system closest to your own.
 %
 % <TransformationTexture.html Transformation Texture> asks the forward
 % question: given a parent texture and an OR, what child texture results?
 %
 % The remaining pages expose the reconstruction algorithms.
-% <GrainGraphBasedReconstruction.html Grain Graph Based Reconstruction> uses
-% grain-to-grain compatibility.
+% <MaParentGrainReconstructionAdvanced.html Advanced Reconstruction> discusses
+% the options of the neighbour energy, annealing twins among them.
+% <MaParentGrainRegion.html Reconstruction by Regions> fits one orientation to
+% every parent grain and separates its twins pixel by pixel.
+% <MaParentGrainVariant.html Reconstruction by the Variant Graph> clusters the
+% candidate parent orientations of the child grains.
 % <TriplePointBasedReconstruction.html Triple Point Based Reconstruction> uses
 % the stronger constraint where three grains meet.
-% <LowLevelParentGrainReconstruction.html Low Level Reconstruction> and
-% <MaParentGrainReconstructionAdvanced.html Low Level Reconstruction 2> show the
+% <LowLevelParentGrainReconstruction.html Low Level Reconstruction> shows the
 % individual steps for cases the automatic workflow handles poorly.
 %
 % The chapter ends with <OrientationRelationshipFit.html Fitting the
