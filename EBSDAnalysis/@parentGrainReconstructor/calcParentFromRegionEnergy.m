@@ -124,7 +124,7 @@ pC.show(1000);
 % host and twins, the member holding the most area becomes the host
 [member,S2] = minimizeTwins(model,z,H,k); isChild = job.isChild; nC = model.nChild;
 node = job.grains.id2ind(model.id);
-familyModel = struct('model',model,'z',z,'member',member,'k',k,'S2',S2);
+familyModel = struct('model',model,'z',z,'H',H,'member',member,'k',k,'S2',S2);
 
 % orientations and twin ids of the members relative to the largest member
 members = H(:) .* model.members;
