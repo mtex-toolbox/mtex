@@ -136,8 +136,8 @@ margin = d/20;
 t = V(E(:,2),1:2) - V(E(:,1),1:2);
 K = 4 - (median(pd ./ vecnorm(t,2,2)) > 1.5);
 [id,i] = unique(E(:));
-phi = atan2(t(:,2),t(:,1)) + [0 pi];
-h = repmat(vecnorm(t,2,2)/2 - margin,1,2);
+phi = reshape(atan2(t(:,2),t(:,1)) + [0 pi],[],1);
+h = repmat(vecnorm(t,2,2)/2 - margin,2,1);
 
 % a junction without one stays within half a step
 j = setdiff(find(vDegree > 2 & ~ignore),id);
