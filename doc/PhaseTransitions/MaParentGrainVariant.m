@@ -1,135 +1,117 @@
 %% Parent Grain Reconstruction by the Variant Graph
 %
-% This page reconstructs prior austenite grains from a martensite EBSD map
-% through the variant graph.
 % <MaParentGrainReconstruction.html Martensite Parent Grain Reconstruction>
-% chooses the parent orientations of all child grains in one call, from the
-% agreement of neighbouring grains.
-% The variant graph instead scores the candidate parent orientations of
-% every child grain by how well they fit the candidates of its neighbours.
-% The worked sequence has four stages: choose parent variants for the
-% confident child grains, reconsider the uncertain ones, merge compatible
-% grains, and transfer the result back to the pixel map.
+% chooses the parent orientations of all child grains in one call.
+% The *variant graph* makes the same choice in separate steps, by votes.
+% Every child grain first gets a list of possible parent orientations with
+% probabilities, and becomes a parent grain only where the list is clear.
+%
+% The reconstruction has four steps:
+%
+% # score the possible parent orientations of every child grain,
+% # transform the child grains with a clear result,
+% # let the parent grains found so far vote on all grains,
+% # merge the grains that share a parent orientation and remove the noise.
 
 plottingConvention.default('y↑→x');
 mtexdata martensite
 
-%% Segment the measured martensite and fit the OR
+%% Set up the job and fit the OR
 %
 % The child grains and the fitted orientation relationship (OR) are those of
 % <MaParentGrainReconstruction.html Martensite Parent Grain Reconstruction>.
 
 [grains,ebsd] = calcGrains(ebsd,'angle',3*degree,...
   'minPixel',2,'alpha',12,'closeInnerBoundary');
+grains = smoothBoundary(grains);
 
 job = parentGrainReconstructor(ebsd,grains);
 job.p2c = orientation.KurdjumovSachs(job.csParent,job.csChild);
 job.calcParent2Child
 
-%% Map the boundary misfit
-%
-% <parentGrainReconstructor.calcGBFit.html |calcGBFit|> returns the misfit
-% of every pair of neighbouring child grains to the OR.
-% <grainBoundary.selectByGrainId.html |selectByGrainId|> selects all boundary
-% segments belonging to those pairs.
-
-[fit,c2cPairs] = job.calcGBFit;
-[gB,pairId] = job.grains.boundary.selectByGrainId(c2cPairs);
-
-plot(ebsd('Iron bcc'),'ipfz','figSize','large','faceAlpha',0.5)
-hold on
-plot(gB,'edgeAlpha',(fit(pairId)./degree-2.5)./2,...
-  'lineWidth',2)
-hold off
-
-%%
-% Transparency converts the angular fit to a boundary diagnostic.
-% Opaque segments have larger misfit, while faint segments better match the
-% fitted OR. Spatial clusters of opaque segments deserve scrutiny before the
-% reconstruction parameters are relaxed.
-
 %% Build the variant graph
 %
-% A *variant* is one crystallographically equivalent child orientation
-% predicted from a single parent orientation through the known OR.
-% A *variant graph* has one node per child-grain and candidate-variant pair.
-% Edges connect compatible candidates belonging to neighbouring grains.
+% A child orientation may stem from 24 parent orientations through the OR,
+% its *candidates*.
+% The variant graph has one node for every candidate of every child grain.
+% An edge connects two candidates of neighbouring grains that are close to
+% each other, so that both grains may come from the same parent grain.
 %
 % <parentGrainReconstructor.calcVariantGraph.html |calcVariantGraph|>
-% converts angular misfit into an edge weight.
-% The |threshold| is the misfit whose weight is one half.
-% The |tolerance| controls the width of the transition from high to low
-% weight.
+% computes the weight of an edge from the angle between the two candidates.
+% At the |threshold| the weight is one half.
+% The |tolerance| is the width of the transition from one to zero.
 
 job.calcVariantGraph('threshold',3.5*degree,...
   'tolerance',3.5*degree)
 
 %%
-% Large maps can reduce the first graph by grouping similarly oriented
-% variants, then separate them in a second pass:
+% The graph of a large map can be computed in two passes.
+% The first pass, with the option |'mergeSimilar'|, treats similar
+% candidates as one, and the second separates them:
 %
 %   job.calcVariantGraph('threshold',2.5*degree,...
 %     'tolerance',2.5*degree,'mergeSimilar')
 %   job.clusterVariantGraph
 %   job.calcVariantGraph('threshold',2.5*degree,...
 %     'tolerance',2.5*degree)
-%
-% This two-pass route trades variant resolution in the first graph for lower
-% cost. The present map is small enough to retain every variant immediately.
 
-%% Cluster candidate variants
+%% Score the candidates
 %
 % <parentGrainReconstructor.clusterVariantGraph.html
-% |clusterVariantGraph|> propagates compatibility through the graph.
-% The |includeSimilar| option lets candidates within 5 degrees share support.
+% |clusterVariantGraph|> passes the support of a candidate on along the
+% edges.
+% Candidates that agree with many grains around them gain probability, the
+% others lose it.
+% With the option |'includeSimilar'| candidates within 5 degrees of each
+% other share their support.
 
 job.clusterVariantGraph('includeSimilar')
 
 %%
-% The result is the table |job.votes|.
-% Row |i| of |job.votes.prob| ranks the candidate probabilities for grain |i|.
-% The matching entries in |job.votes.parentId| identify those candidates.
-% The first column is the best-supported candidate.
+% The result is the table |job.votes| with one row for every child grain.
+% |job.votes.prob| lists the probabilities of the candidates, the largest
+% first, and |job.votes.parentId| tells which candidates they belong to.
+% The map shows the probability of the best candidate.
 
-plot(job.grains,job.votes.prob(:,1),'figSize','large')
-mtexColorbar
+plot(job.grains,job.votes.prob(:,1),'noBoundary','figSize','large')
+mtexColorbar('title','probability of the best candidate')
 
 %%
-% Large uniform values mark grains with a clear parent assignment.
-% Values near 0.5 indicate at least two similarly plausible parents.
-% Such ambiguity often occurs when the candidates are related by twinning.
+% For most child grains a single candidate holds almost all of the
+% probability.
+% A value near 0.5 marks a child grain with two equally good candidates.
+% Often these are a parent grain and its annealing twin, which share the
+% martensite that formed on the twin plane.
 
-%% Transform the confident child grains
+%% Transform the clear child grains
 %
-% *Transform* is the first parent grain reconstruction step.
-% Each selected child grain receives one candidate parent orientation and
-% changes from the child phase to the parent phase.
-% Here only best candidates with probability above 0.5 are accepted.
+% <parentGrainReconstructor.calcParentFromVote.html |calcParentFromVote|>
+% gives a child grain the parent orientation of its best candidate and
+% changes its phase to austenite.
+% With the option |'minProb'| it does so only for probabilities above 0.5.
 
 job.calcParentFromVote('minProb',0.5)
 
 plot(job.parentGrains,'ipfz','figSize','large')
 
 %%
-% The map contains transformed parent fragments rather than final parent
-% grain footprints. The strict vote transforms 15,797 child grains,
-% leaving 75 child grains that occupy 0.6% of the indexed area.
-% A manual alternative is
-% <parentGrainReconstructor.selectInteractive.html |selectInteractive|>:
+% Neighbours from one parent grain have almost the same colour, but they are
+% still separate grains.
+% The white gaps are the child grains without a clear result.
 %
-%   job.selectInteractive
-%
-% It lets a reader click a grain and choose among its candidate parents.
-% It is not executed here because a published page must run without clicks.
+% <parentGrainReconstructor.selectInteractive.html |selectInteractive|>
+% decides such grains by hand: a click on a grain lists its candidates.
 
-%% Reconsider uncertain grains from their neighbours
+%% Let the parent grains vote
 %
-% A second variant-graph pass with relaxed probabilities is one route.
-% Here <parentGrainReconstructor.calcGBVotes.html |calcGBVotes|> instead asks
-% the already reconstructed neighbours to vote for potential parents.
-% |reconsiderAll| also permits an earlier assignment to be replaced.
-% Grains switch to their best fitting parent in rounds of non-neighbouring
-% grains, until no grain can shorten the boundary to disagreeing neighbours.
+% Now most child grains have neighbours with a parent orientation.
+% <parentGrainReconstructor.calcGBVotes.html |calcGBVotes|> with the option
+% |'p2c'| lets these neighbours vote.
+% With |'reconsiderAll'| the grains that already have a parent orientation
+% are voted on as well.
+% A grain changes its parent orientation if this shortens the boundary to
+% neighbours that disagree.
 
 job.calcGBVotes('p2c','reconsiderAll','threshold',4*degree,...
   'tolerance',1.5*degree)
@@ -139,132 +121,110 @@ job.calcParentFromVote
 plot(job.parentGrains,'ipfz','figSize','large')
 
 %%
-% The new parent fragments fill much of the space left by the strict vote.
-% It leaves 42 child grains, occupying 0.054% of the indexed area.
+% The gaps are filled, and single grains of a different colour inside a
+% parent grain have taken the colour of their neighbours.
 
-%% Merge compatible parent fragments
+%% Merge the parent grains
 %
-% *Merge* is the second parent grain reconstruction step.
-% Neighbouring transformed grains with compatible parent orientations are
-% combined into one parent-grain footprint.
-% <parentGrainReconstructor.mergeSimilar.html |mergeSimilar|> combines
-% neighbours whose parent orientations differ by less than the |threshold|.
+% <parentGrainReconstructor.mergeSimilar.html |mergeSimilar|> merges
+% neighbouring grains whose parent orientations differ by less than the
+% |threshold|.
+% Every parent orientation comes from a single child grain here, so the
+% parent orientations within one parent grain scatter by a few degrees.
+% A threshold below this scatter leaves parent grains in pieces.
+% With a large threshold small grains link different parent grains.
 %
-% The threshold balances two errors.
-% Small fragments can link two parent grains in several steps, so at 7.5
-% degrees parent grains merge that differ by more than 9 degrees.
-% The parent orientations of the fragments of one parent grain scatter as
-% well, so at 3 degrees many small fragments stay separate.
+% Badly measured child grains end up as tiny parent grains or stay child
+% grains.
+% Many of them line up along a scratch in the lower left corner.
+% The option |'minPixel'| removes grains of fewer than 25 pixels.
+% The parent grains around them grow over their pixels, by at most |'alpha'|
+% pixels from each side.
 
-job.mergeSimilar('threshold',4*degree);
-job.grains = smoothBoundary(job.grains);
-
-plot(job.parentGrains,'ipfz','figSize','large')
+job.mergeSimilar('threshold',4*degree,'minPixel',25,'alpha',12);
 
 %%
-% The similarly coloured fragments have coalesced into larger parent grains.
-% Small enclosed child grains still interrupt some of those footprints.
+% <grain2d.reduceBoundary.html |reduceBoundary|> and
+% <grain2d.smoothBoundary.html |smoothBoundary|> smooth the outlines, which
+% still follow the single pixels.
 
-%% Merge small inclusions
-%
-% An inclusion is a grain entirely enclosed by another grain.
-% Some poorly indexed child grains remain as inclusions because no parent
-% orientation could be assigned confidently.
-% <parentGrainReconstructor.mergeInclusions.html |mergeInclusions|> merges
-% inclusions of at most 50 pixels into the surrounding parent grain.
+parentGrains = smoothBoundary(reduceBoundary(job.parentGrains,3));
 
-job.mergeInclusions('maxSize',50);
-
-plot(job.parentGrains,'ipfz','figSize','large')
-
-%%
-% The large parent-grain shapes remain, while small enclosed fragments no
-% longer break them up. This operation changes topology rather than choosing
-% another parent variant.
-
-%% Trace a parent back to its children
-%
-% |job.grainsPrior| preserves the grains before reconstruction.
-% For every input grain, |job.mergeId| stores the ID of its current parent.
-% Combining them selects all children of one parent grain, here the one at
-% the position (100,80).
-
-grainSelected = job.parentGrains(job.parentGrains.findByLocation([100,80]));
-childGrains = job.grainsPrior(job.mergeId == grainSelected.id);
-
-plot(childGrains,'ipfz','figSize','large')
+plot(parentGrains,'ipfz','figSize','large','micronbar','off')
 hold on
-plot(grainSelected.boundary,'lineWidth',2)
+plot(parentGrains.boundary,'lineWidth',3)
 hold off
 
 %%
-% The child-grain mosaic exactly fills the selected parent outline.
-% The grain is looked up by location because its ID depends on the
-% details of the reconstruction.
+% Every austenite grain is one grain now, also across the scratch.
+% The boundaries of the twin lamellae remain uneven, since they follow the
+% outlines of the child grains.
 
-%% Reconstruct the parent EBSD map
+%% Trace a parent back to its children
 %
-% The reconstruction so far used grain means.
-% <parentGrainReconstructor.calcParentEBSD.html |calcParentEBSD|> assigns a
-% parent orientation to each transformed pixel in the original EBSD map.
+% |job.grainsPrior| holds the child grains, and |job.mergeId| the id of the
+% parent grain of each of them.
+% Together they give all child grains of one parent grain, here of the one
+% at the position (100,80).
 
-parentEBSD = job.calcParentEBSD;
+grainSelected = parentGrains(parentGrains.findByLocation([100,80]));
+childGrains = job.grainsPrior(job.mergeId == grainSelected.id);
 
-plot(parentEBSD('Iron fcc'),'ipfz','figSize','large')
+plot(smoothBoundary(childGrains),'ipfz','figSize','large')
+hold on
+plot(grainSelected.boundary,'lineWidth',3)
+hold off
 
 %%
-% The reconstructed pixel colours follow the parent-grain partition.
-% Remaining blank pixels were not assigned a parent orientation.
-% <MaParentGrainReconstruction.html Martensite Parent Grain Reconstruction>
-% goes on from such a map: it classifies the variants and packets and checks
-% the fit of every pixel.
+% The child grains form blocks of parallel laths, and only a few colours
+% repeat within the grain.
+% Each colour belongs to one or a few of the 24 variants that a single
+% parent orientation can produce.
 
 %% Comparison with the neighbour energy
 %
-% The following lines reconstruct the same child grains with the same OR
-% by <parentGrainReconstructor.calcParentFromNeighborEnergy.html
-% |calcParentFromNeighborEnergy|>, and merge its parent grains at 2.5
-% degrees.
+% <parentGrainReconstructor.calcParentFromNeighborEnergy.html
+% |calcParentFromNeighborEnergy|> reconstructs the same child grains with
+% the same OR in one call.
+% Its parent orientations scatter less, so a smaller merge threshold
+% suffices.
 
 jobN = parentGrainReconstructor(ebsd,grains,job.p2c);
 jobN.calcParentFromNeighborEnergy;
-jobN.mergeSimilar('threshold',2.5*degree);
-neighborEBSD = jobN.calcParentEBSD;
+jobN.mergeSimilar('threshold',2.5*degree,'minPixel',25,'alpha',12);
+
+%%
+% The quality of both results is measured by the fit of the pixels, the
+% angle between a measured orientation and the nearest variant of its parent
+% orientation.
+% The first number of each pair belongs to the variant graph.
 
 numParentGrains = [length(job.parentGrains) length(jobN.parentGrains)]
+
+parentEBSD = job.calcParentEBSD; neighborEBSD = jobN.calcParentEBSD;
 medianFit = [median(parentEBSD.fit(:),'omitnan') ...
   median(neighborEBSD.fit(:),'omitnan')] ./ degree
 
 %%
-% The first entry of each line belongs to the variant graph, the second to
-% the neighbour energy.
-% |medianFit| is the median angle between the misorientation from the
-% parent orientation of a pixel to its child orientation and the nearest
-% variant of the OR.
+
+neighborGrains = smoothBoundary(reduceBoundary(jobN.parentGrains,3));
 
 newMtexFigure('layout',[1 2],'figSize','huge');
-plot(parentEBSD('Iron fcc'),parentEBSD('Iron fcc').orientations)
-hold on
-plot(job.parentGrains.boundary,'lineWidth',1.5)
-hold off
+plot(parentGrains,'ipfz','micronbar','off')
 mtexTitle('variant graph')
 
 nextAxis
-plot(neighborEBSD('Iron fcc'),neighborEBSD('Iron fcc').orientations)
-hold on
-plot(jobN.parentGrains.boundary,'lineWidth',1.5)
-hold off
+plot(neighborGrains,'ipfz','micronbar','off')
 mtexTitle('neighbour energy')
 
 %%
-% Both routes find the same large parent grains.
-% The variant graph ends with 364 parent grains, the neighbour energy with
-% 310, both with a median fit of 1.7 degrees.
-% The maps differ in thin lamellae and in small grains along the parent
-% grain boundaries.
-% The neighbour energy needs no thresholds on probabilities.
-% Its parent orientations scatter less within a parent grain, so the merge
-% needs a smaller threshold.
+% Both methods find the same large parent grains and fit the pixels equally
+% well.
+% They differ in thin twin lamellae and in small grains between the large
+% ones.
+% The neighbour energy needs no thresholds on votes.
+% <MaParentGrainReconstruction.html Martensite Parent Grain Reconstruction>
+% also shows how it separates the twin lamellae pixel by pixel.
 
 %% References
 %
