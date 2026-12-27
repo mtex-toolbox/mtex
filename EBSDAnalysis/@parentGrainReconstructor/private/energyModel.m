@@ -79,9 +79,9 @@ V = gB.V; V = complex(V.x,V.y); V = V(keep,:);
 c = mean(V,2); d = V(:,1) - V(:,2); w = abs(d);
 len = accumarray(ic,w);
 S = @(v) accumarray(ic,w.*v) ./ len;
-model.len = len ./ job.ebsdPrior.dPos;
+[~,~,dxy] = job.ebsdPrior.latticeBasis; model.len = len ./ dxy;
 model.dir = mod(angle(S(c.^2 + d.^2/12) - S(c).^2)/2,pi);
-c = [job.grains(isChild).centroid; job.grains(isRet).centroid]; model.cen = [c.x c.y] ./ job.ebsdPrior.dPos;
+c = [job.grains(isChild).centroid; job.grains(isRet).centroid]; model.cen = [c.x c.y] ./ dxy;
 
 % the host and its twins
 model.members = twinMembers(get_option(varargin,'twin',[]),job.csParent);

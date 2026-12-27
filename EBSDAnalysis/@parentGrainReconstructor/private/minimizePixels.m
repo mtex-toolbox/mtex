@@ -239,13 +239,13 @@ end
 
 
 function [ax,sz,B,t0] = latticeGrid(eg)
-% the cells of the grid on an array of their lattice coordinates, and the lattice basis in units of
-% dPos turned by -t0, so that its first vector runs along the first axis
+% the cells of the grid on an array of their lattice coordinates, and the lattice basis in steps of
+% the map turned by -t0, so that its first vector runs along the first axis
 
 [r,c] = ind2sub(size(eg),(1:length(eg)).');
 if isa(eg,'EBSDhex'), [lx,~,lz] = eg.hex2cube(r,c); else, lx = c - 1; lz = r - 1; end
 X = [lx lz ones(size(lx))] \ [eg.pos.x(:) eg.pos.y(:)];
-B = round(X(1:2,:) / eg.dPos * 1e9) / 1e9; t0 = atan2(B(1,2),B(1,1));
+[~,~,dxy] = eg.latticeBasis; B = round(X(1:2,:) / dxy * 1e9) / 1e9; t0 = atan2(B(1,2),B(1,1));
 B = round(B * [cos(t0) -sin(t0); sin(t0) cos(t0)] * 1e9) / 1e9;
 lx = lx - min(lx) + 1; lz = lz - min(lz) + 1;
 sz = [max(lz) max(lx)]; ax = sub2ind(sz,lz,lx);
