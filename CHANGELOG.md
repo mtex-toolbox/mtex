@@ -256,6 +256,13 @@ including 6.1 have one combined list there and no entry here.
   1.31 instead of 1.59 degree, 3.8 degree from Kurdjumov-Sachs, and on Taylor et al.'s
   bainite 0.15 instead of 0.87 degree from the measured relationship. The global fit
   takes 1.4 to 1.7 times as long
+- `calcParent2Child` turns every misorientation to its equivalent nearest the identity and
+  compares it, in the global scan as well, only with the conjugates of the forms of the
+  variants near the identity, about 1000 of 13248 copies for cubic phases. The nearest
+  copy gives the vote for the relationship, and a local fit returns its misfit instead of
+  the function calling itself. On 33016 pairs of `mtexdata martensite` 2.4 instead of
+  10.9 s (2 threads) with the same relationship, on 104628 of alphaBetaTitanium 1.6
+  instead of 4.1 s, 0.07 degree away at a misfit of 0.574 instead of 0.579 degree
 
 ### Parent Grain Reconstruction
 
