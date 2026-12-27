@@ -107,7 +107,7 @@ dir = mod(angle(mom(mid.^2 + d.^2/12) - mom(mid).^2)/2,pi);
 L = accumarray(pairs(:),[len; len],[n 1]); L(L == 0) = 1;
 
 % the twins s t inv(s) of the parent distinct up to its symmetry, and their axes
-R = quaternion(job.csParent.properGroup.rot); T = zeros(4,0);
+R = quaternion(job.csParent.properGroup.rot); T = zeros(4,0); ax = zeros(3,0);
 t = get_option(varargin,'twin',[]);
 if ~isempty(t)
   t = R(:) .* reshape(quaternion(t),1,[]) .* inv(R(:)); t = t(:);
@@ -119,27 +119,11 @@ twinWeight = get_option(varargin,'twinWeight',0.25); traceTol = get_option(varar
 
 % agreement exp(-w^2/sigma^2) of every two candidates of neighbouring grains, kept within 3 sigma
 S = [R.a(:) R.b(:) R.c(:) R.d(:)].';
-I = {}; J = {}; K = {};
-for b = 1:500:size(pairs,1)
-  r = b:min(b+499,size(pairs,1)); nr = numel(r);
-  [k,X,sx] = closeCandidates(Q(:,:,pairs(r,1)),Q(:,:,pairs(r,2)),S,T,cos(1.5*sigma));
-  [u,v,e] = ind2sub([nv nv nr],k{1});
-  I{end+1} = pairs(r(e),1) + n*(u-1); J{end+1} = pairs(r(e),2) + n*(v-1); %#ok<AGROW>
-  K{end+1} = len(r(e)) .* exp(-(2*acos(min(X{1},1))/sigma).^2); %#ok<AGROW>
-  % a candidate and the twin of another agree where the boundary runs along the trace of the twin
-  % plane and the plane is inclined by 25 degree or more to the section
-  for m = 1:size(T,2)
-    [u,v,e] = ind2sub([nv nv nr],k{m+1});
-    % the normal of the twin plane, the mean of what the two candidates give
-    nrm = turnVector(Q(:,sub2ind([nv n],u,pairs(r(e),1))),ax(:,m));
-    n2 = turnVector(hamilton(Q(:,sub2ind([nv n],v,pairs(r(e),2))),S(:,sx{m+1})),ax(:,m));
-    nrm = (nrm + sign(sum(nrm .* n2,1)) .* n2).' / 2;
-    on = abs(mod(atan2(nrm(:,1),-nrm(:,2)) - dir(r(e)) + pi/2,pi) - pi/2) <= traceTol & hypot(nrm(:,1),nrm(:,2)) >= sin(25*degree);
-    I{end+1} = pairs(r(e(on)),1) + n*(u(on)-1); J{end+1} = pairs(r(e(on)),2) + n*(v(on)-1); %#ok<AGROW>
-    K{end+1} = twinWeight * len(r(e(on))) .* exp(-(2*acos(min(X{m+1}(on),1))/sigma).^2); %#ok<AGROW>
-  end
+if exist('agreementC','file') == 3
+  [I,J,K] = agreementC(Q,pairs,len,dir,S,T,ax,sigma,twinWeight,traceTol);
+else
+  [I,J,K] = agreementOf(Q,pairs,len,dir,S,T,ax,sigma,twinWeight,traceTol);
 end
-I = vertcat(I{:}); J = vertcat(J{:}); K = vertcat(K{:});
 A = sparse([I;J],[J;I],[K;K],n*nv,n*nv);
 
 % mean field annealing from equal weights, the support through chains of agreeing candidates
@@ -230,20 +214,38 @@ end
 
 end
 
+function [I,J,K] = agreementOf(Q,pairs,len,dir,S,T,ax,sigma,twinWeight,traceTol)
+% the agreement K of candidate u of grain i with candidate v of grain j, I = i + n (u-1) and
+% J = j + n (v-1), without agreementC
+
+[~,nv,n] = size(Q); I = {}; J = {}; K = {};
+for b = 1:500:size(pairs,1)
+  r = b:min(b+499,size(pairs,1)); nr = numel(r);
+  [k,X,sx] = closeCandidates(Q(:,:,pairs(r,1)),Q(:,:,pairs(r,2)),S,T,cos(1.5*sigma));
+  [u,v,e] = ind2sub([nv nv nr],k{1});
+  I{end+1} = pairs(r(e),1) + n*(u-1); J{end+1} = pairs(r(e),2) + n*(v-1); %#ok<AGROW>
+  K{end+1} = len(r(e)) .* exp(-(2*acos(min(X{1},1))/sigma).^2); %#ok<AGROW>
+  % a candidate and the twin of another agree where the boundary runs along the trace of the twin
+  % plane and the plane is inclined by 25 degree or more to the section
+  for m = 1:size(T,2)
+    [u,v,e] = ind2sub([nv nv nr],k{m+1});
+    % the normal of the twin plane, the mean of what the two candidates give
+    nrm = turnVector(Q(:,sub2ind([nv n],u,pairs(r(e),1))),ax(:,m));
+    n2 = turnVector(hamilton(Q(:,sub2ind([nv n],v,pairs(r(e),2))),S(:,sx{m+1})),ax(:,m));
+    nrm = (nrm + sign(sum(nrm .* n2,1)) .* n2).' / 2;
+    on = abs(mod(atan2(nrm(:,1),-nrm(:,2)) - dir(r(e)) + pi/2,pi) - pi/2) <= traceTol & hypot(nrm(:,1),nrm(:,2)) >= sin(25*degree);
+    I{end+1} = pairs(r(e(on)),1) + n*(u(on)-1); J{end+1} = pairs(r(e(on)),2) + n*(v(on)-1); %#ok<AGROW>
+    K{end+1} = twinWeight * len(r(e(on))) .* exp(-(2*acos(min(X{m+1}(on),1))/sigma).^2); %#ok<AGROW>
+  end
+end
+I = vertcat(I{:}); J = vertcat(J{:}); K = vertcat(K{:});
+
+end
+
 function [k,X,sx] = closeCandidates(P1,P2,S,T,c)
 % the candidates u of the first and v of the second grain of the pairs e, k = sub2ind([nv nv nr],u,v,e),
 % where X, the largest |cos| of half the angle between P1(:,u,e) t and P2(:,v,e) s over the symmetries s,
 % exceeds c, and the first such s; one cell without twin, then one per twin t
-
-% closeCandidatesC where it gives what pagemtimes gives on this machine, tested once per page size
-persistent same
-key = sprintf('s%d_%d',size(P1,2),size(S,2)); if isempty(same), same = struct; end
-if ~isfield(same,key) && exist('closeCandidatesC','file') == 3
-  r = 1:min(20,size(P1,3)); same.(key) = false;
-  [k,X,sx] = closeCandidates(P1(:,:,r),P2(:,:,r),S,T,-1); [k2,X2,s2] = closeCandidatesC(P1(:,:,r),P2(:,:,r),S,T,-1);
-  same.(key) = isequal({k,X,sx},{k2,X2,s2});
-end
-if isfield(same,key) && same.(key), [k,X,sx] = closeCandidatesC(P1,P2,S,T,c); return; end
 
 nv = size(P1,2); nr = size(P1,3); ns = size(S,2); k = cell(1,size(T,2)+1); X = k; sx = k;
 % the candidates of the second grain times every symmetry, 4 x nv*ns x nr

@@ -75,12 +75,13 @@ id = zeros(sz); id(P) = 1:np;
 rot = eg.rotations(src(P)); ok = ~isnan(rot.a) & cp <= model.nChild;
 u0 = S.U(cp,:) ./ a(cp);
 if any(ok)
-  o = orientation(rot(ok),job.csChild); r = cp(ok); Pk = P(ok); d = zeros(numel(r),nm);
-  for b = 1:2000:numel(r)
-    x = b:min(b+1999,numel(r));
-    childInv = inv(o(x));
-    for m = 1:nm
-      d(x,m) = angle(childInv .* S.Q(r(x),m),model.p2c);
+  childInv = inv(quaternion(rot(ok))); r = cp(ok); Pk = P(ok); d = zeros(numel(r),nm);
+  p2c = quaternion(symmetrise(model.p2c)); p2c = [p2c.a(:) p2c.b(:) p2c.c(:) p2c.d(:)].';
+  for m = 1:nm
+    q = childInv .* quaternion(S.Q(r,m)); q = [q.a q.b q.c q.d];
+    for b = 1:2000:numel(r)
+      x = b:min(b+1999,numel(r));
+      d(x,m) = 2*acos(min(max(abs(q(x,:) * p2c),[],2),1));
     end
   end
   D = nan(prod(sz),nm);
@@ -175,11 +176,12 @@ for q = 1:size(offset,1)
   dx = offset(q,1); dy = offset(q,2);
   x = 1:nx-dx; y = max(1,1-dy):min(ny,ny-dy);
   i = id(y,x); j = id(y+dy,x+dx); use = i > 0 & j > 0;
-  i = i(use); j = j(use);
-  pair = full(pairId(sub2ind([n n],cp(i),cp(j))));
-  use = pair > 0;
-  [types{q},~,t] = unique(reshape(pair(use),[],1));
-  edges{q} = [reshape(i(use),[],1) reshape(j(use),[],1) nTypes+t(:)];
+  i = reshape(i(use),[],1); j = reshape(j(use),[],1);
+  pair = cp(i); k = find(pair ~= cp(j));
+  pair(k) = full(pairId(sub2ind([n n],pair(k),cp(j(k)))));
+  use = pair > 0; has = false(size(children,1),1); has(pair(use)) = true;
+  types{q} = find(has); t = cumsum(has);
+  edges{q} = [i(use) j(use) nTypes+t(pair(use))];
   nTypes = nTypes + numel(types{q});
 end
 edges = vertcat(edges{:});
@@ -220,15 +222,14 @@ end
 function D = smoothInChild(D,c,rho,B)
 % the mean of D over the pixels of the same child within rho steps of the lattice B that carry a value
 
-[sy,sx,nm] = size(D); acc = zeros(size(D)); cnt = zeros(sy,sx); G = B * B.' / sum(B(1,:).^2);
+[sy,sx,~] = size(D); acc = zeros(size(D)); cnt = zeros(sy,sx); G = B * B.' / sum(B(1,:).^2);
+has = ~isnan(D(:,:,1)); D(isnan(D)) = 0;
 for dy = -2*rho:2*rho
   for dx = -2*rho:2*rho
     if [dx dy] * G * [dx; dy] > rho^2 + 1e-6, continue; end
     ys = max(1,1-dy):min(sy,sy-dy); xs = max(1,1-dx):min(sx,sx-dx);
-    same = c(ys,xs) == c(ys+dy,xs+dx) & c(ys,xs) > 0 & ~isnan(D(ys+dy,xs+dx,1));
-    for m = 1:nm
-      Dm = D(ys+dy,xs+dx,m); Dm(~same) = 0; acc(ys,xs,m) = acc(ys,xs,m) + Dm;
-    end
+    same = c(ys,xs) == c(ys+dy,xs+dx) & c(ys,xs) > 0 & has(ys+dy,xs+dx);
+    acc(ys,xs,:) = acc(ys,xs,:) + same .* D(ys+dy,xs+dx,:);
     cnt(ys,xs) = cnt(ys,xs) + same;
   end
 end
