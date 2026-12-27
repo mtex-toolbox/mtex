@@ -8,7 +8,7 @@
 % |CHANGELOG.md| in the MTEX folder contains the technical details, numerical
 % checks and related issues.
 %
-%% MTEX 7.3 11/2026
+%% MTEX 7.3 12/2026
 %
 % *Grain boundaries through cracks and pores*
 %
@@ -148,8 +148,55 @@
 %   job.calcTwinPixels
 %   parentEBSD = job.calcParentEBSD
 %
-% <MaParentGrainReconstruction.html Parent Austenite Reconstruction>
-% explains the method on a martensite map.
+% <MaParentGrainReconstruction.html Martensite Parent Grain
+% Reconstruction> explains the method on a martensite map.
+%
+% *Parent grains with one host orientation*
+%
+% <parentGrainReconstructor.calcParentFromRegionEnergy.html
+% |calcParentFromRegionEnergy|> divides the child grains into regions that
+% share one host orientation of the parent, weighing how well every child
+% grain fits its host against the length of the boundaries between the
+% regions. It suits parent grains of uniform orientation and separates the
+% annealing twins of every host with the option |twin|. Retained parent
+% grains of the map take part with their measured orientation.
+% <parentGrainReconstructor.calcEnergyReliability.html
+% |calcEnergyReliability|> gives every child grain the probability that its
+% parent orientation is right:
+%
+%   job.calcParentFromRegionEnergy('twin',CSL(3,job.csParent))
+%   job.calcEnergyReliability
+%
+% After either energy, |calcTwinPixels| refines host and twin pixel by
+% pixel, and <parentGrainReconstructor.calcParentGrainsPixel.html
+% |calcParentGrainsPixel|> returns the parent grains with their host and
+% twin domains. See <MaParentGrainRegion.html Parent Grain Reconstruction
+% by Regions>.
+%
+% *Cleaning up parent grains*
+%
+% * both energies set misindexed parent grains, measured parent grains
+% that no neighbouring child grain fits, to |notIndexed|
+% * <parentGrainReconstructor.mergeSimilar.html |mergeSimilar|> with
+% |'minPixel'| removes the noise between the parent grains and lets the
+% neighbouring grains grow over it, so a parent grain cut by a scratch
+% becomes one grain, e.g. |job.mergeSimilar('minPixel',25)|
+% * |calcParentEBSD| gives the |notIndexed| pixels inside a merged parent
+% grain the orientation of that grain
+% * <calcParent2Child.html |calcParent2Child|> is 2 to 4.5 times faster
+% and, called after a reconstruction, refits the orientation relationship
+% to the reconstructed parent grains
+%
+% The pages on phase transitions are arranged by method: the neighbour
+% energy and its options, the region energy and the variant graph.
+%
+% *No toolboxes needed*
+%
+% MTEX runs without any MATLAB toolbox. Nearest neighbour searches use the
+% Statistics and Machine Learning Toolbox when it is installed and a search
+% of their own otherwise. Only |calcCluster(...,'method','matlab')|, the
+% |'lsqlin'| option of the RBF approximation and the optimal subsampling of
+% MLS functions still need a toolbox.
 %
 % *Importing instrument data*
 %
@@ -225,6 +272,12 @@
 % |'distance'| no longer exists
 % * EMSphInx phases without a material name and DREAM.3D phases carry the
 % names stored in the file instead of |A|, |B|, ... or |unknown|
+% * the DREAM.3D example volume is no longer part of MTEX.
+% |mtexdatafile('SmallIN100')| downloads it on first use and returns its
+% path
+% * the olivine CIF file is |olivine.cif|
+% * |rotation.fit| raises an error when the vectors are given as four
+% arguments instead of two lists
 %
 % *Corrections to analysis results and data handling*
 %
@@ -269,6 +322,14 @@
 % * grain boundaries of grains without inner boundaries can be
 % concatenated, and |fillByGrainId| runs again
 % * the compiled MTEX imports HDF5 maps
+% * |calcGrains| gives the same grains for every number of computational
+% threads, and reconstructs distorted maps, square and hexagonal, with
+% every grain boundary closed
+% * <parentGrainReconstructor.calcGBVotes.html |calcGBVotes|> with
+% |'reconsiderAll'| ends in a state that no single grain can improve.
+% Previously, a group of grains could alternate between two variants
+% * |round2Miller| keeps the indices within |maxHKL|
+% * zooming a map with widened y-limits no longer fails
 %
 %% MTEX 7.2 10/2026
 %

@@ -8,7 +8,7 @@ The changelog for users is `doc/GeneralConcepts/changelog.m`, published as
 [Changelog](https://mtex-toolbox.github.io/changelog.html). Releases up to and
 including 6.1 have one combined list there and no entry here.
 
-## MTEX 7.3 - 11/2026
+## MTEX 7.3 - 12/2026
 
 ### Grain Reconstruction
 
@@ -239,6 +239,27 @@ including 6.1 have one combined list there and no entry here.
   without a grain, `spatialDecompositionGrid` with a single corridor cell closed at a
   smaller radius (`'mcl'` on T1_noisy_noise15), `closeInnerBoundary` with a grain of a
   single closed or inner-boundary face (T1_noisy_base at 0.5 degree)
+- `calcGrains` gave different grains for different numbers of threads: the least squares
+  lattice fit of `latticeModel` differs in its last digits with `maxNumCompThreads`, the
+  Voronoi vertices took that over and `'closeInnerBoundary'` decided between paths of equal
+  cost by it (twins at 0.5 degree: 3107 to 3111 grains on 1 to 16 threads). The fit is
+  rounded to 1e-7 pixel
+- Distorted maps: `assignGridIndex` put the drift of a zigzag hex scan into the wrong
+  lattice coordinate (titanium stretched by 5 %: 49 pairs of pixels on one slot, 164 open
+  cells), so `calcGrains` stopped with "the boundary of grain N does not close";
+  `jcvx_welder_add` welds a point to the oldest vertex within epsilon, where a newer
+  vertex could split the corner of the cells around it (forsterite stretched by 1 %: 10
+  open cells, now 0; `latticeVoronoi_mex.mexa64` rebuilt, undistorted maps bit-identical);
+  `absorbInteriorPixels` counts the raster cells of a segment from a pixel beside it rather
+  than from the lattice basis, which on twins stretched by 2 % lay up to 3 cells off and
+  raised "Replication factors must be nonnegative integer-valued"
+- `'closeInnerBoundary'` searches the face opposite a free face among cells of the same
+  face count: on maps of 3.1 and 4.5 million pixels, one thread, 78.2 -> 72.1 s and
+  116.8 -> 109.5 s, peak memory 7.8 -> 5.6 GB and 10.9 -> 7.4 GB, same grains
+- `classifyNotIndexed` with minPixel culls the grains below it first, as `calcGrains`
+  does, so the kinds are those of the map `calcGrains` decomposes (forsterite at 10
+  degree, minPixel 5: a white bar reported as a pore that `calcGrains` left open is a
+  pocket)
 - `calcParent2Child` fits the orientation relationship to the best half of the child to
   child misorientations, `'quantile'` 0.5. At 0.9 the trimmed set holds pairs no
   relationship explains wherever fewer than 90 % fit - 48 to 58 % lie within 3 degree on
@@ -283,6 +304,30 @@ including 6.1 have one combined list there and no entry here.
   fitted from Kurdjumov-Sachs, 4 threads) it takes 1.9 s and `calcGrains` at 5 degree on
   `calcParentEBSD` gives 197 parent grains without a merge, 208 with the flag `variant`,
   and 208 in 4.0 s with `'twin',CSL(3,csParent)`. Doc page MaParentGrainReconstruction
+- `calcParentFromRegionEnergy` partitions the child grains into families, connected
+  regions with one host orientation each, by minimising E1 = sum_i a_i f_k(d_i) + lambda L,
+  a_i the area of child grain i, d_i its misfit to the nearest of the host and its twins,
+  f_k(d) = min((max(d - 2 degree k,0) / (2 degree k))^2, cap) with `cap` 6.25, so the
+  misfit is capped at 7 degree for k = 1, L the length of the boundary between families
+  in steps of the map on `job.grains` as given, and lambda the option `boundaryCost`
+  (default 8). The families come from a greedy cover of the child grains whose
+  proposals each expand by a minimum cut over their flood, followed by rounds of host
+  re-proposal, splits and expansions. The scale k is the area weighted median misfit,
+  over 1.6 degree, of the child grains of the parents holding three packets or more
+  (three variants where the OR has no packets); the energy is minimised again at the
+  measured k until k moves by less than 0.03, at most four times, and k stays at 1 or
+  above. With the option `twin`, any misorientation of the parent, every child grain then
+  takes the host or a twin of its family by minimising E2, in which a host-twin boundary
+  along the trace of a twin plane inclined by 25 degree or more to the section costs
+  `traceWeight` lambda (default 1/32). Every child grain is transformed to its member of
+  the host, with the flag `localHost` to the host as the grains of the family around it
+  see it. Measured parent grains take part with their own orientation as the only
+  candidate (`'retained',false` leaves them out): on a map with about half retained fcc
+  the bcc grains whose parent agrees within 5 degree with the retained neighbour they are
+  in the OR with cover 87.6 % of their area instead of 27.5 %. The result is in
+  `job.familyId`, `job.familyHost`, `job.familyScale`, `job.familyTwin`,
+  `job.grains.twinId` and the hidden `job.familyModel`. Doc pages MaParentGrainRegion and,
+  for the beta grains of alphaBetaTitanium with the Burgers members, TiBetaReconstruction2
 - `calcParentFromRegionEnergy` and `calcParentFromNeighborEnergy` set misindexed parent
   grains to notIndexed: measured parent grains without a neighbouring parent grain that no
   neighbouring child grain fits within 5 degree under the OR, directly or as a twin. They
@@ -325,6 +370,46 @@ including 6.1 have one combined list there and no entry here.
   % of the pixels between host and twin. A boundary between two grains of a region whose
   hosts differ by more than the tolerance costs nothing: a region may hold two parents of
   nearly the same orientation, and their boundary to a third is not a twin boundary
+- `calcEnergyReliability`, after `calcParentFromRegionEnergy` and before `calcTwinPixels`,
+  which clears `job.familyModel`, gives every child grain in `job.grainsPrior` the
+  probability `familyProbability` that its parent orientation is right up to a twin of
+  its family, from a logistic model of three margins of E1 and E2 (`moveMargin`,
+  `boundaryMargin`, `domainMargin`, also stored) fitted on simulated maps, and flags
+  possible twins put on the host. On `mtexdata martensite` it agrees with the research
+  implementation to 2.9e-12 on the same regions and takes 3.3 s
+- `calcParentGrainsPixel` returns the parent grains after `calcTwinPixels`: every pixel
+  takes the orientation of its member, so `calcGrains` cuts exactly where the member
+  changes; pixels fitting the OR worse than `maxFit` (3.5 degree) or without orientation
+  are notIndexed and filled and straightened through (angle 1 degree, minPixel 10, alpha
+  12, every other option passed on). `grains.familyId` and `grains.twinId` come from the
+  majority of their pixels; `calcParentEBSD` writes `familyId` and `twinId` per pixel
+- `mergeSimilar` without a threshold merges, after an energy, the neighbouring grains of
+  one family and one member of its host into the host and twin domains, by
+  `job.familyId` and `job.grains.twinId`; with a threshold, or without families, it merges
+  by misorientation. A merged grain takes the family and twin id of its largest grain, in
+  `mergeInclusions` of the host, and `revert` clears the family fields
+- `calcGBVotes` with `'reconsiderAll'` re-decided every grain at once and fell into a
+  two-cycle of about 160 grains on `mtexdata martensite`. Grains change in rounds of
+  non-neighbouring grains, each to the variant that agrees with the current parent
+  orientations of its neighbours along the longest boundary, until no grain gains, which
+  lowers E = sum l_ij (1 - p_ij) by the accepted gains every round. martensite: E 15099 ->
+  13032 in 9 rounds instead of an alternation at 13503/13566, 296 parent grains after
+  `mergeSimilar` instead of 311, 0.8 instead of 1.3 s
+- `calcParent2Child` on a job with transformed child grains refits the OR to the
+  misorientations between the certain child grains, those that fit no neighbouring parent
+  grain about as well as a twin, and the mean parent orientation of their parent grain,
+  in turn with these means; with fewer than `minCertain` (100) `job.p2c` stays. It shows
+  a progress counter during the global scan and prints no header lines
+- `calcVariantId` compares in blocks of 2000 child orientations instead of one matrix of
+  576 columns per pixel (14 GB for 3 million pixels); with `calcParentGrainsPixel` on two
+  maps of 3.1 and 4.5 million pixels the peak memory falls from 24.4 to 6.8 GB and from
+  35.1 to 8.4 GB
+- The close candidates of neighbouring child grains come from `closeCandidatesC`, the
+  largest |dot| of the fits from `pageMaxC`, and an expansion move of the pixel step from
+  `expansionMoveC` (Boykov-Kolmogorov, per family), each with a MATLAB fallback that gives
+  the same bits up to ties between cuts of equal cost. With one
+  thread the neighbour energy is 6 to 8 times faster, the region energy up to 2 times,
+  `minimizePixels` 4 to 5 times
 
 ### Grain Boundaries
 
@@ -530,6 +615,11 @@ including 6.1 have one combined list there and no entry here.
 - `fibre.fit(odf)` failed in a NaN filter meant for orientations (#2648)
 - `eval` of an array of `S1FunHarmonic` sized the NFFT plan by `length(fhat)`, the larger
   of bandwidth and number of functions; it is `size(fhat,1)`
+- `round2Miller` honours `maxHKL` for n2 of misorientations and uvw of orientations,
+  where indices up to 12 were returned; the named orientation relationships are
+  unchanged. `rotation.fit` errors when the vectors come as four arguments instead of
+  two lists, where the second pair was ignored, and its `'kabsch'` method is right for
+  fewer than three vectors
 
 ### Interfaces
 
@@ -572,6 +662,7 @@ including 6.1 have one combined list there and no entry here.
   port reads it from. The six documentation pages, the two thumbnail scripts and the
   three `tests/slow` checks that read the file call it, so they also run from a release
   zip, which ships without `data/EBSD`
+- `data/cif/olivin.cif` is replaced by `data/cif/olivine.cif`
 
 ### Plotting and Desktop
 
@@ -592,6 +683,9 @@ including 6.1 have one combined list there and no entry here.
   `startup_mtex` skipped the MTEX menu. `desktop('-inuse')` detects both desktops and is
   false under `-batch`. `MTEXmenu` reads the branch name from `HEAD`, also in a worktree;
   `extern/getGitInfo.m` is gone
+- `mapPlot` failed on zooming with widened y-limits: `resizeCanvas` tested x instead of y
+- `showOverbars` and `plot_spectra` ask `desktop('-inuse')`, since `usejava('desktop')`
+  warns from R2027a on
 
 ### Toolboxes
 
