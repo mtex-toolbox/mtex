@@ -101,6 +101,33 @@ scale = job.familyScale
 % Parent grains that are only a few pixels wide need a smaller value,
 % otherwise they are absorbed by their neighbours.
 
+%% How certain the families are
+%
+% <parentGrainReconstructor.calcEnergyReliability.html
+% |calcEnergyReliability|> estimates for every child grain the probability
+% that it is in the right family.
+% The estimate rests on how much the energy would rise if the child grain
+% changed to another family, or if two neighbouring families were joined.
+
+job.calcEnergyReliability
+
+childGrains = job.grainsPrior(isT);
+plot(childGrains,childGrains.familyProbability,'noBoundary',...
+  'figSize','large')
+mtexColorbar('title','probability of the family')
+
+%%
+% The probability is close to 1 inside the families.
+% It drops along some of their boundaries and in the small families at the
+% edge of the map, which only a few child grains support.
+% It does not tell whether a child grain belongs to the host or to a twin.
+
+uncertainArea = sum(childGrains(childGrains.familyProbability<0.9).area)...
+  / sum(childGrains.area)
+
+%%
+% Child grains with a probability below 0.9 cover a few percent of the map.
+
 %% Separate host and twins pixel by pixel
 %
 % A host and its twin share the twin plane, and the martensite that formed
@@ -113,8 +140,8 @@ scale = job.familyScale
 % A boundary between host and twin is cheap along the trace of the twin
 % plane, the line in which this plane cuts the map.
 %
-% <MaParentGrainReconstructionAdvanced.html Advanced Parent Grain
-% Reconstruction> shows the effect of this step and its options.
+% <MaParentGrainReconstructionAdvanced.html Options of the Neighbour
+% Energy> shows the effect of this step and its options.
 
 job.calcTwinPixels('alpha',12);
 
@@ -133,6 +160,17 @@ job.calcTwinPixels('alpha',12);
 
 job.mergeSimilar('minPixel',25,'alpha',12);
 parentGrains = smoothBoundary(reduceBoundary(job.parentGrains,3));
+
+%%
+% <parentGrainReconstructor.calcParentGrainsPixel.html
+% |calcParentGrainsPixel|> is another way from the pixels to the parent
+% grains.
+% It segments the parent orientations of the pixels with
+% <EBSD.calcGrains.html |calcGrains|> and leaves out every pixel that misses
+% the OR by more than |'maxFit'|.
+% It is called instead of |mergeSimilar|:
+%
+%   parentGrains = job.calcParentGrainsPixel('maxFit',3.5*degree)
 
 %%
 % A boundary between two parent grains of one family is a twin boundary.
@@ -157,6 +195,18 @@ hold off
 % the gain is smaller than the price of two long boundaries.
 % <MaParentGrainReconstruction.html Martensite Parent Grain Reconstruction>
 % finds this lamella in its full length.
+
+%% Phases without twins
+%
+% Without the option |'twin'| a family holds no twins, so every family is one
+% parent grain.
+% The parent grains then follow from two calls:
+%
+%   job.calcParentFromRegionEnergy
+%   job.mergeSimilar
+%
+% This suits phases like the beta titanium of <TiBetaReconstruction.html
+% Parent Beta Reconstruction>.
 
 %% Twins and hosts
 %
@@ -261,5 +311,3 @@ hold off
 % <MaParentGrainVariant.html Parent Grain Reconstruction by the Variant
 % Graph> reconstructs the same map by clustering the candidates of the
 % child grains.
-% <TiBetaReconstruction2.html Parent Beta Reconstruction by Energy
-% Minimisation> applies the region energy to a titanium alloy.

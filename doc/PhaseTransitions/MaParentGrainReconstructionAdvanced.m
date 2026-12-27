@@ -1,4 +1,4 @@
-%% Advanced Parent Grain Reconstruction
+%% Options of the Neighbour Energy
 %
 % <MaParentGrainReconstruction.html Martensite Parent Grain Reconstruction>
 % reconstructs austenite grains in three calls:
@@ -122,9 +122,6 @@ mtexTitle('with twin, pixel by pixel')
 % keeps noisy pixels from opening new twins.
 % * |'radius'| is the distance in pixels over which the misfit is averaged,
 % 2 by default.
-%
-% On a map with retained austenite a retained grain keeps its measured
-% orientation.
 
 %% The parent field and the variant
 %
@@ -201,44 +198,17 @@ numParentGrains
 % the difference between the candidates of a grain, some of which lie only a
 % few degrees apart.
 
-%% Another orientation relationship
+%% Retained parent grains
 %
-% The method works for any pair of phases with an OR.
-% In the titanium map of <TiBetaReconstruction.html Parent Beta
-% Reconstruction> the Burgers OR leaves every alpha grain six candidate beta
-% orientations.
+% A map may still hold grains of the parent phase.
+% Such a grain takes part with its measured orientation as its only
+% candidate, so it pulls the child grains around it towards its own
+% orientation.
+% With the option |'retained'| set to |false| these grains are left out.
 %
-% The map also holds a little retained beta.
-% A grain of the parent phase takes part with its measured orientation as
-% its only candidate.
-% With the option |'retained'| set to |false| such grains are left out.
-
-mtexdata alphaBetaTitanium
-[grains,ebsd] = calcGrains(ebsd,'threshold',1.5*degree);
-
-job = parentGrainReconstructor(ebsd,grains);
-job.p2c = orientation.Burgers(job.csParent,job.csChild);
-job.calcParentFromNeighborEnergy;
-childGrains = job.parentGrains;
-
-job.mergeSimilar('threshold',2.5*degree,'minPixel',25);
-parentGrains = smoothBoundary(reduceBoundary(job.parentGrains,3));
-
-ipfKey = ipfColorKey(job.csParent);
-ipfKey.ipfDirection = vector3d.Y;
-
-plot(childGrains,ipfKey.orientation2color(childGrains.meanOrientation),...
-  'noBoundary','figSize','large')
-hold on
-plot(parentGrains.boundary('Ti (BETA)','Ti (BETA)'),'lineWidth',3)
-hold off
-
-%%
-% The colours are the parent orientations of the single alpha grains, the
-% lines the beta grains they merge into.
-% More than 45,000 alpha grains end in a few large beta grains.
-% The slow change of the colour within a beta grain shows how far its
-% orientation varies.
+% A measured parent grain that no neighbouring child grain fits within 5
+% degrees is taken as wrongly indexed.
+% It becomes notIndexed.
 
 %% The model behind the neighbour energy
 %

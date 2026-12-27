@@ -234,6 +234,4 @@ mtexColorbar
 % classifies triple points by the character of their incident boundaries.
 % <GrainMerge.html Merging Grains> then shows how selected boundaries alter
 % the grains and their junction network. For full boundary-plane geometry,
-% continue to <EBSD3Analysis.html 3D EBSD>. Triple points also supply local
-% orientation evidence in <TriplePointBasedReconstruction.html Triple Point
-% Based Reconstruction> of parent grains.
+% continue to <EBSD3Analysis.html 3D EBSD>.

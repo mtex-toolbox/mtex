@@ -339,7 +339,9 @@ hold off
 
 %% Next
 %
-% <MaParentGrainReconstructionAdvanced.html Advanced Parent Grain
-% Reconstruction> discusses the options of |calcParentFromNeighborEnergy|
-% and |calcTwinPixels|, the tolerance among them, and the model behind the
+% <TiBetaReconstruction.html Parent Beta Reconstruction> applies the same
+% steps to a titanium alloy.
+% <MaParentGrainReconstructionAdvanced.html Options of the Neighbour
+% Energy> discusses the options of |calcParentFromNeighborEnergy| and
+% |calcTwinPixels|, the tolerance among them, and the model behind the
 % method.
