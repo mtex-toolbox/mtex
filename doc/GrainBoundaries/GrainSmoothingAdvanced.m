@@ -20,11 +20,7 @@ mtexdata csl silent
 % the pixel spacing
 d = median(grains.boundary.segLength);
 
-% compute the colours explicitly to keep the published output quiet
-indexed = ebsd('indexed');
-colorKey = ipfColorKey(indexed);
-ipfColors = colorKey.orientation2color(indexed.orientations);
-plot(indexed,ipfColors,'micronbar','off')
+plot(ebsd('indexed'),'ipfz','micronbar','off')
 hold on
 plot(grains.boundary('indexed'),'linewidth',5,'linecolor','YellowGreen')
 hold off

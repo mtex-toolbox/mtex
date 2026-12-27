@@ -40,12 +40,8 @@ grains
 % changes the number and length of segments.
 % <GrainSmoothing.html Grain Smoothing> develops that choice.
 
-% create one explicit inverse pole figure colour key
-ipfKey = ipfColorKey(grains.CS);
-grainColor = ipfKey.orientation2color(grains.meanOrientation);
-
 % plot one mean orientation colour per grain
-plot(grains,grainColor)
+plot(grains,'ipfz')
 
 %% Reading the orientation map
 % The narrow lamellae crossing the larger grains have colours that differ

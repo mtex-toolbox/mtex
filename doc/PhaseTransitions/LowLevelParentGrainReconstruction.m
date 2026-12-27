@@ -129,12 +129,7 @@ parentGrains(hasSeed).meanOrientation = variants(beta2alpha,...
   grains(hasSeed).meanOrientation,seedParentId(hasSeed));
 parentGrains = parentGrains.update;
 
-ipfKey = ipfColorKey(ebsd(betaName));
-ipfKey.ipfDirection = vector3d.Y;
-
-parentColor = ipfKey.orientation2color(...
-  parentGrains(betaName).meanOrientation);
-plot(parentGrains(betaName),parentColor,'figSize','large')
+plot(parentGrains(betaName),'ipfy','figSize','large')
 
 %%
 % The vote requirement transforms 26,828 child grains into coloured beta
@@ -182,9 +177,7 @@ parentEBSD = ebsd;
 old2new = [0;seedMergeId];
 parentEBSD.grainId = old2new(1 + ebsd.grainId);
 
-parentColor = ipfKey.orientation2color(...
-  parentGrains(betaName).meanOrientation);
-plot(parentGrains(betaName),parentColor,'figSize','large')
+plot(parentGrains(betaName),'ipfy','figSize','large')
 
 %%
 % Compatible fragments now form 114 beta-grain footprints. Remaining alpha
@@ -245,9 +238,7 @@ parentEBSD.grainId = old2new(1 + parentEBSD.grainId);
 remainingAlphaPercent = 100 * sum(parentGrains(alphaName).numPixel) ./ ...
   sum(parentGrains.numPixel)
 
-parentColor = ipfKey.orientation2color(...
-  parentGrains(betaName).meanOrientation);
-plot(parentGrains(betaName),parentColor,'lineWidth',2,...
+plot(parentGrains(betaName),'ipfy','lineWidth',2,...
   'figSize','large')
 
 %%
@@ -302,9 +293,7 @@ hold off
 % variant predicted by the beta grain. The boundary overlay shows whether
 % high fits concentrate near reconstructed grain edges.
 
-parentColor = ipfKey.orientation2color(...
-  parentEBSD(betaName).orientations);
-plot(parentEBSD(betaName),parentColor,'figSize','large')
+plot(parentEBSD(betaName),'ipfy','figSize','large')
 
 %%
 % The beta pixel map follows the merged parent footprints while preserving
@@ -329,9 +318,7 @@ F = l1TVFilter;
 F.alpha = 0.125;
 parentEBSD = smooth(parentEBSD,F,parentGrains);
 
-parentColor = ipfKey.orientation2color(...
-  parentEBSD(betaName).orientations);
-plot(parentEBSD(betaName),parentColor,'figSize','large')
+plot(parentEBSD(betaName),'ipfy','figSize','large')
 
 hold on
 plot(parentGrains.boundary,'lineWidth',3)

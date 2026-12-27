@@ -179,11 +179,7 @@ mtexdata titanium silent
 [grains,ebsd] = calcGrains(ebsd);
 grains = smoothBoundary(grains,'noSimplify');
 
-% compute the IPF colours explicitly to keep the published output quiet
-indexed = ebsd('indexed');
-colorKey = ipfColorKey(indexed);
-ipfColors = colorKey.orientation2color(indexed.orientations);
-plot(indexed,ipfColors)
+plot(ebsd('indexed'),'ipfz')
 
 hold on
 plot(grains.boundary,'lineWidth',4)

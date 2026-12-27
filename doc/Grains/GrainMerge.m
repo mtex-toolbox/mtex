@@ -29,10 +29,7 @@ mtexdata twins silent
 grains = smoothBoundary(grains);
 grains = grains('indexed');
 
-% compute the mean-orientation colours without printing a colour-key notice
-colorKey = ipfColorKey(grains);
-grainColor = colorKey.orientation2color(grains.meanOrientation);
-plot(grains,grainColor)
+plot(grains,'ipfz')
 
 %%
 % The narrow lamellae have mean-orientation colours unlike their surrounding
@@ -236,12 +233,11 @@ gosSummary = table(nnz(weightedGOS > unweightedGOS),length(mergedGrains),...
 
 targetMergedGrain = mergedGrains('id',22);
 staleMeasurements = ebsd(targetMergedGrain);
-staleColor = colorKey.orientation2color(staleMeasurements.orientations);
 
 close all
 plot(targetMergedGrain.boundary,'linewidth',2)
 hold on
-plot(staleMeasurements,staleColor)
+plot(staleMeasurements,'ipfz')
 hold off
 
 %%
@@ -258,14 +254,13 @@ ebsd_merged('indexed').grainId = ...
   parentId(grains.id2ind(ebsd('indexed').grainId));
 
 correctedMeasurements = ebsd_merged(targetMergedGrain);
-correctedColor = colorKey.orientation2color(correctedMeasurements.orientations);
 
 %%
 % The same lookup now returns the measurements inside the outline. Updating
 % |grainId| is essential whenever subsequent EBSD analysis uses the merged
 % grains.
 
-plot(correctedMeasurements,correctedColor)
+plot(correctedMeasurements,'ipfz')
 hold on
 plot(targetMergedGrain.boundary,'linewidth',3)
 hold off

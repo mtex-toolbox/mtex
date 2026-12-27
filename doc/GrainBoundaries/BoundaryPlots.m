@@ -215,11 +215,8 @@ plot(ebsd,log(ebsd.prop.iq),'figSize','large');
 mtexColorMap black2white
 setColorRange([.5,5]);
 
-grainKey = ipfColorKey(grains.meanOrientation);
-grainColor = grainKey.orientation2color(grains.meanOrientation);
-
 hold on
-plot(grains,grainColor,'FaceAlpha',0.4);
+plot(grains,'ipfz','FaceAlpha',0.4);
 
 % colour the boundaries by their full misorientation
 ironKey = PatalaColorKey(gB);

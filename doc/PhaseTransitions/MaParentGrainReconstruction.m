@@ -104,8 +104,7 @@ hold off
 [fit,c2cPairs] = job.calcGBFit;
 [gB,pairId] = job.grains.boundary.selectByGrainId(c2cPairs);
 
-plot(ebsd('Iron bcc'),ebsd('Iron bcc').orientations,...
-  'figSize','large','faceAlpha',0.5)
+plot(ebsd('Iron bcc'),'ipfz','figSize','large','faceAlpha',0.5)
 hold on
 plot(gB,'edgeAlpha',(fit(pairId)./degree-2.5)./2,...
   'lineWidth',2)
@@ -310,8 +309,7 @@ hold off
 % The notIndexed pixels inside a parent grain get its orientation as well,
 % but no fit.
 
-plot(parentEBSD('Iron fcc'),parentEBSD('Iron fcc').orientations,...
-  'figSize','large')
+plot(parentEBSD('Iron fcc'),'ipfz','figSize','large')
 hold on
 plot(parentGrains.boundary,'lineWidth',2)
 hold off

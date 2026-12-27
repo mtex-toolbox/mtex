@@ -81,18 +81,18 @@ ebsd('Forsterite')
 ebsd('Forsterite').orientations
 
 %%
-% Passing those orientations as the colour data produces an inverse pole
-% figure map.
+% The flag |'ipfz'| colours the measurements by an inverse pole figure key
+% for the specimen z direction.
 
-plot(ebsd('Forsterite'),ebsd('Forsterite').orientations,'micronbar','off')
+plot(ebsd('Forsterite'),'ipfz','micronbar','off')
 
 %%
 % Similar colours suggest similar orientations, but a colour patch is not a
 % grain.
 % The default IPF-Z key is a projection, so it can hide orientation
 % differences, and a real grain may contain a smooth orientation gradient.
-% The flag |'ipfz'| draws this map for every phase at once, each with its
-% own key: |plot(ebsd,'ipfz')|.
+% Applied to the whole map, |plot(ebsd,'ipfz')| colours every phase by its
+% own key.
 % See <EBSDIPFMap.html IPF Maps> to draw and choose the colour key explicitly.
 
 %% Grain reconstruction

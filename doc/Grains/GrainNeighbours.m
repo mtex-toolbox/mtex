@@ -29,12 +29,8 @@ CS = ebsd.CS;
 [grains,ebsd] = calcGrains(ebsd,'angle',5*degree);
 grains = smoothBoundary(grains);
 
-% compute the mean-orientation colours without printing a colour-key notice
-colorKey = ipfColorKey(grains);
-grainColor = colorKey.orientation2color(grains.meanOrientation);
-
 % colour each grain by its mean orientation
-plot(grains,grainColor)
+plot(grains,'ipfz')
 
 %%
 % Each coloured region is one reconstructed grain. The narrow regions with
@@ -193,7 +189,7 @@ centralPairs = grains('id',centralId).neighbors('full');
 % remove the centre ID from the array, leaving its neighbour IDs
 neighborIds = centralPairs(centralPairs ~= centralId);
 
-plot(grains,grainColor,'micronbar','off')
+plot(grains,'ipfz','micronbar','off')
 hold on
 plot(grains('id',neighborIds),'FaceColor','black','FaceAlpha',0.5)
 plot(grains('id',centralId).boundary,'lineColor','white','lineWidth',3)

@@ -80,18 +80,11 @@ boundaryCounts = table(length(grains.boundary),...
 % Drawing the inner boundaries with a transparency that follows their
 % misorientation angle keeps the strongest walls visible and lets the
 % weakest fade out.
-%
-% Compute the IPF colours explicitly so that the map does not print an
-% unrelated automatic-colour-key message.
-
-ebsdIndexed = ebsd('indexed');
-ipfKey = ipfColorKey(ebsdIndexed.CS);
-ipfColor = ipfKey.orientation2color(ebsdIndexed.orientations);
 
 % make stronger low-angle boundaries more opaque
 alpha = min(subGB.misorientation.angle ./ (5*degree),1);
 
-plot(ebsdIndexed,ipfColor,'faceAlpha',0.5,'figSize','large')
+plot(ebsd('indexed'),'ipfz','faceAlpha',0.5,'figSize','large')
 hold on
 plot(grains.boundary,'lineWidth',2)
 plot(subGB,'lineWidth',1.5,'edgeAlpha',alpha,'lineColor','blue')
@@ -177,7 +170,7 @@ fprintf(['Segments in components above 50: %.1f%% of the strict ',...
   'low-angle set; %.1f%% of all inner boundaries\n'],...
   100*mean(isNetwork),100*mean(allInnerIsNetwork));
 
-plot(ebsdIndexed,ipfColor,'faceAlpha',0.5,'figSize','large')
+plot(ebsd('indexed'),'ipfz','faceAlpha',0.5,'figSize','large')
 hold on
 plot(grains.boundary,'lineWidth',2)
 plot(subGB(isNetwork),'lineWidth',1.5,...

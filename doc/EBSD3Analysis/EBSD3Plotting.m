@@ -187,15 +187,12 @@ plot(ebsdZ,ebsdZ.prop.Completeness,'micronbar','off')
 mtexTitle('Completeness')
 mtexColorbar
 nextAxis
-quartz = ebsdZ('Quartz');
-ipfKey = ipfColorKey(quartz.CS);
-ipfKey.inversePoleFigureDirection = vector3d.Z;
-plot(quartz,ipfKey.orientation2color(quartz.orientations),'micronbar','off')
+plot(ebsdZ('Quartz'),'ipfz','micronbar','off')
 mtexTitle('Quartz: IPF along specimen z')
 
 %%
 % The IPF reference is a specimen direction. It stays along $z$ even when
-% the cutting plane or camera changes. Reuse the same key when comparing
+% the cutting plane or camera changes. Use the same direction when comparing
 % orientations on several sections. Interpret completeness using the
 % acquisition method; this simulated example does not establish a cutoff
 % for experimental data.

@@ -73,11 +73,7 @@ mtexdata twins silent
 grains = smoothBoundary(grains,'noSimplify');
 CS = grains.CS;
 
-% compute IPF colours explicitly to keep the published output quiet
-colorKey = ipfColorKey(ebsd);
-mapColor = colorKey.orientation2color(ebsd.orientations);
-
-plot(ebsd,mapColor)
+plot(ebsd,'ipfz')
 hold on
 plot(grains.boundary,'lineWidth',2)
 hold off
@@ -98,7 +94,7 @@ hold off
 gB = grains.boundary('indexed');
 cond = gB.misorientation.angle > 80*degree;
 
-plot(ebsd,mapColor)
+plot(ebsd,'ipfz')
 hold on
 plot(grains.boundary,'lineWidth',3)
 plot(gB(cond),'lineWidth',2,'lineColor','w')

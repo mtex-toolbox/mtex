@@ -21,9 +21,7 @@ mtexdata csl silent
 
 grainsSmooth = smoothBoundary(grains);
 
-ipfKey = ipfColorKey(grainsSmooth);
-grainColor = ipfKey.orientation2color(grainsSmooth.meanOrientation);
-plot(grainsSmooth,grainColor,'micronbar','off')
+plot(grainsSmooth,'ipfz','micronbar','off')
 
 %%
 % The colours distinguish the mean grain orientations. Smoothing changes the

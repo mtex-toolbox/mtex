@@ -208,10 +208,8 @@ switch name
 
   case 'EBSDAnalysis'
     ebsd = forsteritePatch;
-    key = ipfColorKey(ebsd('Forsterite'));
-    colors = key.orientation2color(ebsd('Forsterite').orientations);
     mtexCanvas;
-    plot(ebsd('Forsterite'),colors,'micronbar','off');
+    plot(ebsd('Forsterite'),'ipfz','micronbar','off');
     polishMTEX;
 
   case 'Grains'

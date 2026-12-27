@@ -53,35 +53,28 @@ hold off
 
 %% Orientation maps
 %
-% Passing the mean orientations as the second argument applies an inverse
-% pole figure colour key. The key maps a chosen specimen direction into a
-% crystal direction and assigns that crystal direction a colour. Each phase
-% has its own symmetry and therefore needs its own key, so this is done one
-% phase at a time.
+% The flag |'ipfz'| colours every grain by its mean orientation with an
+% inverse pole figure colour key. The key maps the specimen z direction into
+% a crystal direction and assigns that crystal direction a colour. Each
+% phase has its own symmetry and therefore gets its own key.
 
-plot(grains('Fo'),grains('Fo').meanOrientation)
+plot(grains,'ipfz')
 
 %%
-% MTEX chooses the specimen z direction for this implicit form and reports
-% the standard colour key in an interactive session. The flag |'ipfz'| does
-% the same for every phase at once, each with its own key:
-% |plot(grains,'ipfz')|. The flags |'ipfx'| and |'ipfy'| select the other
-% specimen axes. For any other direction, construct an
-% <ipfColorKey.html |ipfColorKey|> and ask it for the colours explicitly.
+% The flags |'ipfx'| and |'ipfy'| select the other specimen axes, and
+% |'ipfDirection'| takes any other direction. Here the forsterite grains are
+% coloured by which crystal direction points along specimen x.
 
-% a colour key for the forsterite phase
-ipfKey = ipfColorKey(grains('Fo'));
-
-% colour by which crystal direction points along specimen x
-ipfKey.ipfDirection = vector3d.X;
-
-color = ipfKey.orientation2color(grains('Fo').meanOrientation);
-plot(grains('Fo'),color)
+plot(grains('Fo'),'ipfx')
 
 %%
 % The map has changed completely although the orientations have not. What
 % the colours mean is stored in the key, which should accompany every such
-% map.
+% map. <ipfColorKey.html |ipfColorKey|> constructs it.
+
+% the colour key of the forsterite phase for specimen x
+ipfKey = ipfColorKey(grains('Fo'));
+ipfKey.ipfDirection = vector3d.X;
 
 figure
 plot(ipfKey)
@@ -89,7 +82,7 @@ plot(ipfKey)
 %%
 % Red is [001], green is [100], and blue is [010]. A red grain in the map
 % above therefore has its [001] axis close to specimen x. In the preceding
-% map, where the implicit key used specimen z, red meant [001] close to z.
+% map, where the key used specimen z, red meant [001] close to z.
 % A colour has no crystallographic meaning without the key that produced it.
 
 %% Colouring by a grain property
@@ -231,12 +224,10 @@ ebsdMaxGrain = ebsd(ebsd.grainId == id);
 ebsdMaxGrain = ebsd(grains(id))
 
 %%
-% Colouring the measurements with the same key puts them and the grain map
-% on the same scale.
+% Colouring the measurements by the same specimen direction x puts them and
+% the grain map on the same scale.
 
-color = ipfKey.orientation2color(ebsdMaxGrain.orientations);
-
-plot(ebsdMaxGrain,color,'micronbar','off')
+plot(ebsdMaxGrain,'ipfx','micronbar','off')
 
 hold on
 plot(grains(id).boundary,'linewidth',2)

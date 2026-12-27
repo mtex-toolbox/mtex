@@ -220,9 +220,7 @@ plot(job.parentGrains,parentColor,'figSize','large')
 
 parentEBSD = job.calcParentEBSD;
 
-parentColor = ipfKey.orientation2color(...
-  parentEBSD('Ti (Beta)').orientations);
-plot(parentEBSD('Ti (Beta)'),parentColor,'figSize','large')
+plot(parentEBSD('Ti (Beta)'),'ipfy','figSize','large')
 
 %%
 % The pixel map is piecewise consistent with the reconstructed grain map.

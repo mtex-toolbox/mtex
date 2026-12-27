@@ -72,13 +72,9 @@ drawNow(gcm,'final')
 % crystal direction. Scaling changes the glyph size, while addition places
 % the glyph at a specimen position.
 
-% compute colours explicitly to avoid an unrelated colour-key message
-ebsdKey = ipfColorKey(ebsd);
-ebsdColor = ebsdKey.orientation2color(ebsd.orientations);
-
-% plot the EBSD map in the specimen frame
+% plot the EBSD map in the specimen frame, coloured by the ipf key for z
 close all
-plot(ebsd,ebsdColor)
+plot(ebsd,'ipfz')
 
 % select the orientation nearest the requested map position
 ori = ebsd('xy',500,500).orientations;

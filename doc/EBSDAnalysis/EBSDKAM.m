@@ -36,10 +36,7 @@ mtexdata ferrite silent
 grains = smoothBoundary(grains);
 
 % plot the indexed orientations and reconstructed grain boundaries
-ebsdIndexed = ebsd('indexed');
-ipfKey = ipfColorKey(ebsdIndexed.CS);
-ipfColor = ipfKey.orientation2color(ebsdIndexed.orientations);
-plot(ebsdIndexed,ipfColor)
+plot(ebsd('indexed'),'ipfz')
 hold on
 plot(grains.boundary,'lineWidth',1.5)
 hold off

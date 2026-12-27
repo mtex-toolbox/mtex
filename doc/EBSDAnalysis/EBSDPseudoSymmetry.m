@@ -34,12 +34,8 @@ ebsd = ebsd('indexed');
 % reconstruct the grain structure
 [grains,ebsd] = calcGrains(ebsd,'angle',10*degree,'minPixel',5);
 
-% use one colour key for every orientation map on this page
-ipfKey = ipfColorKey(ebsd('Fo'));
-foColor = ipfKey.orientation2color(ebsd('Fo').orientations);
-
 % plot the orientation map of the Forsterite phase
-plot(ebsd('Fo'),foColor)
+plot(ebsd('Fo'),'ipfz')
 
 hold on
 plot(grains.boundary,'linewidth',1.5)
@@ -120,8 +116,7 @@ region = [27300 1900 1000 700];
 
 % plot the orientation map of this region
 ebsdS = ebsd(inpolygon(ebsd,region));
-foColor = ipfKey.orientation2color(ebsdS('Fo').orientations);
-plot(ebsdS('Fo'),foColor)
+plot(ebsdS('Fo'),'ipfz')
 
 % overlay all boundaries and highlight the matching ones
 hold on
@@ -210,8 +205,7 @@ fprintf('%d measurements changed orientation\n',numChanged);
 % Plot the same region again to check the correction spatially.
 
 ebsdS = ebsdC(inpolygon(ebsdC,region));
-foColor = ipfKey.orientation2color(ebsdS('Fo').orientations);
-plot(ebsdS('Fo'),foColor)
+plot(ebsdS('Fo'),'ipfz')
 
 hold on
 plot(grainsC.boundary,'linewidth',1.5)

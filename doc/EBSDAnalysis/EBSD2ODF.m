@@ -24,8 +24,7 @@ mtexdata copper silent
 copper = ebsd('copper');
 ori = copper.orientations
 
-ipfKey = ipfColorKey(copper);
-plot(copper,ipfKey.orientation2color(ori))
+plot(copper,'ipfz')
 
 %%
 % The list holds 16116 orientations. The <EBSDIPFMap.html IPF colours> form

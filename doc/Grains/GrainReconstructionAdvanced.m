@@ -170,10 +170,7 @@ grainsA = calcGrains(fo,'angle',10*degree,'minPixel',5);
 % red. Black segments that remain visible mark boundaries across which the
 % c-axes agree but the rotations about them differ.
 
-ipfKey = ipfColorKey(fo.CS);
-ipfColor = ipfKey.orientation2color(fo.orientations);
-
-plot(fo,ipfColor,'micronbar','off')
+plot(fo,'ipfz','micronbar','off')
 hold on
 plot(grainsA.boundary,'linewidth',3,'lineColor','black')
 plot(grainsC.boundary,'linewidth',1,'lineColor','red')

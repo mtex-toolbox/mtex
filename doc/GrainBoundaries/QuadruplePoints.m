@@ -51,10 +51,7 @@ rot(id) = rotation.byEuler(130*degree,120*degree,110*degree);
 ebsd = EBSDsquare([],rot,2*ones(size(rot)),1:2,...
   {'not indexed',cs},'dxy',[1 1]);
 
-% compute orientation colours explicitly to keep the output focused
-colorKey = ipfColorKey(ebsd);
-ebsdColors = colorKey.orientation2color(ebsd.orientations);
-plot(ebsd,ebsdColors,'micronbar','off');
+plot(ebsd,'ipfz','micronbar','off');
 
 %%
 % The two colours meet in a checkerboard pattern at the lower contact. The
@@ -72,8 +69,7 @@ grainsWithQuadruple = calcGrains(ebsd,'angle',10*degree,...
 
 fprintf('quadruple point kept: %d grains\n',length(grainsWithQuadruple))
 
-grainColors = colorKey.orientation2color(grainsWithQuadruple.meanOrientation);
-plot(grainsWithQuadruple,grainColors,'micronbar','off');
+plot(grainsWithQuadruple,'ipfz','micronbar','off');
 hold on
 plot(grainsWithQuadruple.boundary,'lineWidth',2);
 hold off
@@ -97,8 +93,7 @@ fprintf('total boundary length: %g with the junction, %g without\n',...
   sum(grains.boundary.segLength))
 fprintf('strict triple points: %d\n',length(grains.triplePoints))
 
-grainColors = colorKey.orientation2color(grains.meanOrientation);
-plot(grains,grainColors,'micronbar','off');
+plot(grains,'ipfz','micronbar','off');
 hold on
 plot(grains.boundary,'lineWidth',2);
 hold off
@@ -125,8 +120,7 @@ hold off
 
 grains = smoothBoundary(grains);
 
-grainColors = colorKey.orientation2color(grains.meanOrientation);
-plot(grains,grainColors,'lineWidth',2,'micronbar','off');
+plot(grains,'ipfz','lineWidth',2,'micronbar','off');
 
 %%
 % The neck has opened into a waist about two pixels wide. Smoothing moves

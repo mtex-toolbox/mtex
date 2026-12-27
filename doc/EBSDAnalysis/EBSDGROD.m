@@ -43,8 +43,7 @@ F = l1TVFilter;
 F.alpha = 0.83;
 ebsd = smooth(ebsd,F,grains);
 
-ipfKey = ipfColorKey(ebsd.CS);
-plot(ebsd,ipfKey.orientation2color(ebsd.orientations))
+plot(ebsd,'ipfz')
 hold on
 plot(grains.boundary,'lineWidth',2)
 hold off

@@ -280,14 +280,14 @@ switch name
     mtexdata forsterite silent
     ebsd = evalin('base','ebsd');
     ebsd = ebsd(inpolygon(ebsd,[5 2 10 5]*10^3));
-    plot(ebsd('Forsterite'),ebsd('Forsterite').orientations,'micronbar','off')
+    plot(ebsd('Forsterite'),'ipfz','micronbar','off')
 
   case 'Grains'
     mtexdata forsterite silent
     ebsd = evalin('base','ebsd');
     ebsd = ebsd(inpolygon(ebsd,[5 2 10 5]*10^3));
     grains = calcGrains(ebsd,'threshold',10*degree);
-    plot(ebsd('Forsterite'),ebsd('Forsterite').orientations,'micronbar','off')
+    plot(ebsd('Forsterite'),'ipfz','micronbar','off')
     hold on
     plot(grains.boundary,'lineWidth',1.5)
     hold off

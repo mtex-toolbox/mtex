@@ -204,9 +204,9 @@ plot(job.parentGrains,parentColor,'figSize','large')
 % child grains remain as inclusions because they never received a sufficiently
 % confident parent orientation.
 %
-% The earlier description called these poorly indexed inclusions. Here they
-% are unreconstructed indexed child grains; the notIndexed phase is not a
-% reconstruction candidate. <parentGrainReconstructor.mergeInclusions.html
+% These inclusions are unreconstructed indexed child grains; the notIndexed
+% phase is not a reconstruction candidate.
+% <parentGrainReconstructor.mergeInclusions.html
 % |mergeInclusions|> absorbs inclusions of at most five pixels into their
 % surrounding reconstructed parent grains.
 
@@ -234,9 +234,7 @@ plot(job.parentGrains,parentColor,'figSize','large')
 
 parentEBSD = job.ebsd;
 
-parentColor = ipfKey.orientation2color(...
-  parentEBSD('Ti (Beta)').orientations);
-plot(parentEBSD('Ti (Beta)'),parentColor,'figSize','large')
+plot(parentEBSD('Ti (Beta)'),'ipfy','figSize','large')
 
 %%
 % The pixel colours are piecewise consistent with the reconstructed beta
