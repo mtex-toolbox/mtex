@@ -76,7 +76,7 @@ if (nargout == 2)
   % d = real(acos(dot(v.subSet(col_idx), w.subSet(row_idx))));
 
   d = angle(v.subSet(col_idx), w.subSet(row_idx), 'noSymmetry');
-  d = sparse(row_idx, col_idx, d, numel(w), numel(v));
+  d = sparse(row_idx, col_idx, d, numel(w), orig_size);
 end
 
 

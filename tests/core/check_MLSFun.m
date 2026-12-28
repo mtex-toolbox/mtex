@@ -172,6 +172,8 @@ w = vector3d.rand(20); w = w(w.z < 0);
 [~,d] = F.nodes.find(w,5);
 dRef = sort(angle(w(:),v(:).'),2);
 assertAlmostEqual(d,dRef(:,1:5),'antipodal neighbors from the other hemisphere')
+[ind,d] = F.nodes.find(w,20*degree);
+assert(isequal(size(ind),size(d)),'check_MLSFun: antipodal neighbors and distances differ in size')
 
 end
 
