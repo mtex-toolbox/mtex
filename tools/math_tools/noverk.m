@@ -31,9 +31,9 @@ for i = 1 : numel(n)
   end
 end
 if (isscalar(n) && ~isscalar(k))
-  a = reshape(t, size(k));
+  a = reshape(a, size(k));
 elseif (~isscalar(n) && isscalar(k))
-  a = reshape(t, size(n));
+  a = reshape(a, size(n));
 end
 
 end

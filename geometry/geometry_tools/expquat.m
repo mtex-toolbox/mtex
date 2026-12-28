@@ -27,7 +27,7 @@ if isa(tq,'tensor') && tq.rank == 2
 elseif isnumeric(tq) && size(tq,1) == 3 && size(tq,2) == 3
   
   % for matrices extract correct entries
-  tq = rehape(vector3d(tq(3,2,:),-tq(3,1,:),tq(2,1,:)),[],1);
+  tq = reshape(vector3d(tq(3,2,:),-tq(3,1,:),tq(2,1,:)),[],1);
       
 elseif isnumeric(tq)
 
