@@ -29,7 +29,7 @@ fi
 
 : > "$LOG_FILE"
 
-# A shared engine name is a unix socket under $TMPDIR that MATLAB does not clean
+# A shared engine name is a unix socket in /tmp, whatever $TMPDIR says, that MATLAB does not clean
 # up when it exits. A leftover one makes shareEngine error and fall back to a
 # default name, which matlab_run.py then cannot find - so drop it up front.
 #
@@ -37,7 +37,7 @@ fi
 # session is running, not who owns the socket: run this from a second checkout
 # and it used to unlink a live session's socket and register under its name,
 # leaving that session alive but unreachable for good.
-SOCKET="${TMPDIR:-/tmp}/$SESSION_NAME"
+SOCKET="/tmp/$SESSION_NAME"
 if [[ -S "$SOCKET" ]]; then
     # match on the binary, not on shareEngine: the grep below carries the name
     # in its own argv and pgrep would otherwise report that as the owner

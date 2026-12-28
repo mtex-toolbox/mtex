@@ -27,7 +27,7 @@ else
     rm -f "$PID_FILE"
 fi
 
-# shareEngine registers the name as a unix socket in $TMPDIR. MATLAB does not
+# shareEngine registers the name as a unix socket in /tmp. MATLAB does not
 # remove it on exit, so the next start_session.sh fails with "MATLAB session
 # 'mtexcc' already exists" and silently falls back to a default name that
 # matlab_run.py cannot connect to.
@@ -41,5 +41,5 @@ owner="$(pgrep -a -f glnxa64/MATLAB | grep -F "shareEngine('$SESSION_NAME')" \
 if [[ -n "$owner" ]]; then
     echo "Leaving $SESSION_NAME alone: still served by a live MATLAB (pid $owner)."
 else
-    rm -f "${TMPDIR:-/tmp}/$SESSION_NAME"
+    rm -f "/tmp/$SESSION_NAME"
 fi
