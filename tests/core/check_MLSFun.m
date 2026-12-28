@@ -19,7 +19,7 @@ checkOddDegree
 checkConstruction
 checkAntipodalSearch
 checkAntipodalMisorientation
-checkVariableSizeSolver
+checkVariableSize
 checkCrystalDirections
 
 disp('check_MLSFun: everything ok!')
@@ -218,14 +218,14 @@ assert(errAntipodal < 2 * err, ...
 end
 
 % -------------------------------------------------------------------------
-function checkVariableSizeSolver
-% neighborhoods of strongly varying size are solved in groups of similar size,
-% and a group may hold a single neighborhood
+function checkVariableSize
+% neighborhoods of about 16 to 750 nodes in one evaluation, solved in blocks of similar size
 
-sizes = [12;40];
-G = rand(sum(sizes),3);
-c = solve_lsq_book_varsize(ones(sum(sizes),1),G,G*[1;2;3],sizes);
-assertAlmostEqual(c,repmat([1;2;3],[1 1 2]),'solve_lsq_book_varsize, one neighborhood per group')
+v = [vector3d.rand(500);normalize(vector3d.Z + 0.1*vector3d.rand(700))];
+w = [vector3d.rand(200);vector3d.Z];
+f = @(x) x.x.^2 + 2*x.y.*x.z - 0.3*x.z.^2 + 0.5;
+F = S2FunMLS(v,f(v),'degree',2,'regularize',false,'delta',30*degree,'ofmax',200);
+assertAlmostEqual(F.eval(w),f(w),'S2FunMLS, neighborhoods of varying size')
 
 end
 

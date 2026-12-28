@@ -6,9 +6,6 @@ function [vals,warnings,conds,info] = evalKNN(F,v,varargin)
 
 v = v(:);
 N = numel(v);
-numf = numel(F);
-wantConds = nargout > 2;
-wantInfo = nargout > 3;
 warnings = initWarnings;
 
 % a smooth support radius needs a buffer of candidates outside the support
@@ -61,44 +58,14 @@ if F.detectOutliers
 end
 weights = max(real(weights),0);
 
-% the candidates come sorted by distance, so the columns beyond the last
-% positive weight carry no weight at any center and drop out
-if ~F.subsample
-  nn = max([find(any(weights > 0,1),1,'last'),1]);
-  ind = ind(:,1:nn);
-  weights = weights(:,1:nn);
-end
-WBook = permute(weights,[2 3 1]);
-clear weights dist deltas
-
-% ind is N × nn, the local systems are the pages of nn × ... × N books
-gridId = reshape(ind.',[],1);
-centerId = repelem((1:N).',nn,1);
-clear ind
-
-[G,basisAtCenters] = localBasis(F,v,centerId,gridId);
-GBook = permute(reshape(G,nn,N,F.dim),[1 3 2]);
-gBook = permute(basisAtCenters,[2 3 1]);
-clear G centerId
-
-% local function values
-gridVals = reshape(F.values(:),numel(F.nodes),numf);
-fBook = permute(reshape(gridVals(gridId,:),nn,N,numf),[1 3 2]);
-clear gridId gridVals
-
-solveArgs = solveOptions(F,gBook,varargin{:});
-if wantInfo
-  [cBook,conds,info] = solve_lsq_book_constsize(WBook,GBook,fBook,solveArgs{:});
+if nargout > 3
+  [vals,conds,info] = evalLocal(F,v,ind,weights,varargin{:});
   info.deltaFallback = deltaFallback;
   info.candidateLimit = candidateLimit;
-elseif wantConds
-  [cBook,conds] = solve_lsq_book_constsize(WBook,GBook,fBook,solveArgs{:});
+elseif nargout > 2
+  [vals,conds] = evalLocal(F,v,ind,weights,varargin{:});
 else
-  cBook = solve_lsq_book_constsize(WBook,GBook,fBook,solveArgs{:});
+  vals = evalLocal(F,v,ind,weights,varargin{:});
 end
-
-% evaluate the local coefficient vectors
-vals = permute(sum(cBook .* gBook,1),[3 2 1]);
-if isalmostreal(F.values), vals = real(vals); end
 
 end

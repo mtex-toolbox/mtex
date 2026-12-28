@@ -13,7 +13,7 @@ classdef (Abstract) MLSFun
 % derived classes.
 %
 % See also
-% S2FunMLS SO3FunMLS solve_lsq_book_constsize solve_lsq_book_varsize
+% S2FunMLS SO3FunMLS solve_lsq_book_constsize
 
 properties
   nodes = []                 % points where the function values are known
