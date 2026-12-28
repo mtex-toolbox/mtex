@@ -18,9 +18,9 @@ function check_ebsdImportH5
 %
 % Two traps worth knowing, both of which cost time here:
 %
-%  * isequal is the WRONG comparison for two loads of the same scan. In scan
-%    3 - the only one with unindexed points - 113995 of the 485140 pixels
-%    carry NaN rotations, and isequal(NaN,NaN) is false, so two bit-identical
+%  * isequal is the WRONG comparison for two loads of the same scan. A
+%    pixel that is not indexed - 13 in scan 3, all 485140 in scan 4 - carries
+%    a NaN rotation, and isequal(NaN,NaN) is false, so two bit-identical
 %    loads compare unequal. isequaln is used below. max(abs(a-b)) does not
 %    catch it either, since max skips NaN and reports 0.
 %  * angle() is the wrong comparison too: 2*acos(|dot|) next to dot == 1 is
@@ -195,8 +195,8 @@ function scans = checkEveryDataSet(fname)
 
 scans = cell(1,4);
 
-% only scan 3 has unindexed points, so only its rotations carry NaN
-nNotIndexed = [0 0 113995 0];
+% EMSphInx marks a pixel it did not index by phase 255, all of them in scan 4
+nNotIndexed = [0 0 13 485140];
 
 for k = 1:4
 
@@ -239,13 +239,12 @@ for k = 2:numel(scans)
 end
 
 % pinned by value, so that a scan being silently swapped for another is
-% caught rather than just "they differ"
+% caught rather than just "they differ" - scan 4 has no orientations
 firstEuler = [251.64 34.73 124.37; ...
               107.20 90.41 272.47; ...
-              194.00 43.39 305.18; ...
-              135.00 180.00 225.00];
+              194.00 43.39 305.18];
 
-for k = 1:numel(scans)
+for k = 1:size(firstEuler,1)
   [a,b,c] = Euler(scans{k}.rotations(1),'Bunge');
   got = [a b c]/degree;
   assert(max(abs(got - firstEuler(k,:))) < 0.01, ...
