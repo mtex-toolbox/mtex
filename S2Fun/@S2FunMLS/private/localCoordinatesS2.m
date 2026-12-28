@@ -13,21 +13,15 @@ nz = nodes.z(gridId);
 d = cx .* nx + cy .* ny;
 z = d + cz .* nz;
 
-x = zeros(size(nx));
-y = zeros(size(ny));
-
 % the shortest rotation, with (1-cz)/(cx^2+cy^2) = 1/(1+cz) against
 % cancellation near the north pole
-south = (1 + cz) < 1e-10;
-regular = ~south;
-if any(regular)
-  h = 1 ./ (1 + cz(regular));
-  x(regular) = nx(regular) - cx(regular) .* nz(regular) - cx(regular) .* d(regular) .* h;
-  y(regular) = ny(regular) - cy(regular) .* nz(regular) - cy(regular) .* d(regular) .* h;
-end
+h = nz + d ./ (1 + cz);
+x = nx - cx .* h;
+y = ny - cy .* h;
 
 % the shortest rotation is singular at the south pole, where a right-handed
 % tangent frame from the projected x-axis takes its place
+south = (1 + cz) < 1e-10;
 if any(south)
   csx = cx(south);
   csy = cy(south);

@@ -194,8 +194,9 @@ methods
       return
     end
 
-    % Wendland C6 in Horner form, it is evaluated once per center and neighbor
-    wendlandC6 = @(t) max(1-t,0).^8 .* (((32*t + 25).*t + 8).*t + 1);
+    % evaluated once per center and neighbor, hence squares and the Horner form
+    wendlandC2 = @(t) (max(1-t,0).^2).^2 .* (4*t+1);
+    wendlandC6 = @(t) ((max(1-t,0).^2).^2).^2 .* (((32*t + 25).*t + 8).*t + 1);
 
     switch lower(char(weightfun))
       case 'hat'
@@ -224,11 +225,11 @@ methods
       case 'c1hat'
         F.w = @(t) max(1-t.^2,0).^2;
       case 'wendland'
-        F.w = @(t) max(1-t,0).^4 .* (4*t+1);
+        F.w = wendlandC2;
       case 'wendlandc6'
         F.w = wendlandC6;
       case 'wendlandsquared'
-        F.w = @(t) (max(1-t,0).^4 .* (4*t+1)).^2;
+        F.w = @(t) wendlandC2(t).^2;
       case 'wendlandc6squared'
         F.w = @(t) wendlandC6(t).^2;
       otherwise
