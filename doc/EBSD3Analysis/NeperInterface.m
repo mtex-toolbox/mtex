@@ -71,12 +71,14 @@ end
 %
 % Neper uses the integer |id| as the seed for the initial seed positions.
 % Reusing it makes the initial tessellation repeatable. The default is |1|.
+% The grain orientations are drawn by MATLAB, and |rng| makes them repeatable.
 %
 % The |morpho| string sets the target cell morphology. The default
 % |'graingrowth'| is an alias for the lognormal equivalent-diameter and
 % sphericity distributions below. Neper documents further choices under
 % <https://neper.info/doc/neper_t.html#cmdoption-morpho morphology options>.
 
+rng(1)
 if hasNeper
   neper.id = 529;
   neper.morpho = ...

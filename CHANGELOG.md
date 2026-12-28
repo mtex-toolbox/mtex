@@ -892,6 +892,9 @@ port).
 ### 3D EBSD and Grains
 
 - `grain3d/principalComponents` of triangulated grains converted a matrix by `.xyz`
+- Neper cuts its output path at the first dot, so with `neper.filePath` below a folder like
+  `C:\Users\first.last` the grains went to another file and the import failed. Neper runs in
+  `neper.filePath` with plain file names, and that path may hold dots and spaces
 - `neper.simulateChildGrains` searched a parent's lamellae in a window of 50 grains and
   stopped when a parent had more (about 66 at the default width), leaving the others
   without children; it scans grain by grain

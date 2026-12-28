@@ -91,7 +91,7 @@ mtexTitle('Parent grains')
 
 dSection = 2*sqrt(grainSlice.area/pi);
 dParent = (6*grains(grainSlice.Id3d).volume/pi).^(1/3);
-figure
+close all
 scatter(dParent,dSection,24,'filled')
 hold on
 limit = max([dParent;dSection]);

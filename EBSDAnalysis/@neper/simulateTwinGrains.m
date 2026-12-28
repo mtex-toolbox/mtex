@@ -40,8 +40,7 @@ nA = ori .* bndA.discreteSample(numel(ori));
 % 4 ...
 % where x,y,z are specimen coordinates
 d = [(1:length(nA)).',nA.xyz];
-lamFile = [this.filePathUnix 'lamnormals.txt'];
-fid = fopen(lamFile,'w');
+fid = fopen([this.filePath 'lamnormals.txt'],'w');
 fprintf(fid,"%d %f %f %f\n",d.');
 fclose(fid);
 
@@ -53,12 +52,6 @@ end
 
 lamellaWidth = get_option(varargin,'width',(prod(cubeSize) / numGrains)^(1/3)/4);
 
-if check_option(varargin,'silent')
-  output2file = ['>> ' this.filePath 'neper.log'];
-else
-  output2file = '';
-end
-
 morpho = char(this.morpho);
 if check_option(varargin,'aspectRatio')
   morpho = [morpho,',aspratio (' ...
@@ -68,16 +61,14 @@ end
 %diameq:normal(10,1),aspratio' aspectRatio
 
 % simulate grains without macroscopic preferred normal direction
-com  = [this.cmdPrefix ' neper -T -n ' num2str(numGrains) ...
+runNeper(this,['-T -n ' num2str(numGrains) ...
   '::from_morpho -morpho "' morpho ...
-  '::lamellar(w=' xnum2str(lamellaWidth) ',v=msfile(' lamFile '))"' ...
+  '::lamellar(w=' xnum2str(lamellaWidth) ',v=msfile(lamnormals.txt))"' ...
   ' -id ' num2str(this.id) ' -morphooptistop "iter=' num2str(this.iterMax) '"' ...
   ' -domain "' char(this.geometry) '"' ...
-  ' -o ' this.filePathUnix this.fileName3d output2file];
+  ' -o ' this.fileName3d],varargin{:});
 
-system(com);
-
-grains = grain3d.load([this.filePathUnix this.fileName3d '.tess']);
+grains = grain3d.load([this.filePath this.fileName3d '.tess']);
 
 % determine number of twins for each host grain
 numTwins = zeros(1,numGrains);
