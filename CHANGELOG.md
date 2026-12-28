@@ -561,9 +561,10 @@ including 6.1 have one combined list there and no entry here.
   a unit quaternion entered the odd basis, and it is fixed only relative to a center.
   An odd degree switches to centered coordinates on both classes now
 - a range search whose neighbourhood sizes differ by more than a factor two crashed
-  in `solve_lsq_book_varsize` ("left and right sides have a different number of
-  elements") whenever a size group held one neighbourhood, since `repelem` of a
-  scalar returns a row
+  ("left and right sides have a different number of elements") whenever a size group
+  held one neighbourhood, since `repelem` of a scalar returns a row.
+  `solve_lsq_book_varsize` is gone, every neighbourhood goes through
+  `solve_lsq_book_constsize`
 - an antipodal `S2FunMLS` searched its nodes, not their antipodes: `vector3d/find`
   doubled the points to [v;-v] but kept the KD tree of v. For nodes on the upper
   hemisphere a center on the lower one got neighbours 0.77 to 0.90 rad away instead of
@@ -593,18 +594,28 @@ including 6.1 have one combined list there and no entry here.
   inversion, and the fold of the specimen symmetry left the flag on unequal symmetries.
   `eval` adds the inverted nodes as nodes of their own now, as `orientation/find`
   already does for its search: 0.012, 1.2e-3 and 1.8e-5
-- `orientation/find` with two symmetries asks for k times the number of symmetric copies
-  as candidates, and held them for all queries at once: an antipodal 432/432
+- `orientation/find` took the k nearest from k times the number of symmetric copies as
+  candidates, and held them for all queries at once: an antipodal 432/432
   `SO3FunMLS` of 1500 nodes at degree 4 exceeded 12 GB and was ended by the
-  out-of-memory killer. The k nearest are found in batches of about 2 GB now, which
-  share one KD tree; that case peaks at 2.4 GB, and the plain 432/432 construction
-  keeps its time. A single query point with a symmetry failed ("logical indices contain
+  out-of-memory killer. Two copies of one point are at least one rotation of the group
+  apart, so it asks for k candidates now and doubles them for the queries with fewer than
+  k distinct ones, in batches of about 2 GB that share one KD tree. That case takes 9 s
+  and peaks at 2.3 GB, the plain 432/432 construction 3.7 s instead of 200 s, one with
+  symmetry 432 and 3000 nodes 1.2 s instead of 5.8 s; indices and distances are the
+  same. A single query point with a symmetry failed ("logical indices contain
   a true value outside of the array bounds") and works now
 - MLS evaluation builds its local systems only from the KNN candidates that carry a
-  positive weight at some center of a batch. With the smooth support radius about a
-  third of the fetched candidates lie outside every support. Default options, 50000
-  points on S2: 2.99 to 2.55 s, 10000 on SO(3): 2.43 to 2.03 s, values equal to 2e-14.
-  The batches hold about 2 GB
+  positive weight. With the smooth support radius about a third of the fetched candidates
+  lie outside every support. Default options, 50000 points on S2: 2.99 to 2.55 s, 10000
+  on SO(3): 2.43 to 2.03 s, values equal to 2e-14
+- MLS evaluation solves its local systems in blocks of about 32 MB that stay in the
+  cache (`private/evalLocal.m`), centers with neighborhoods of similar size together, and
+  the solver computes eigenvalues only where the estimated condition is near the cap. One
+  thread, degree 4: 10000 nodes and 20000 points on S2 1.90 to 0.86 s, 5000 and 5000 on
+  SO(3) 2.01 to 1.09 s. Values equal to 1e-13, and to 5e-10 for nodes within 1e-3 rad of
+  a great circle, where one rounding error in the nodes moves them by 3e-10
+- `vector3d/find` with a radius returned for axes a distance matrix with twice as many
+  columns as points, the second half empty
 - an MLS function of degree 0 with range search returned 0 at a center without a node
   within `delta`. Such a center takes a minimal KNN neighborhood now and the
   `rangeTooFew` warning is issued, as at higher degrees

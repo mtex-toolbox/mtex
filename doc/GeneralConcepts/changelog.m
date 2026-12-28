@@ -193,6 +193,14 @@
 % and a table of the methods. The pages behind it treat martensite and
 % titanium with the neighbour energy, and then every method on its own.
 %
+% *Faster moving least squares functions*
+%
+% The evaluation of |S2FunMLS| and |SO3FunMLS| takes about half the time from
+% degree 4 on. Finding the nearest orientations under a crystal symmetry is
+% much faster as well: an |SO3FunMLS| with cubic crystal symmetry is
+% constructed in a fifth of the time, and one of cubic misorientations in
+% seconds rather than minutes.
+%
 % *No toolboxes needed*
 %
 % MTEX runs without any MATLAB toolbox. Nearest neighbour searches use the
