@@ -205,6 +205,10 @@
 %
 % * Oxford |.h5oina| phases stored without a valid space group take their
 % stored Laue class, so titanium maps import as 6/mmm
+% * MTEX warns if the header of an Oxford |.h5oina| file states an EBSD
+% camera that is turned against the tilt axis of the specimen. The Euler
+% angles of such a file, e.g. |copper29.h5oina|, may be turned against the
+% map; see <EBSDVendors.html EBSD Vendors>
 % * EDAX HDF5 maps with unmeasured pixels load as hexagonal maps.
 % |ebsd.opt.unplaced| counts the left out pixels
 % * EMSphInx phases without a material name are named after their master

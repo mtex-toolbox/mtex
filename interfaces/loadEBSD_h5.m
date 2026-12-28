@@ -273,6 +273,18 @@ if check_option(varargin,{'setting','EulerCorrection'}) || ...
   % forwarding the options is what lets 'wizard' suppress the note about
   % the assumed setting - the branch above already ruled out a 'setting'
   ebsd = applyEulerCorrectionTable(ebsd,ext,varargin{:});
+elseif isfield(ebsd.opt,'cameraAzimuth') && abs(ebsd.opt.cameraAzimuth) > 10*degree
+  mtexWarning('MTEX:turnedCamera', ...
+    ['The header states an EBSD camera that is turned by %.1f degree about the ' ...
+    'surface normal against the tilt axis of the specimen. Unless the camera ' ...
+    'was mounted this way, the Euler angles are turned against the map by the ' ...
+    'same angle. The traces of twin boundaries tell which is true. The ' ...
+    'orientations are aligned with the map by\n\n' ...
+    'ebsd = rotate(ebsd,rotation.byAxisAngle(zvector,%.1f*degree),''keepXY'')' ...
+    '\n\n' ...
+    'Click %s for more information.'], ...
+    ebsd.opt.cameraAzimuth/degree,ebsd.opt.cameraAzimuth/degree, ...
+    doclink('EBSDReferenceFrame','here'))
 end
 
 % a file does not change how the session plots, but a convention the caller
@@ -711,6 +723,10 @@ function out = ebsd_default(raw_data)
 
   ebsd.opt.header = header;
 
+  if isfield(raw_data, 'cameraAzimuth')
+    ebsd.opt.cameraAzimuth = raw_data.cameraAzimuth;
+  end
+
   % put the map into a frame carrying the convention, do not repoint the session
   if isfield(raw_data, 'how2plot')
     fr = copy(specimenFrame.default);
@@ -832,6 +848,20 @@ function out = map_correction_scanRotation(raw_data)
   if isnan(omega), omega = 0; end
 
   out = rotation.byAxisAngle(xvector,pi) * rotation.byAxisAngle(zvector,omega);
+
+end
+
+function out = cameraAzimuth_header(raw_data)
+% The angle about the surface normal from the tilt axis to the horizontal
+% axis of the detector, both in the sample surface frame CS1. It is zero for
+% a camera the tilted surface faces.
+
+  tiltAxis = double(raw_data.tiltAxis(1));
+  tilt = rotation.byAxisAngle(vector3d.byPolar(pi/2,tiltAxis),double(raw_data.tilt(1)));
+  camera = rotation.byEuler(double(raw_data.detector(:).'));
+
+  x3 = tilt \ (camera * xvector);
+  out = mod(x3.rho - tiltAxis + pi, 2*pi) - pi;
 
 end
 

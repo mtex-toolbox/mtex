@@ -623,6 +623,19 @@ including 6.1 have one combined list there and no entry here.
 
 ### Interfaces
 
+- `copper29.h5oina` (Zenodo 16902083) loads with orientations 90 degree off the map about
+  the surface normal. The importer does what the header says; the header states a camera
+  (`Detector Orientation Euler` 29.43, 73.71, 79.15) turned by 88.4 degree against the
+  tilt axis, and AZtec computed the Euler angles with it. The {111} traces of 2227 twin
+  pairs fit after a turn by 90.5 +- 0.4 degree. The `cameraAzimuth` formatter of
+  `loadEBSD_h5` takes this angle from the header into `ebsd.opt.cameraAzimuth`, and
+  `MTEX:turnedCamera` warns above 10 degree and names the turn; an explicit
+  `'EulerCorrection'` skips it. All other Oxford files at hand, local and on Zenodo,
+  stay below 5 degree. The turn is not applied by itself, since a specimen tilted about y
+  under a wrong `Tilt Axis` gives the same header
+- Z1 out of the surface for Oxford maps is verified: the traces of coherent twins in fcc
+  metals, magnesium and calcite follow the twin plane for scan rotation pi and 0, and do
+  not with Z1 into the surface (discussion #2636)
 - An Oxford `.h5oina` phase without a valid space group took the space group of another
   phase or none. Each phase is read on its own, a valid space group first and the stored
   Laue class otherwise, with one case-insensitive lookup of the field names; both Ti

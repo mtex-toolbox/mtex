@@ -18,9 +18,9 @@ function check_ebsdImportH5
 %
 % Two traps worth knowing, both of which cost time here:
 %
-%  * isequal is the WRONG comparison for two loads of the same scan. In scan
-%    3 - the only one with unindexed points - 113995 of the 485140 pixels
-%    carry NaN rotations, and isequal(NaN,NaN) is false, so two bit-identical
+%  * isequal is the WRONG comparison for two loads of the same scan. A
+%    pixel that is not indexed - 13 in scan 3, all 485140 in scan 4 - carries
+%    a NaN rotation, and isequal(NaN,NaN) is false, so two bit-identical
 %    loads compare unequal. isequaln is used below. max(abs(a-b)) does not
 %    catch it either, since max skips NaN and reports 0.
 %  * angle() is the wrong comparison too: 2*acos(|dot|) next to dot == 1 is
@@ -32,6 +32,7 @@ function check_ebsdImportH5
 
 % synthetic and does not need the 50 MB asset below
 checkOxfordSymmetry;
+checkOxfordCamera;
 checkExportIntoReference;
 
 fname = fullfile(mtexDataPath,'EBSD','EMSphinx.h5');
@@ -89,6 +90,58 @@ assert(isequal(pg,cases(:,4).'), ...
 end
 
 % =========================================================================
+function checkOxfordCamera
+% a camera turned against the tilt axis is reported with the turn that undoes it
+
+f = [tempname '.h5oina'];
+cleanup = onCleanup(@() delete(f));
+head = '/1/EBSD/Header/';
+writeStr(f,'/Manufacturer','Oxford Instruments');
+fields = {'X Step',1;'Y Step',1;'X Cells',3;'Y Cells',3;'Tilt Angle',70*degree; ...
+  'Tilt Axis',0;'Scanning Rotation Angle',0;'Detector Orientation Euler',[0 0 0]};
+for k = 1:size(fields,1), writeNum(f,[head fields{k,1}],fields{k,2}); end
+writeStr(f,[head 'Phases/1/Phase Name'],'Copper');
+writeNum(f,[head 'Phases/1/Lattice Dimensions'],[1 1 1]);
+writeNum(f,[head 'Phases/1/Lattice Angles'],[90 90 90]*degree);
+writeNum(f,[head 'Phases/1/Space Group'],225);
+writeNum(f,'/1/EBSD/Data/Phase',ones(9,1));
+h5create(f,'/1/EBSD/Data/Euler',[3 9]);
+
+ori = rotation.byEuler(20*degree,40*degree,60*degree);
+
+for scan = [0 pi]
+  for tiltAxis = [0 pi/2]
+    for azimuth = [0 5 90 -90]*degree
+
+      % the camera standing upright in front of the surface, turned by azimuth
+      turn = rotation.byAxisAngle(zvector,azimuth);
+      camera = rotation.byAxisAngle(vector3d.byPolar(pi/2,tiltAxis),70*degree) * ...
+        turn * rotation.byAxisAngle(zvector,tiltAxis) * rotation.byAxisAngle(xvector,20*degree);
+      [a,b,c] = Euler(camera,'Bunge');
+      h5write(f,[head 'Detector Orientation Euler'],[a;b;c]);
+      h5write(f,[head 'Tilt Axis'],tiltAxis);
+      h5write(f,[head 'Scanning Rotation Angle'],scan);
+      [a,b,c] = Euler(turn*ori,'Bunge');
+      h5write(f,'/1/EBSD/Data/Euler',repmat([a;b;c],1,9));
+
+      lastwarn('');
+      e = load1(f,{});
+      [~,warnId] = lastwarn;
+      if azimuth == 0, upright = e.rotations; end
+
+      assert(strcmp(warnId,'MTEX:turnedCamera') == (abs(azimuth) > 10*degree), ...
+        'check_ebsdImportH5: camera turned by %.0f degree gave the warning "%s"',azimuth/degree,warnId);
+      e = rotate(e,rotation.byAxisAngle(zvector,e.opt.cameraAzimuth),'keepXY');
+      assert(max(angle(e.rotations,upright),[],'all') < 1e-3*degree, ...
+        'check_ebsdImportH5: camera turned by %.0f degree is not undone',azimuth/degree);
+
+    end
+  end
+end
+
+end
+
+% =========================================================================
 function checkHeaderOnly(fname)
 % 'headerOnly' must give the phase metadata without reading 485140 pixels
 
@@ -142,8 +195,8 @@ function scans = checkEveryDataSet(fname)
 
 scans = cell(1,4);
 
-% only scan 3 has unindexed points, so only its rotations carry NaN
-nNotIndexed = [0 0 113995 0];
+% EMSphInx marks a pixel it did not index by phase 255, all of them in scan 4
+nNotIndexed = [0 0 13 485140];
 
 for k = 1:4
 
@@ -186,13 +239,12 @@ for k = 2:numel(scans)
 end
 
 % pinned by value, so that a scan being silently swapped for another is
-% caught rather than just "they differ"
+% caught rather than just "they differ" - scan 4 has no orientations
 firstEuler = [251.64 34.73 124.37; ...
               107.20 90.41 272.47; ...
-              194.00 43.39 305.18; ...
-              135.00 180.00 225.00];
+              194.00 43.39 305.18];
 
-for k = 1:numel(scans)
+for k = 1:size(firstEuler,1)
   [a,b,c] = Euler(scans{k}.rotations(1),'Bunge');
   got = [a b c]/degree;
   assert(max(abs(got - firstEuler(k,:))) < 0.01, ...
