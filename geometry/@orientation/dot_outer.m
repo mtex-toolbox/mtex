@@ -83,8 +83,8 @@ if isLaue(cs) || isLaue(ss) || (isProper(cs) && isProper(ss) ...
 else
   
   if check_option(varargin,'all')
-    d = dot_outer(g1,symmetrise(g2,cs,ss).');
-    d = reshape(d,length(g1),length(g2),[]);
+    d = dot_outer(rotation(o1),rotation(symmetrise(o2,cs,ss)).');
+    d = reshape(d,length(o1),length(o2),[]);
   elseif (l1 < l2) && (l1>0)
     d = dot_outer_i(o2,o1,cs,ss).';   
   else 
