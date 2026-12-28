@@ -122,6 +122,11 @@ assert(all(back.isImproper), ...
 
 assertSame(r,back,tol,'the improper matrix')
 
+% the product with -1 is the inversion, from both sides
+r = rotation.rand(5,1);
+assertSame(-r,-1*r,tol,'the product -1*r')
+assertSame(-r,r*-1,tol,'the product r*-1')
+
 end
 
 % =========================================================================
