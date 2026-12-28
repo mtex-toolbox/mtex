@@ -82,6 +82,13 @@ Considered and left: the smooth-delta helper (its range search defines the value
 refinement step of the solver (E2), distances straight from the KD tree in
 `vector3d/find` (core function used everywhere).
 
+Speed, 2026-12-28 (branch `feature/fastMLS`): the local systems are solved in blocks of
+about 32 MB (`evalLocal`, used by the KNN and the range evaluation), the solver computes
+eigenvalues only where the estimated condition is near the cap, `orientation/find` asks for
+k candidates and doubles only for queries with fewer than k distinct ones. The remaining
+time is spread evenly over the KD tree search, the basis and the solver; the construction on
+SO(3) is mostly `calcVoronoiVolume` (one `convhull` per cell).
+
 Verification:
 - battery of 42 cases, original vs new (scripts and .mat in the session scratchpad):
   every case without a planned change agrees to 2e-14 relative in the values and
@@ -315,12 +322,10 @@ E1. No stored copies in `SO3FunMLS/eval` (decided direction, 2026-10-16). The lo
     which is empty away from fixed points and complete by the triangle inequality. In
     KNN mode keep the nn nearest copies. This removes the |G|-fold node copies, the
     auxiliary grid rebuilt per call (B7), and the one-sided radius limit.
-    Note: `orientation/find` folds the smaller group and the inversion internally
-    (findFold) and asks the KD tree for k*|G| candidates; that, not the local solve,
-    dominates with two symmetries (construction 24 s of 25 s for 1500 nodes 432/432 at
-    degree 2). Embeddings (Hielscher, Lippert) would avoid the fold in the search, but
-    MTEX's `embedding` has 7 to 27 dimensions for the crystal groups and ignores the
-    specimen symmetry.
+    Note: `orientation/find` folds the smaller group and the inversion into the nodes
+    internally (`foldSymmetry`). Embeddings (Hielscher, Lippert) would avoid the fold in
+    the search, but MTEX's `embedding` has 7 to 27 dimensions for the crystal groups and
+    ignores the specimen symmetry.
 E2. Solver: for pages without active regularization solve the rectangular problem by QR
     (`pagemldivide(B, fw)`) instead of Gram + one refinement step. The Gram matrix is still
     needed for the amplification that decides activation, so the gain is accuracy (kappa
