@@ -64,7 +64,6 @@ sqrtW_book = sqrt(W_book ./ meanW);
 
 B_book = sqrtW_book .* G_book;
 fw_book = sqrtW_book .* f_book;
-clear G_book f_book W_book sqrtW_book;
 
 % normalize columns; regularization therefore does not depend on basis scaling
 % vecnorm avoids the two full-size temporaries of sqrt(sum(abs(B).^2))
@@ -90,7 +89,6 @@ end
 % normalized Gram matrices and right-hand sides
 % the transpose flag of pagemtimes keeps the adjoint book from being formed
 H_book = pagemtimes(B_book, 'ctranspose', B_book, 'none');
-H_book = (H_book + conj(permute(H_book, [2, 1, 3]))) / 2;
 
 if regularize
   rhs_book = pagemtimes(B_book, 'ctranspose', fw_book, 'none');
@@ -101,8 +99,7 @@ end
   dim, N, B_book, centeredEvaluation, varargin);
 
 if centeredEvaluation
-  [H_num, H_perp, C0_book, b_book, a_book, ...
-      numericalRidge, centerAmplification] = ...
+  [C0_book, b_book, a_book, numericalRidge, centerAmplification] = ...
     analyzeCenteredDirection(H_book, numericalCondMax, eigFloorRel);
 else
   % Evaluation uses g.'*c, hence conj(g) is its Riesz vector for complex bases.
@@ -111,9 +108,6 @@ else
   u_book = q_book ./ max(qnorm, realmin);
   [H_num, H_perp, numericalRidge, centerAmplification] = ...
     analyzeGeneralDirection(H_book, u_book, numericalCondMax, eigFloorRel);
-  C0_book = [];
-  b_book = [];
-  a_book = [];
 end
 
 % condition diagnostics of the unregularized Gram matrix
@@ -166,8 +160,17 @@ end
   shapeRegularizationAmount(centerAmplification, ...
     mincond, maxcond, targetcond, eigFloorRel);
 
-H_reg = H_num + reshape(etaReference, 1, 1, N) .* H_perp;
 shapeRegularization = etaReference;
+
+% on an inactive page H_reg is the normalized Gram matrix itself
+active = (numericalRidge > 0) | (shapeRegularization > 0);
+if centeredEvaluation
+  H_reg = H_book;
+  H_reg(2:end,2:end,active) = ...
+    (1 + reshape(etaReference(active), 1, 1, [])) .* C0_book(:,:,active);
+else
+  H_reg = H_num + reshape(etaReference, 1, 1, N) .* H_perp;
+end
 
 % degree weighting is applied in the C0-metric, equal multipliers recover the former method
 basisDegrees = get_option(varargin, ...
@@ -182,11 +185,7 @@ if centeredEvaluation && dim > 1 && ~isempty(basisDegrees)
       centerAmplificationRegBound, eigFloorRel);
 end
 
-H_reg = (H_reg + conj(permute(H_reg, [2, 1, 3]))) / 2;
-
-% On an inactive page no regularization is applied at all, so H_reg is exactly
-% the normalized Gram matrix and one solve covers both kinds of page.
-active = (numericalRidge > 0) | (shapeRegularization > 0);
+% one solve covers both kinds of page
 c_scaled = pagemldivide(H_reg, rhs_book);
 
 % one step of iterative refinement for the pages that solve the plain problem
@@ -199,8 +198,6 @@ if ~all(active)
 end
 
 c_book = c_scaled ./ s_book;
-clear c_scaled rhs_book B_book fw_book s_book H_num H_perp;
-clear C0_book b_book a_book etaReference;
 
 if nargout > 1
   eigReg = pageeig(H_reg);
@@ -241,55 +238,34 @@ end
 
 
 % optimized block analysis for centered bases, where evaluation is e_1
-function [H_num, H_perp, C0, b, a, lambda, chi] = ...
+function [C0, b, a, lambda, chi] = ...
     analyzeCenteredDirection(H, kappaMax, eigFloorRel)
 
-  dim = size(H,1);
-  N = size(H,3);
-
-  if dim == 1
-    H_num = H;
-    H_perp = zeros(size(H), 'like', H);
-    C0 = zeros(0, 0, N, 'like', H);
-    b = zeros(0, 1, N, 'like', H);
-    a = reshape(real(H(1,1,:)), [], 1);
-    lambda = zeros(N,1);
-    chi = ones(N,1);
-    return;
-  end
-
-  C = H(2:end,2:end,:);
-  eigC = pageeig(C);
-  muMax = reshape(max(real(eigC), [], 1), [], 1);
-  muMin = reshape(min(real(eigC), [], 1), [], 1);
-  muMin = max(muMin, 0);
-  clear eigC;
+  C0 = H(2:end,2:end,:);
+  b = H(2:end,1,:);
+  a = reshape(real(H(1,1,:)), [], 1);
+  lambda = zeros(size(a));
+  [z, rcondC] = pagemldivide(C0, b);
 
   % This high condition cap is a numerical safeguard, not the approximation
-  % criterion. It acts only in the nonconstant coefficient space.
-  lambdaCond = max(0, ...
-    (muMax - kappaMax .* muMin) ./ (kappaMax - 1));
-  lambdaAbs = max(0, eigFloorRel .* max(muMax, 1) - muMin);
-  lambda = max(lambdaCond, lambdaAbs);
+  % criterion. It acts only in the nonconstant coefficient space. The estimated
+  % condition is a bound up to a small factor, so it tells which pages may need
+  % the ridge, and only these are worth their eigenvalues.
+  I = find(~(rcondC(:) > 100 / kappaMax));
+  if ~isempty(I)
+    eigC = real(pageeig(C0(:,:,I)));
+    muMax = reshape(max(eigC, [], 1), [], 1);
+    muMin = max(reshape(min(eigC, [], 1), [], 1), 0);
+    lambda(I) = max(max(0, (muMax - kappaMax .* muMin) ./ (kappaMax - 1)), ...
+      eigFloorRel .* max(muMax, 1) - muMin);
 
-  Iperp = eye(dim-1, 'like', H);
-  C0 = C + reshape(lambda, 1, 1, N) .* Iperp;
+    C0(:,:,I) = C0(:,:,I) + reshape(lambda(I), 1, 1, []) .* eye(size(C0,1), 'like', H);
+    z(:,:,I) = pagemldivide(C0(:,:,I), b(:,:,I));
+  end
 
-  b = H(2:end,1,:);
-  z = pagemldivide(C0, b);
-  r = reshape(real(sum(conj(b) .* z, 1)), [], 1);
-  r = max(r, 0);
-  a = reshape(real(H(1,1,:)), [], 1);
-
-  schurFloor = eigFloorRel .* max(a, 1);
-  schur = max(a - r, schurFloor);
+  r = max(reshape(real(sum(conj(b) .* z, 1)), [], 1), 0);
+  schur = max(a - r, eigFloorRel .* max(a, 1));
   chi = min(max(a ./ schur, 1), 1/eigFloorRel);
-
-  H_num = H;
-  H_num(2:end,2:end,:) = C0;
-
-  H_perp = zeros(size(H), 'like', H);
-  H_perp(2:end,2:end,:) = C0;
 end
 
 
