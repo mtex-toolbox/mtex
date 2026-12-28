@@ -26,7 +26,7 @@ else
   if s.isLaue
     rot = rot(~rot.i); % remove all improper rotations
   else
-    rot.i = zeros(size(rot));   % make all rotations proper
+    rot.i = false(size(rot));   % make all rotations proper
   end
   sP.rot = rot;
   sP.LaueRef = s.Laue;
