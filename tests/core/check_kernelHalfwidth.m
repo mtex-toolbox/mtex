@@ -39,6 +39,10 @@ end
 
 checkKernel(SO3LaplaceKernel,'SO3LaplaceKernel');
 
+% a kernel that never falls to half its maximum covers all rotations
+assert(SO3AbelPoissonKernel(0.1).halfwidth == pi && halfwidth(SO3Kernel(1)) == pi, ...
+  'check_kernelHalfwidth: the halfwidth of a flat kernel is not 180 degree')
+
 for s = [0.1 1.1 5]
   checkKernel(SO3SobolevKernel(s,'bandwidth',20), ...
     sprintf('SO3SobolevKernel(%g)',s));
@@ -47,7 +51,6 @@ end
 % ---------------------------------------------------------------------
 % KNOWN FAILURES, see https://github.com/mtex-toolbox/mtex/issues/2585 item 8
 %   checkKernel(SO3BumpKernel(1),'SO3BumpKernel(1)');
-%   checkKernel(SO3AbelPoissonKernel(0.1),'SO3AbelPoissonKernel(0.1)');
 %   checkKernel(SO3AbelPoissonKernel(0.99),'SO3AbelPoissonKernel(0.99)');
 % ---------------------------------------------------------------------
 
