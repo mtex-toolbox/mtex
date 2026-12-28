@@ -44,11 +44,11 @@ for ax = allAxes(:).'
     
     case 'ipdf' % inverse pole figure annotations
       
-      [varargout{1:nargout}] = plotIPDF(ori,varargin{:},'parent',ax,'noTitle');
+      [varargout{1:nargout}] = plotIPDF(tV.rot,varargin{:},'parent',ax,'noTitle');
      
     otherwise
     
-      [varargout{1:nargout}] = scatter(ori,varargin{:},'parent',ax);
+      [varargout{1:nargout}] = scatter(tV.rot,varargin{:},'parent',ax);
   end
 end
 

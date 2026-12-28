@@ -111,7 +111,7 @@ methods
   end
 
   function out = get.antipodal(S3F)
-    out = all(cellfun(@(x) x.antipodal ,S3F.components));
+    out = all(cellfun(@(x) logical(x.antipodal),S3F.components));
   end
     
   function out = get.bandwidth(S3F)

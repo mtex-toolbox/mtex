@@ -23,7 +23,7 @@ else
     v.y = v1.y ./ d.y;
     v.z = v1.z ./ d.z;
   catch
-    error(['Undefined function or method ''rdivide'' for input arguments of type ' class(v1) ' and ' class(v2) '.']);
+    error(['Undefined function or method ''rdivide'' for input arguments of type ' class(v1) ' and ' class(d) '.']);
   end
 end
 

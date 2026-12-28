@@ -141,7 +141,7 @@ classdef SO3Kernel
       v = my-2*v;
       
       hr = find(v(mind:end)>=0,1,'first')-1;
-      if isempty(hr), hr=0; end
+      if isempty(hr), hr=numel(v)-mind; end % a flat kernel never falls to half its maximum
       hl = mind-find(v(1:mind)>=0,1,'last');
       if isempty(hl), hl=0; end
       hw = max(hl,hr)*epsilon*degree;

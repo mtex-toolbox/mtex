@@ -101,6 +101,7 @@ budget, trim from outside these first.
 | quadruple point merging | `slow/check_removeQuadruplePoints` |
 | 3d grains, face orientation | `slow/check_orientFaces` |
 | convolution, all type pairs | `core/check_convolution` |
+| S2 vector fields — `dot` and `angle` in every representation | `core/check_S2VectorField` |
 | SO3 vector fields — tangent spaces, curl, div, antiderivative, rotate, quadrature | `core/check_SO3TangentVectors` |
 | SO3 vector field approximation — `interpolate`, `SO3VectorFieldRBF` | `slow/check_SO3VectorFieldApprox` |
 | `rotate` on `SO3Fun` subclasses | `core/check_SO3FunRotate` |

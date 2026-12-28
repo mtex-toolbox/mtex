@@ -13,9 +13,7 @@ function SO3F = inv(SO3F)
 %  
 
 % stop in simple case
-if isempty(SO3F.center) || SO3F.antipodal==true
-  return
-end
+if SO3F.antipodal==true, return; end
 
 % exchange wigner coefficients
 SO3F.center = inv(SO3F.center);

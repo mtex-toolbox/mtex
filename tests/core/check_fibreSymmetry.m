@@ -37,4 +37,9 @@ for k = 1:numel(pairs)
     '%s: %d distinct fibres for %d',name,multiplicity(f),pairs{k}{3});
 end
 
+% the Laue group made from 432 is m-3m
+f = fibre(Miller(1,2,4,crystalSymmetry('432').Laue,'uvw'),vector3d(1,2,3));
+assert(multiplicity(f) == 48,'check_fibreSymmetry:Laue', ...
+  '432.Laue: %d distinct fibres for 48',multiplicity(f));
+
 end

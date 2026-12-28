@@ -23,15 +23,15 @@ function q = power(q,n)
 
 % ensure q.a is non negative
 s = 1-2*(q.a<0);
-q.a = q.a*s;
-q.b = q.b*s;
-q.c = q.c*s;
-q.d = q.d*s;
+q.a = q.a.*s;
+q.b = q.b.*s;
+q.c = q.c.*s;
+q.d = q.d.*s;
 omega = 2*atan2(sqrt(q.b.^2 + q.c.^2 + q.d.^2),q.a);
 
-q.a = cos(n*omega/2);
+q.a = cos(n.*omega/2);
 
-fak = sin(n*omega/2) ./ sin(omega/2);
+fak = sin(n.*omega/2) ./ sin(omega/2);
 fak(~isfinite(fak)) = 1;
 
 q.b = q.b .* fak;

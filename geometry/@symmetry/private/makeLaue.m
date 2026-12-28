@@ -9,7 +9,7 @@ if s.id > 0, sL.id = symmetry.pointGroups(s.id).LaueId; end
 % double number of rotations
 rot = s.rot;
 rot = [rot(:),rot(:)];
-rot.i = repmat([0,1],size(rot,1),1);
+rot.i = repmat([false,true],size(rot,1),1);
 sL.rot = rot;
 
 end

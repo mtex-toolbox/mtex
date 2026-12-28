@@ -18,20 +18,11 @@ if isa(varargin{1},'EBSD')
   varargin{1} = varargin{1}.orientations;
 end
 
-if isa(varargin{1},'orientation')
-  n = length(varargin{1});
-  [~, T, Tv] = mean(varargin{:},'approximated');
-  [T, nd]=sort(T,'descend');
-  Tv = Tv(:,nd);
-  x = reshape(double(q),[],4);
-end
+[~, q, T, Tv] = mean(varargin{:});
+[T, nd] = sort(T,'descend');
+Tv = Tv(nd);
+n = length(q);
 
-
-chat = zeros(size(Tv));
-for i=1:size(Tv,1)
-  for j=1:size(Tv,2)
-   chat(i,j) = ((x*Tv(:,i)).^2)' * ((x*Tv(:,j)).^2);
-  end
-end
-
-chat = chat./n;
+% squared coordinates with respect to the principal axes
+x2 = (reshape(double(q),[],4) * reshape(double(Tv),[],4).').^2;
+chat = x2.' * x2 ./ n;
