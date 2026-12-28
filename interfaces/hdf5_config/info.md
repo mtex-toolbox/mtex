@@ -197,33 +197,29 @@ differ - so they are recorded here next to the h5oina reasoning rather than
 being rediscovered.
 
 `.ctf` states `AcqE1/2/3` and `.cpr` an `[Acquisition Surface]` section with
-`Euler1/2/3`, both in degree. These are one and the same quantity: the
-`EDXLMDTi64_alpha` map is exported both ways and carries `-90, 0, 0` in each.
-It is also the same quantity as h5oina's `Specimen Orientation Euler`, i.e.
-the acquisition surface CS1 against the user's own CS0, which is exactly the
-field that is *not* read for h5oina. So neither loader applies it - doing so
-would reintroduce in `.ctf` and `.crc` the very problem removed from the
-Oxford config. Since MTEX 7 the value is reported when it is not zero, so a
-user at least learns that the acquisition was not set up the way the assumed
-180 degree takes for granted; the note is suppressed for `'wizard'`, for an
-explicit `'EulerCorrection'` and under `generatingHelpMode`. It is not rare -
-non zero in 4 of the 11 `.ctf` and 3 of the 4 `.cpr` files at hand, and
-`niessen/TRWIP_HR_1CC.cpr` puts its `-90` on the *second* angle, so it is not
-a constant either.
+`Euler1/2/3`, both in degree. These are one and the same quantity, the rotation
+from CS1 to CS0, and the same as h5oina's `Specimen Orientation Euler`. What
+differs is the frame of the Euler angles: CS1 for `.crc` and `.h5oina`, CS0 for
+`.ctf`, whose header says *"Euler angles refer to Sample Coordinate system
+(CS0)!"*. Two maps exported both ways show it:
 
-Two reasons not to simply mirror the h5oina fix here:
+| map | surface | `.ctf` against `.crc` |
+| --- | --- | --- |
+| `MEA_ZrB2_60CR_1`, AZtec 2023 | (0, -90, 0) | turned by the surface, -90 degree about x, to 0.005 degree |
+| `EDXLMDTi64_alpha`, AZtec 2019 | (-90, 0, 0) | the same angles to 1e-4 degree |
 
-* a `.ctf` header states *"Euler angles refer to Sample Coordinate system
-  (CS0)!"*. If that is literal the export has already applied the acquisition
-  surface orientation and `AcqE` is a record of what was done, so applying it
-  again would double count.
-* neither format appears to state anything like `Scanning Rotation Angle`.
-  The `.ctf` header carries `TiltAngle` and `TiltAxis` but nothing for the
-  turn of the scan, so the angle of 180 degree has to be assumed there.
+So `loadEBSD_ctf` undoes the tilt, the second and third angle, before the 180
+degree about y, and leaves the first one, a rotation about the surface normal
+(`private/ctfCorrection.m`, which `exportEBSD_ctf` undoes). The two maps also fit
+another reading: only the newer AZtec converts the angles, but by all three. A
+pair from a recent AZtec with a non zero first angle would decide.
+`loadEBSD_crc` applies nothing. Both report a surface other than zero, except
+for `'wizard'`, for an explicit `'EulerCorrection'` and under
+`generatingHelpMode`.
 
-Deciding this needs a `.ctf` with a non zero `AcqE` together with the h5oina
-of the same map. `oli_test` has `AcqE = 0` and cannot distinguish the cases;
-`EDXLMDTi64_alpha` has `-90` but no h5oina twin.
+Neither format appears to state anything like `Scanning Rotation Angle`. The
+`.ctf` header carries `TiltAngle` and `TiltAxis` but nothing for the turn of the
+scan, so the angle of 180 degree has to be assumed there.
 
 Crystal vs. Cartesian Coordinate systeme:
 ??? seems to be default MTEX convention x||a* z||c

@@ -51,6 +51,10 @@
 %
 %   ebsd = EBSD.load('map.ctf','EulerCorrection',rotation.id);
 %
+% If a |.ctf| file states a tilted acquisition surface, its Euler angles
+% include that tilt, and MTEX undoes it, see <EBSDReferenceFrame.html
+% Reference Frame Alignment>.
+%
 % AZtec computes the Euler angles with the orientation of the EBSD camera
 % that is stored in the project. If this orientation is wrong, all Euler
 % angles are turned against the map by the same rotation. An |.h5oina| file
@@ -107,8 +111,8 @@
 %   ebsd = EBSD.load('map.ang');
 %
 % As for EDAX |.ang| files, the alignment of Euler angles and map is not
-% stored; check the assumed setting 2 against the specimen before relying
-% on directions in the map.
+% stored; MTEX assumes setting 4. Check it against the specimen before
+% relying on directions in the map.
 %
 %% 3D data: Xnovo, DREAM.3D and Neper
 %

@@ -30,6 +30,7 @@ function check_ebsdImport
 checkSquareCtf;
 checkHexCtf;
 checkMultiPhaseCtf;
+checkTiltedCtf;
 checkAng;
 checkOscPhaseOrder;
 checkEMSphInxAngROI;
@@ -182,8 +183,8 @@ e = load1('eclogite.ctf');
 expect(e, 'eclogite.ctf', ...
   'n', 617, 'nPhases', 8, 'unit', 'um', 'nIndexed', 613);
 
-expectRow(e, 'eclogite.ctf', 'first', 1,   [87.89 19.1],    [279.49 154.83 213.73]);
-expectRow(e, 'eclogite.ctf', 'last',  617, [500.6 108.9],   [194.97 49.10 255.43]);
+expectRow(e, 'eclogite.ctf', 'first', 1,   [87.89 19.1],    [204.87 94.02 115.13]);
+expectRow(e, 'eclogite.ctf', 'last',  617, [500.6 108.9],   [343.40 43.10 97.65]);
 
 % every phase in the file must have reached the phase map, and the ones that
 % are not notIndexed must carry a real crystal symmetry
@@ -201,8 +202,51 @@ end
 end
 
 % =========================================================================
+function checkTiltedCtf
+% a .ctf states its Euler angles against the tilt of the acquisition surface
+%
+% The angles are one bcc pixel of a map AZtec exported as .ctf and as .crc,
+% with the surface (0,-90,0). A .crc states them in the surface itself, so
+% after the import both have to describe the same crystal.
+
+cs = crystalSymmetry('m-3m');
+half = rotation.byAxisAngle(yvector,pi);
+crc = orientation(half * rotation.byEuler(315.8306*degree,26.5595*degree,32.8276*degree),cs);
+ctf = orientation(surfaceCorrection([0 -90 0]) * ...
+  rotation.byEuler(340.25*degree,23.528*degree,36.544*degree),cs);
+
+assert(angle(ctf,crc) < 0.01*degree, ...
+  'check_ebsdImport: a tilted .ctf is %.3g degree off the .crc of the same map', ...
+  angle(ctf,crc)/degree)
+
+% both exports of a map state the same angles if the surface is turned about its normal
+assert(angle(surfaceCorrection([-90 0 0]),half) < 1e-6, ...
+  'check_ebsdImport: a rotation about the surface normal must not be undone')
+
+end
+
+% =========================================================================
+function cor = surfaceCorrection(acq)
+% the correction testdata_sqr.ctf gets with another acquisition surface
+
+txt = fileread(fullfile(mtexDataPath,'EBSD','testdata_sqr.ctf'));
+for k = 1:3
+  txt = strrep(txt,sprintf('AcqE%d\t0',k),sprintf('AcqE%d\t%d',k,acq(k)));
+end
+
+f = [tempname '.ctf'];
+c = onCleanup(@() delete(f));
+fid = fopen(f,'w'); fwrite(fid,txt); fclose(fid);
+
+evalc('e = EBSD.load(f,''noGrid'');');
+cor = e.EulerCorrection;
+
+end
+
+% =========================================================================
 function checkAng
-% an .ang file, i.e. the EDAX side of the importer
+% an .ang file, i.e. the EDAX side of the importer - this one is written by
+% ASTAR, in nm and in setting 4
 
 e = load1('ACOM.ang');
 
@@ -211,8 +255,8 @@ expect(e, 'ACOM.ang', ...
   'nIndexed', 219);
 
 % the first row is the one a stray carriage return used to eat
-expectRow(e, 'ACOM.ang', 'first', 1,   [0 0],     [346.01 144.59 252.14]);
-expectRow(e, 'ACOM.ang', 'last',  225, [28 28],   [264.02 39.57 56.00]);
+expectRow(e, 'ACOM.ang', 'first', 1,   [0 0],     [256.01 144.59 252.14]);
+expectRow(e, 'ACOM.ang', 'last',  225, [28 28],   [174.02 39.57 56.00]);
 
 % 15 × 15 at a 2 nm step - if the first row had been dropped the map would
 % not be square any more

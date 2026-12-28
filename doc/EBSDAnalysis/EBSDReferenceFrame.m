@@ -53,7 +53,9 @@
 % but an |.ang| file does not store the setting. MTEX therefore assumes
 % setting 2 and reports that assumption when none is supplied. State the
 % setting explicitly when it is known, or pass |'setting',0| when the two
-% frames already coincide and no correction is required.
+% frames already coincide and no correction is required. For the |.ang| files
+% of NanoMegas ASTAR, which <EBSD.load.html |EBSD.load|> recognises by their
+% first line, the assumed setting is 4.
 
 specimenFrame.specimen.makeDefault;
 plottingConvention.default('y↓→x');
@@ -263,6 +265,35 @@ hold off
 %%
 % The whole map is tilted by five degrees and the crystals move with it, so
 % they still fit their grains.
+%
+%% The acquisition surface of an Oxford file
+%
+% Oxford files state the orientation of the surface the map was acquired
+% on by three Euler angles in degree, as |AcqE1|, |AcqE2|, |AcqE3| in a
+% |.ctf| file and as the section |[Acquisition Surface]| in a |.cpr| file.
+% They rotate the sample surface frame CS1, in which the map lies, into the
+% sample primary frame CS0, which the operator defines, e.g. as RD, TD, ND of
+% a rolled sheet.
+%
+% A |.crc| file states the Euler angles of the crystals in CS1, a |.ctf|
+% file states them in CS0. MTEX therefore undoes the tilt of the surface,
+% |AcqE2| and |AcqE3|, when it reads a |.ctf| file, and then applies the
+% rotation by 180 degree about y that aligns CS1 with the map. With that, both
+% exports of one map give the same orientations. A |.ctf| file without a
+% tilt needs only the second step, as does every |.cpr| file.
+%
+% A rotation |AcqE1| about the surface normal is not undone. This rule rests
+% on two maps that AZtec exported in both formats. For the surface (0, -90, 0)
+% the angles in the |.ctf| file are those in the |.crc| file turned by -90
+% degree about x. For the surface (-90, 0, 0) both files hold the same
+% angles. No such pair with a tilt and a rotation about the normal was
+% available, so verify the alignment of such a map.
+%
+% MTEX reports a surface other than (0, 0, 0) during import and keeps it in
+% |ebsd.opt.header|. An alignment stated explicitly takes precedence, e.g. to
+% read a |.ctf| file without undoing the tilt:
+%
+%   ebsd = EBSD.load('map.ctf','EulerCorrection',rotation.byAxisAngle(yvector,180*degree))
 %
 %% Further reading
 %

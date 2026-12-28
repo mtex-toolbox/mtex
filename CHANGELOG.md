@@ -648,6 +648,15 @@ including 6.1 have one combined list there and no entry here.
   the unit cell estimate: `h5_edax.h5` loaded as a list of 4666 um spacing. `loadEBSD_h5`
   leaves them out (their number is `ebsd.opt.unplaced`), keeping the file ids so that
   `exportEBSD_h5` writes into the right rows; the map loads as an `EBSDhex`
+- A `.ctf` with a tilted acquisition surface imported with its Euler angles in CS0 while
+  the map lies in CS1. `private/ctfCorrection.m` undoes the tilt `AcqE2`, `AcqE3` before
+  the 180 degree about y, `exportEBSD_ctf` applies it again. The AZtec map
+  `MEA_ZrB2_60CR_1`, surface (0,-90,0), now agrees with its `.crc` export within 0.005
+  degree (median 38 degree before) and with pymtex; without a tilt the import is bit
+  identical. Of the bundled files `eclogite.ctf`, surface (0,90,0), changes
+- `loadEBSD_ang` reads ASTAR files with setting 4 instead of 2, as pymtex does. The file
+  does not state the setting, the import still says which one it assumed. Of the bundled
+  files `ACOM.ang` changes
 - An HDF5 map carries a frame with a fixed convention; a `plottingConvention` passed to
   `EBSD.load` goes into that frame
 - Images in an HDF5 file keep their stored type; an 8 bit SEM image takes an eighth of the

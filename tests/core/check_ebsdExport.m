@@ -168,6 +168,13 @@ assert(~isempty(regexp(txt,'TiltAngle\s*70','once')), ...
 assert(~isempty(regexp(txt,'AcqE2\s*12\.5','once')), ...
   'check_ebsdExport: the ctf header dropped AcqE2')
 
+% the import undoes the tilt AcqE2, so the export has to apply it
+evalc('back = EBSD.load(g,''silent'');');
+isI = ebsd.isIndexed(:);
+d = max(angle(ebsd.rotations(isI),back.rotations(isI))) / degree;
+assert(d < 1e-2, ...
+  'check_ebsdExport: the ctf round trip of a tilted surface turned the map by %.3g degree',d)
+
 end
 
 % =========================================================================

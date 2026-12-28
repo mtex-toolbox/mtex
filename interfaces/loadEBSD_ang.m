@@ -12,7 +12,7 @@ function ebsd = loadEBSD_ang(fname,varargin)
 %  EulerCorrection -
 %  setting         - alignment of the Euler angle and the map reference
 %                    frame, 1 to 4, 0 switches the correction off, default
-%                    is 2, see
+%                    is 2, and 4 for ASTAR files, see
 %                    https://mtex-toolbox.github.io/EBSDReferenceFrame.html
 %  headerOnly      - return only phase/header metadata, skip reading the data
 %  scanUnit        - unit of the map coordinates, default is 'um', and 'nm'
@@ -35,7 +35,8 @@ function ebsd = loadEBSD_ang(fname,varargin)
 %
 % NanoMegas ASTAR writes the .ang layout too, from its ACOM-TEM results,
 % with the map coordinates in nanometres. Its files start with the line
-% "File created from ACOM RES results", which sets the scan unit to nm.
+% "File created from ACOM RES results", which sets the scan unit to nm and
+% the setting to 4.
 %
 
 assertExtension(fname,'.ang');
@@ -210,9 +211,11 @@ ebsd = loadEBSD_generic(fname,'cs',cs,'bunge','radiant',...
 
 ebsd.opt.header = header;
 
-% ASTAR states its coordinates in nanometres
-isASTAR = any(strncmp(hl(1:nh),'# File created from ACOM',24));
-if isASTAR, ebsd.scanUnit = 'nm'; end
+% ASTAR states its coordinates in nanometres and its Euler angles in setting 4
+if any(strncmp(hl(1:nh),'# File created from ACOM',24))
+  ebsd.scanUnit = 'nm';
+  varargin = [varargin,{'defaultSetting',4}];
+end
 ebsd.scanUnit = get_option(varargin,'scanUnit',ebsd.scanUnit);
 
 if isEMSphInx

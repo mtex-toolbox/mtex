@@ -1,9 +1,9 @@
 function ebsd = applyEulerCorrectionFixed(ebsd,ext,defaultCorrection,varargin)
-% apply a single fixed default Euler / map reference frame correction
+% apply the default Euler / map reference frame correction of a format
 %
-% Shared by Oxford-style formats (.crc, .ctf) that always default to the
-% same correction rotation unless the user overrides it. The warning about
-% the assumed alignment is generated from that rotation.
+% Shared by Oxford-style formats (.crc, .ctf), whose loader states a default
+% correction rotation that the user may override. The warning about the
+% assumed alignment is generated from that rotation.
 %
 % Syntax
 %   ebsd = applyEulerCorrectionFixed(ebsd,ext,defaultCorrection,varargin{:})
@@ -37,7 +37,7 @@ if ~check_option(varargin,'EulerCorrection') && ~check_option(varargin,'wizard')
 
   % the note refers to the assumption made just above, so it belongs to it -
   % a caller who states the alignment has already made that decision
-  reportAcquisitionSurface(get_option(varargin,'acquisitionEuler',[]))
+  reportAcquisitionSurface(get_option(varargin,'acquisitionEuler',[]),ext)
 
 end
 
@@ -47,18 +47,14 @@ end
 
 % -----------------------------------------------------------------------
 
-function reportAcquisitionSurface(acq)
+function reportAcquisitionSurface(acq,ext)
 % report the acquisition surface orientation the file states
 %
-% This is the only reference frame information a .ctf or .cpr carries at
-% all - AcqE1/2/3 and the [Acquisition Surface] section respectively, the
-% same value in both when a map is exported twice. It is *not* applied:
-% Oxford's own h5oina specification calls the same quantity
-% "Specimen Orientation Euler" and defines it as sample-surface (CS1) to
-% sample-primary (CS0), i.e. the specimen frame the Euler angles are
-% referred to, not their alignment with the map. A non default value is
-% still worth knowing, since it says the acquisition was not set up the
-% way the assumed correction above takes for granted.
+% AcqE1/2/3 of a .ctf and the [Acquisition Surface] section of a .cpr hold
+% the same value when a map is exported twice, the rotation from the sample
+% surface (CS1), where the map lies, to the sample primary frame (CS0). A
+% .ctf refers its Euler angles to CS0 and a .cpr to CS1, see
+% EBSDReferenceFrame.
 
 if isempty(acq) || all(abs(acq) < 1e-4), return; end
 
@@ -66,13 +62,17 @@ if isempty(acq) || all(abs(acq) < 1e-4), return; end
 % file an example happens to use
 if getMTEXpref('generatingHelpMode'), return; end
 
+if strcmp(ext,'.ctf')
+  what = ['The assumed alignment above undoes its tilt, i.e. the second and ' ...
+    'third angle, but not the first one, a rotation about the surface normal.'];
+else
+  what = ['MTEX does not apply it, since the Euler angles of a .cpr file refer ' ...
+    'to the surface itself.'];
+end
+
 mtexWarning('MTEX:acquisitionSurface',['the file states an acquisition surface ' ...
-  'orientation of (%s) degree. MTEX does not apply it - it describes the ' ...
-  'specimen reference frame the Euler angles were referred to, not their ' ...
-  'alignment with the map - but a value other than zero tells you that the ' ...
-  'acquisition was not set up the way the assumed alignment above takes for ' ...
-  'granted, so it is worth verifying. It is kept in ebsd.opt.header.'], ...
-  strtrim(xnum2str(acq(:).','delimiter',', ')))
+  'orientation of (%s) degree. %s The orientation is kept in ebsd.opt.header.'], ...
+  strtrim(xnum2str(acq(:).','delimiter',', ')),what)
 
 end
 

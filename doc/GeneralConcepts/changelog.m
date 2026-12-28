@@ -286,6 +286,14 @@
 % |'distance'| no longer exists
 % * EMSphInx phases without a material name and DREAM.3D phases carry the
 % names stored in the file instead of |A|, |B|, ... or |unknown|
+% * Oxford |.ctf| maps with a tilted acquisition surface, i.e. |AcqE2| or
+% |AcqE3| other than zero, are imported with that tilt undone, so that they
+% agree with the |.cpr| export of the same map. Their pole figures and IPF
+% maps change, misorientations do not. See
+% <EBSDReferenceFrame.html Reference Frame Alignment>
+% * NanoMegas ASTAR |.ang| files are read with setting 4, previously 2. This
+% turns their pole figures by 90 degree about z and keeps the IPF colours
+% along z. Pass |'setting',2| for the previous alignment
 % * the DREAM.3D example volume is no longer part of MTEX.
 % |mtexdatafile('SmallIN100')| downloads it on first use and returns its
 % path
