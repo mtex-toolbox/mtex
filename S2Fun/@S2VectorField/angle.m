@@ -9,7 +9,15 @@ function S2F = angle(sVF1,sVF2,varargin)
 %  v    - @vector3d
 %
 % Output
-%  f - @S2FunHarmonic
+%  f - @S2FunHandle
 %
 
-S2F = acos(dot(sVF1,sVF2,varargin{:}));
+if isa(sVF2,'vector3d')
+  f = @(v) angle(sVF1.eval(v),sVF2,varargin{:});
+else
+  f = @(v) angle(sVF1.eval(v(:)),sVF2.eval(v(:)),varargin{:});
+end
+
+S2F = S2FunHandle(f);
+
+end
