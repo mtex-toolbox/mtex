@@ -640,7 +640,10 @@ including 6.1 have one combined list there and no entry here.
   phase or none. Each phase is read on its own, a valid space group first and the stored
   Laue class otherwise, with one case-insensitive lookup of the field names; both Ti
   acquisitions import as 6/mmm. `check_ebsdImportH5` covers the cases with one synthetic
-  file of seven phases
+  file of ten phases
+- An HDF5 file with ten or more phases gave its pixels the wrong ones: HDF5 lists the phase
+  groups by name, 1, 10, 2, ..., and `loadEBSD_h5` numbered them in that order. Entries read
+  once per phase are sorted by the number of their group (mtex-toolbox/pymtex#11)
 - EDAX writes the position -1111111 for a pixel it did not measure, and those rows ruined
   the unit cell estimate: `h5_edax.h5` loaded as a list of 4666 um spacing. `loadEBSD_h5`
   leaves them out (their number is `ebsd.opt.unplaced`), keeping the file ids so that

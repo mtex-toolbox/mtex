@@ -1162,6 +1162,11 @@ function final_path = get_hdf5_path(info_struct, config_item, options)
     end
   else
     if options.multiple
+      % the numbered groups below a key by their number, HDF5 lists 10 before 2
+      if ~strcmp(root, '/')
+        [~,ord] = sort(cellfun(@(x) str2double(strtok(x.FullPath(length(root)+1:end),'/')), matches));
+        matches = matches(ord);
+      end
       final_path = cellfun(@(x) string(x.FullPath), matches, 'UniformOutput', false);
     else
       if length(matches) > 1

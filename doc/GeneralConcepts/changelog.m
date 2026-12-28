@@ -205,6 +205,8 @@
 %
 % * Oxford |.h5oina| phases stored without a valid space group take their
 % stored Laue class, so titanium maps import as 6/mmm
+% * HDF5 files with ten or more phases give every pixel its own phase; the
+% phases from the second on were interchanged
 % * MTEX warns if the header of an Oxford |.h5oina| file states an EBSD
 % camera that is turned against the tilt axis of the specimen. The Euler
 % angles of such a file, e.g. |copper29.h5oina|, may be turned against the

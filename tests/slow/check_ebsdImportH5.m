@@ -57,10 +57,12 @@ end
 function checkOxfordSymmetry
 % Oxford's space group first, then its Laue class, each phase on its own
 
-% space group, Laue code, field names, expected point group - one phase each
+% space group, Laue code, field names, expected point group - one phase each,
+% ten of them, which HDF5 lists as 1, 10, 2, ...
 cases = {0,9,'Space Group','6/mmm'; 186,9,'Space Group','6mm'; ...
   [],9,'Space Group','6/mmm'; NaN,5,'Space Group','4/mmm'; ...
-  194,[],'Space Group','6/mmm'; [],[],'Space Group','1'; 0,9,'space group','6/mmm'};
+  194,[],'Space Group','6/mmm'; [],[],'Space Group','1'; 0,9,'space group','6/mmm'; ...
+  225,[],'Space Group','m-3m'; 62,[],'Space Group','mmm'; 2,[],'Space Group','-1'};
 
 f = [tempname '.h5oina'];
 cleanup = onCleanup(@() delete(f));
