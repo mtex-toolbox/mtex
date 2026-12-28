@@ -62,6 +62,11 @@ warning(['The convolution of two SO3FunRBFs could be done fast by pure RBF metho
   'For big center sizes this yields an SO3FunRBF with lots of centers, which is ' ...
   'not manageable anymore. Possibly transform one SO3FunRBF to an SO3FunHarmonic.']);
 
+% the symmetry between the two functions is averaged over
+sym = SO3F2.SS.properGroup.rot(:);
+SO3F2.center = reshape(sym * SO3F2.center(:).',[],1);
+SO3F2.weights = repelem(SO3F2.weights,numel(sym),1,1) / numel(sym);
+
 psi = conv(SO3F1.psi, SO3F2.psi);
 center = SO3F1.center * SO3F2.center.';
 
@@ -82,7 +87,7 @@ else % vector valued SO3Fun
 end
 
 % remove small values
-ind = any(weights > 0.1/numel(center),2);
+ind = any(abs(weights) > 0.1*mean(abs(weights)),2);
 center = center(ind);
 weights = reshape(weights(ind,:),[sum(ind) s]);
 
