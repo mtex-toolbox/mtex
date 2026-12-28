@@ -19,4 +19,4 @@ function rot = power(rot,n)
 rot = power@quaternion(rot,n);
 
 % change inversion
-rot.i = (1-(1-2*rot.i).^n)./2;
+rot.i = rot.i & mod(n,2)==1;

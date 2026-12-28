@@ -43,6 +43,7 @@ checkAxisAngle(r,tol);
 checkRodrigues(r,tol);
 checkImproper(tol);
 checkSmallAngle;
+checkPower(tol);
 
 disp('check_eulerquat: passed')
 
@@ -152,6 +153,20 @@ assert(all(abs(angle(r,rotation.id) - (pi - omega)) <= 1e-12), ...
 
 assert(angle(rotation.id) == 0 && angle(rotation.id,rotation.id) == 0, ...
   'check_eulerquat: the identity has a nonzero angle')
+
+end
+
+% =========================================================================
+function checkPower(tol)
+% r.^n is the n fold product, for a list of rotations and a list of powers
+
+r = [rotation.rand(3,1); -rotation.rand(3,1)];
+p = r.^[1 2 3];
+back = [r, r.*r, r.*r.*r];
+
+assert(isequal(size(p),size(back)) && isequal(p.i,back.i), ...
+  'check_eulerquat: r.^n has the wrong size or inversion')
+assertSame(p,back,tol,'the power')
 
 end
 
