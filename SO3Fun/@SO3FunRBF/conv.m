@@ -68,7 +68,7 @@ SO3F2.center = orientation(reshape(sym * rotation(SO3F2.center(:)).',[],1),SO3F2
 SO3F2.weights = repelem(SO3F2.weights,numel(sym),1,1) / numel(sym);
 
 psi = conv(SO3F1.psi, SO3F2.psi);
-center = SO3F1.center * SO3F2.center.';
+center = orientation(SO3F1.center * SO3F2.center.',SO3F2.CS,SO3F1.SS);
 
 s1 = size(SO3F1.weights);
 s2 = size(SO3F2.weights);
