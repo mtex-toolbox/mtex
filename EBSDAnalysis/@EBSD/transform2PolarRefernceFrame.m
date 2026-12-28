@@ -28,6 +28,6 @@ rot = rotation.byAxisAngle(ebsd.N,omega);
 
 ebsd.rotations = rot .* ebsd.rotations;
 ebsd.prop.r    = norm(v);
-ebsd.prop.phi  = atan2(v.y,y.x);
+ebsd.prop.phi  = atan2(v.y,v.x);
 
 end
