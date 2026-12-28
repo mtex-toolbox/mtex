@@ -133,8 +133,10 @@ try %#ok<TRYNC>
 end
 
 if isDelaunay
-  % the smallest circumradius of a filled triangle covering each cell, inf where none
-  rMin = alphaComplexMask(pos, isIndexed, ij, epsilon, rMax, ...
+  % the smallest circumradius of a filled triangle covering each cell, inf where none,
+  % the triangles that cover a gap have their corners beside it
+  rimP = binaryDilate(~isIndexedP, stencil, szP);
+  rMin = alphaComplexMask(pos, isIndexed & rimP(ij2slotP(ij)), ij, epsilon, rMax, ...
     szP, padding, ijmin, ijsz, idealFun, reconstructPos, isIndexedP);
   closedP = rMin <= rClose + epsilon | isIndexedP;
   isOpen = @(x,r) rMin(x) > r*dxy + epsilon;

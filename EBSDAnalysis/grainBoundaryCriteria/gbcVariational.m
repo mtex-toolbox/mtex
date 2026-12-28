@@ -350,8 +350,9 @@ for round = 1:5
   src = [i(r(al > 0)); j(r(al < 0))]; snk = [j(r(al > 0)); i(r(al < 0))];
   pull = gain([r(al > 0); r(al < 0)]);
 
-  % minimal cut within the regions
-  in = find(L(a) == L(b));
+  % minimal cut within the regions with a pair to pull apart
+  pulled = false(nR,1); pulled(L(src)) = true;
+  in = find(L(a) == L(b) & pulled(L(a)));
   cap = max(c(in),1e-3);
   G = sparse([a(in); b(in); repmat(N+1,size(src)); snk],[b(in); a(in); src; repmat(N+2,size(snk))], ...
     [cap; cap; pull; pull],N+2,N+2);
@@ -437,13 +438,18 @@ cnt = accumarray(group,1);
 ids = find(cnt >= 5 & accumarray(comp,deg == 1) == 2 & ~accumarray(comp,deg > 2));
 [~,o] = sort(cnt(ids),'descend'); last = max(L);
 
+% the pairs of every region, in which the pieces of its splits stay
+L0 = L; within = @(x,y) accumarray(L(x(L(x) == L(y))),find(L(x) == L(y)),[last 1],@(k) {sort(k)});
+bondsOf = within(i,j); sidesOf = within(a,b);
+
 for id = ids(o).'
-  chain = core(group == id); r = L(i(chain(1)));
+  chain = core(group == id); r = L(i(chain(1))); r0 = L0(i(chain(1)));
   if any(L(i(chain)) ~= r | L(j(chain)) ~= r), continue, end
-  bonds = find(L(i) == r & L(j) == r);
+  bonds = bondsOf{r0}; bonds = bonds(L(i(bonds)) == r & L(j(bonds)) == r);
   [nodes,~,uv] = unique([i(bonds); j(bonds)]); n = numel(bonds); N = numel(nodes);
   u = uv(1:n); v = uv(n+1:end); ind = zeros(size(L)); ind(nodes) = 1:N;
-  z = find(L(a) == r & L(b) == r); f = ind(a(z)); t = ind(b(z)); cost = c(z); weight = wc(z);
+  z = sidesOf{r0}; z = z(L(a(z)) == r & L(b(z)) == r);
+  f = ind(a(z)); t = ind(b(z)); cost = c(z); weight = wc(z);
 
   % local mean misorientation, twice averaged over the pairs of a pixel
   mass = accumarray([u; v],1,[N 1]); grad = raw(bonds);

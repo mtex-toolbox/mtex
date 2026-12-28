@@ -96,6 +96,8 @@ rc = lo(gc,:) + [mod(q,nr) floor(q./nr)];
 u = ~isIndexedP(rc(:,1) + (rc(:,2)-1)*szP(1));
 gc = gc(u); rc = rc(u,:);
 xy = reconstructPos(rc - padding - 1 + ijmin);
+u = vecnorm(xy - Va(uV2(gc),:),2,2) <= radOf(uV2(gc)) + 50*epsilon;  % none lies outside its circle
+gc = gc(u); rc = rc(u,:); xy = xy(u,:);
 m = nS(gc);
 k = repelem((1:numel(gc)).',m);
 e = repelem(g1(gc),m) + (1:sum(m)).' - repelem(cumsum(m) - m,m) - 1;
