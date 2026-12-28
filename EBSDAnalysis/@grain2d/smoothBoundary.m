@@ -169,7 +169,7 @@ grains.allV = vector3d.byXYZ(V,grains.how2plot);
 % along the gradient of its shoelace area by what the linearised area asks
 % for, at most a quarter pixel a step
 p = [grains.poly{:}].';
-g = repelem((1:length(grains)).',cellfun(@numel,grains.poly));
+g = repelem((1:length(grains)).',cellfun(@numel,grains.poly),1);
 in = g(1:end-1) == g(2:end);
 i = p([in; false]); j = p([false; in]); gi = g([in; false]);
 sg = -sign(grains.N.z) / 2;
