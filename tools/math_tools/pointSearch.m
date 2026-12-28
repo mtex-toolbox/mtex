@@ -31,7 +31,7 @@ isRange = check_option(varargin,'range');
 if isobject(X) || (hasStats && ~isstruct(X))
   if ~isRange, [i,j] = knnsearch(X,Y,'K',k); return; end
   ind = rangesearch(X,Y,k);
-  i = repelem(1:numel(ind),cellfun(@numel,ind)).';
+  i = repelem(1:numel(ind),cellfun('prodofsize',ind)).';
   j = [zeros(1,0) ind{:}].';
   return
 end

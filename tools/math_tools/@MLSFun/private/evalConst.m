@@ -65,9 +65,10 @@ if F.delta == 0 % KNN
 else % range search
 
   [ind,dist] = F.nodes.find(v,F.delta);
-  [gridId,centerId] = find(ind.');
+  [centerId,gridId] = find(ind);
+  centerId = centerId(:); gridId = gridId(:);    % rows for a single center
 
-  weights = F.w(dist(sub2ind(size(dist),centerId,gridId)) ./ F.delta);
+  weights = F.w(reshape(full(dist(ind)),[],1) ./ F.delta);
   weights = max(real(weights .* F.vor_weights(gridId)),0);
 
   if perComponent
