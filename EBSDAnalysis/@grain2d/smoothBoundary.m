@@ -52,9 +52,10 @@ function [grains,F] = smoothBoundary(grains,iter,varargin)
 % <EBSD.calcGrains.html |calcGrains|> records. Grains built otherwise have
 % none; then only the junctions are held within half a step.
 %
-% The outer boundary is smoothed as well, but its junctions and the corners
-% of its convex hull stay fixed unless |moveOuterBoundary| is given, so the
-% map keeps its extent.
+% The outer boundary is smoothed as well, but its junctions and the vertices
+% on its convex hull stay fixed unless |moveOuterBoundary| is given, so the
+% map keeps its extent. The border of a hexagonal grid is a zigzag that touches
+% the hull with its teeth, so there only the corners of the hull stay fixed.
 %
 % The second step changes the number of boundary segments. A segment that no
 % longer runs between a specific pair of pixels gets the |gB.ebsdId| 0, as the
@@ -77,7 +78,7 @@ function [grains,F] = smoothBoundary(grains,iter,varargin)
 % Options
 %  simplify          - Douglas-Peucker tolerance (default: d/10)
 %  noSimplify        - do not simplify the boundary
-%  moveOuterBoundary - let the junctions and hull corners of the outer boundary move
+%  moveOuterBoundary - let the junctions and hull vertices of the outer boundary move
 %
 % See also
 % grain2d/simplifyBoundary grain2d/refineBoundary grain2d/reduceBoundary
@@ -113,14 +114,6 @@ ignore = vDegree < 2;
 
 V = grains.allV.xyz;
 
-% the outer boundary keeps its junctions and the corners of its convex hull
-if ~check_option(varargin,'moveOuterBoundary')
-  outerV = grains.boundary.F(any(grains.boundary.grainId==0,2),:);
-  ignore(outerV(vDegree(outerV) ~= 2)) = true;
-  used = find(vDegree > 0);
-  ignore(used(convhull(V(used,1:2)))) = true;
-end
-
 % the pixel edges and the pixel spacing d
 E = [grains.boundary.F; grains.innerBoundary.F];
 pd = [pixelDist(grains.boundary); pixelDist(grains.innerBoundary)];
@@ -130,11 +123,30 @@ d = median(pd);
 if isnan(d), d = median(grains.boundary.segLength); end
 margin = d/20;
 
-% the cell of a vertex of a pixel edge is the polygon of the pixel centres
-% around it - a square, or a triangle on a hexagonal grid. Its faces lie at
-% half the edge length, one facing along the edge, and move in by margin
+% the pixel centres around a vertex, four or on a hexagonal grid three
 t = V(E(:,2),1:2) - V(E(:,1),1:2);
 K = 4 - (median(pd ./ vecnorm(t,2,2)) > 1.5);
+
+% the outer boundary keeps its junctions and the vertices on its convex hull,
+% on a hexagonal grid only the corners of the hull
+if ~check_option(varargin,'moveOuterBoundary')
+  outerV = grains.boundary.F(any(grains.boundary.grainId==0,2),:);
+  ignore(outerV(vDegree(outerV) ~= 2)) = true;
+  used = find(vDegree > 0);
+  P = V(used,1:2);
+  onHull = convhull(P,'Simplify',true);
+  if K == 4
+    H = P(onHull,:);
+    n = diff(H) * [0 -1; 1 0];
+    n = n ./ vecnorm(n,2,2);
+    onHull = any(abs(P*n.' - sum(H(2:end,:).*n,2).') < d/1000,2);
+  end
+  ignore(used(onHull)) = true;
+end
+
+% the cell of a vertex of a pixel edge is the polygon of the K pixel centres
+% around it. Its faces lie at half the edge length, one facing along the edge,
+% and move in by margin
 [id,i] = unique(E(:));
 phi = reshape(atan2(t(:,2),t(:,1)) + [0 pi],[],1);
 h = repmat(vecnorm(t,2,2)/2 - margin,2,1);

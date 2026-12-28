@@ -57,7 +57,7 @@ plot(grains,'ipfz')
 gB = grains.boundary
 
 %% Reading the boundary summary
-% The summary reports 1412 segments after smoothing. Of these, 1365 lie
+% The summary reports 1415 segments after smoothing. Of these, 1368 lie
 % between two magnesium grains and 47 form the outer rim, which appears in
 % the |notIndexed| row because there is no grain on its other side.
 %

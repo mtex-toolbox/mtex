@@ -71,8 +71,8 @@ boundaryCounts = table(length(grains.boundary),...
 
 %% Draw the subgrain-boundary network
 %
-% The table reports 7,931 boundary segments between grains and 19,851
-% inner boundary segments. Of the latter, 19,613 satisfy the strict
+% The table reports 7,840 boundary segments between grains and 19,849
+% inner boundary segments. Of the latter, 19,611 satisfy the strict
 % low-angle selection and 238 exceed 10 degrees for the topological reason
 % above. Default boundary smoothing merges the segments of the network, so
 % these are post-smoothing segment counts rather than physical lengths.

@@ -245,9 +245,9 @@ fprintf(['boundary segments: %d measured, %d after smoothing, ' ...
 % stays where it is. Segment connectivity is unchanged, so the same grains
 % meet.
 %
-% The junctions on the outer boundary and the corners of its convex hull
-% remain fixed unless |'moveOuterBoundary'| is passed, so the map keeps its
-% extent.
+% The junctions on the outer boundary and the vertices on its convex hull, on
+% a hexagonal grid only the corners of the hull, remain fixed unless
+% |'moveOuterBoundary'| is passed, so the map keeps its extent.
 
 %% References
 %

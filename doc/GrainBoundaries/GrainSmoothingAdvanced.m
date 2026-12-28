@@ -254,8 +254,8 @@ fprintf('  %+6.2f%% on average, %+6.1f%% for the worst grain\n', ...
 % Triple and quadruple points move with the smoothing, each within its cell,
 % so the grains that meet there stay the same. A loose end, where an inner
 % boundary fades out, stays where it is. The junctions on the outer map boundary and
-% the corners of its convex hull remain fixed unless |'moveOuterBoundary'| is
-% passed.
+% the vertices on its convex hull, on a hexagonal grid only the corners of the
+% hull, remain fixed unless |'moveOuterBoundary'| is passed.
 
 iter = [2 5 20 40];
 color = copper(length(iter)+1);
@@ -321,7 +321,7 @@ end
 % $$\|\mathbf{V}-\mathbf{V}_0\|^2 + \alpha\|L\mathbf{V}\|^2.$$
 %
 % The minimizer comes from one sparse linear system. The fixed vertices, the
-% outer junctions and the corners of the convex hull, are eliminated from
+% outer junctions and the vertices on the convex hull, are eliminated from
 % that system rather than penalized, so they stay exactly in place. On
 % vertices sampled at spacing $h$, the filter gain is
 % $1/(1+4\alpha\sin^4(\omega/2))$. The value of |smoothingLength| is the

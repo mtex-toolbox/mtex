@@ -424,8 +424,9 @@ including 6.1 have one combined list there and no entry here.
   records the `pixelDist` the constraint needs; grains without it hold their junctions
   only. The simplification runs on all chains at once: 4-6x faster, on 1C_1
   `smoothBoundary(grains,5)` 18.2 -> 4.8 s
-- The outer boundary is smoothed too; its junctions and the corners of its convex hull
-  stay fixed unless `'moveOuterBoundary'` is given
+- The outer boundary is smoothed too; its junctions and the vertices on its convex hull,
+  on a hexagonal grid only the corners of the hull, stay fixed unless `'moveOuterBoundary'`
+  is given
 - A Taubin pair scales the shape of a loop of n vertices, the Laplacian mode
   k = 1-cos(2*pi/n), by (1-lambda*k)(1-mu*k), below one until n = 14, so 20 pairs took
   a single-pixel grain to a tenth of its area, forsterite's median grain lost 39 percent
