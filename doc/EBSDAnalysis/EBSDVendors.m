@@ -51,6 +51,13 @@
 %
 %   ebsd = EBSD.load('map.ctf','EulerCorrection',rotation.id);
 %
+% AZtec computes the Euler angles with the orientation of the EBSD camera
+% that is stored in the project. If this orientation is wrong, all Euler
+% angles are turned against the map by the same rotation. An |.h5oina| file
+% states the camera, and MTEX warns if it is turned by more than 10° against
+% the tilt axis of the specimen. The traces of twin boundaries, which lie in
+% the twin plane, tell whether the orientations have to be turned.
+%
 % An |.h5oina| file may hold the raw and the processed version of a map;
 % <EBSDImport.html Importing EBSD Data> shows how to choose between them.
 %

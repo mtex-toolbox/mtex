@@ -151,22 +151,44 @@ versions of a map must not end up in different frames.
 
 The per pixel `Data/Pattern Center X` and `Data/Detector Distance` say the
 same as the angle (discussion #2636): the pattern centre origin is the bottom
-left corner of the pattern, so PCX falls along X1 and the detector distance
+left corner of the pattern, so PCX grows along X1 and the detector distance
 grows along Y1. In all 13 local files that store them PCX falls from left to
 right and the distance grows from top to bottom when the angle is pi, and
-both reverse for the one file with 0.
+both reverse for the one file with 0. The exception is `copper29.h5oina`, see
+below.
 
 `oli_test.ctf` and `oli_test.h5oina` in `publications/23_JeanSebastian/Archive`
 are the one map that exists in both formats (`AcqE1/2/3 = 0` and `Specimen
 Orientation Euler = 0`, i.e. CS0 = CS1). Their imports agree to 1.1e-4
 degree, the float32 against text precision.
 
-Two things this does **not** settle. Z1 pointing out of the surface is taken
-from the AZtec guide, not measured - that needs a specimen of known
-orientation, see `quartz_orientation_calibration ...h5oina`, or a
-rotation/tilt test. And the sign of the angle is unverified: every value seen
-so far is 0 or pi, which are their own inverses.
-`Header/Detector Orientation Euler` (CS3 -> microscope) plays no role in this.
+Z1 pointing out of the surface is confirmed by the traces of coherent twin
+boundaries, which have to lie in the twin plane: with Z1 into the surface they
+do not, in fcc metals, magnesium and calcite, for the angle pi and for 0. What
+this does **not** settle is the sign of the angle: every value seen so far is
+0 or pi, which are their own inverses. A `Tilt Axis` other than 0 has not been
+seen either.
+
+## A turned camera
+
+AZtec finds the orientation of the crystal against the detector (CS3) and
+turns it into CS1 by `Header/Detector Orientation Euler` (CS3 -> microscope)
+and the tilt of the specimen. If this calibration is wrong, all Euler angles
+of the file are turned by one common rotation, and the scan rotation does not
+show it.
+
+A camera the tilted surface faces has its horizontal axis along the tilt axis.
+`cameraAzimuth` is the angle between the two about Z1. It is below 5 degree in
+all Oxford files at hand, for transmission as well as for reflection, except in
+`copper29.h5oina` (Zenodo 16902083) with 88.4 degree. There the {111} traces
+of the twin boundaries are 90.5 +- 0.4 degree off, the band contrast depends on
+the crystal direction along the stated camera, and PCX varies along the wrong
+map axis, while the electron images show the specimen tilted about the axis
+the header states.
+
+`loadEBSD_h5` reports an angle above 10 degree and does not apply it: a
+specimen tilted about y with a `Tilt Axis` of 0 in the header would give the
+same angle, and its Euler angles would be right.
 
 ## The traditional Oxford formats, ctf and crc/cpr
 

@@ -32,6 +32,7 @@ function check_ebsdImportH5
 
 % synthetic and does not need the 50 MB asset below
 checkOxfordSymmetry;
+checkOxfordCamera;
 checkExportIntoReference;
 
 fname = fullfile(mtexDataPath,'EBSD','EMSphinx.h5');
@@ -85,6 +86,58 @@ CS = load1(f,{'headerOnly'}).CSList;
 pg = {CS(2:end).pointGroup};
 assert(isequal(pg,cases(:,4).'), ...
   'check_ebsdImportH5: Oxford point groups %s',strjoin(pg,' '));
+
+end
+
+% =========================================================================
+function checkOxfordCamera
+% a camera turned against the tilt axis is reported with the turn that undoes it
+
+f = [tempname '.h5oina'];
+cleanup = onCleanup(@() delete(f));
+head = '/1/EBSD/Header/';
+writeStr(f,'/Manufacturer','Oxford Instruments');
+fields = {'X Step',1;'Y Step',1;'X Cells',3;'Y Cells',3;'Tilt Angle',70*degree; ...
+  'Tilt Axis',0;'Scanning Rotation Angle',0;'Detector Orientation Euler',[0 0 0]};
+for k = 1:size(fields,1), writeNum(f,[head fields{k,1}],fields{k,2}); end
+writeStr(f,[head 'Phases/1/Phase Name'],'Copper');
+writeNum(f,[head 'Phases/1/Lattice Dimensions'],[1 1 1]);
+writeNum(f,[head 'Phases/1/Lattice Angles'],[90 90 90]*degree);
+writeNum(f,[head 'Phases/1/Space Group'],225);
+writeNum(f,'/1/EBSD/Data/Phase',ones(9,1));
+h5create(f,'/1/EBSD/Data/Euler',[3 9]);
+
+ori = rotation.byEuler(20*degree,40*degree,60*degree);
+
+for scan = [0 pi]
+  for tiltAxis = [0 pi/2]
+    for azimuth = [0 5 90 -90]*degree
+
+      % the camera standing upright in front of the surface, turned by azimuth
+      turn = rotation.byAxisAngle(zvector,azimuth);
+      camera = rotation.byAxisAngle(vector3d.byPolar(pi/2,tiltAxis),70*degree) * ...
+        turn * rotation.byAxisAngle(zvector,tiltAxis) * rotation.byAxisAngle(xvector,20*degree);
+      [a,b,c] = Euler(camera,'Bunge');
+      h5write(f,[head 'Detector Orientation Euler'],[a;b;c]);
+      h5write(f,[head 'Tilt Axis'],tiltAxis);
+      h5write(f,[head 'Scanning Rotation Angle'],scan);
+      [a,b,c] = Euler(turn*ori,'Bunge');
+      h5write(f,'/1/EBSD/Data/Euler',repmat([a;b;c],1,9));
+
+      lastwarn('');
+      e = load1(f,{});
+      [~,warnId] = lastwarn;
+      if azimuth == 0, upright = e.rotations; end
+
+      assert(strcmp(warnId,'MTEX:turnedCamera') == (abs(azimuth) > 10*degree), ...
+        'check_ebsdImportH5: camera turned by %.0f degree gave the warning "%s"',azimuth/degree,warnId);
+      e = rotate(e,rotation.byAxisAngle(zvector,e.opt.cameraAzimuth),'keepXY');
+      assert(max(angle(e.rotations,upright),[],'all') < 1e-3*degree, ...
+        'check_ebsdImportH5: camera turned by %.0f degree is not undone',azimuth/degree);
+
+    end
+  end
+end
 
 end
 
