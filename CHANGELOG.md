@@ -579,6 +579,12 @@ including 6.1 have one combined list there and no entry here.
   positionally like the other `SO3Fun` constructors, `'cs'` and `'ss'` alias
   `'SRight'` and `'SLeft'`, and they are applied to the nodes before the Voronoi
   volumes and the duplicate check
+- `S2FunMLS` of crystal directions failed ("Arrays have incompatible sizes"), and
+  without the smooth support radius it merged symmetrically equivalent nodes and
+  averaged their values: 281 of 812 nodes left, error 5.0 for `v.z`. The nodes are
+  stored as `vector3d` in the crystal frame now. `vector3d/find` searches without
+  symmetry and measured with it; its distances of `Miller` are the plain ones now, and
+  k > 1 with two outputs works
 - `max` of two `SO3FunMLS` on the same nodes failed with an unassigned output
 - an antipodal `SO3FunMLS`, i.e. a misorientation function with grain exchange
   symmetry, gave wrong values for every symmetry, relative errors 0.11, 0.17 and 0.049

@@ -94,6 +94,11 @@ classdef S2FunMLS < S2Fun & MLSFun
 
   methods (Hidden = true)
 
+    function v = prepareNodes(~,v,varargin)
+      % crystal directions as plain vectors in the crystal frame, the fit has no symmetry
+      if isa(v,'Miller'), fr = v.frame; v = vector3d(v); v.frame = fr; end
+    end
+
     function vals = evalBasis(S2F,v)
       if S2F.monomials
         vals = evalMonomialsS2(v,S2F.degree,S2F.tangent);

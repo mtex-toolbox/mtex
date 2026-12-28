@@ -19,6 +19,8 @@ function [ind,d] = find(v,w,epsilon_or_k,varargin)
 %  I         - sparse logical incidence matrix for region search
 %  d         - distance to the found neighbors, same size as ind or I
 % 
+% NOTE: symmetrically equivalent directions are different points
+%
 % NOTE: if v.opt contains a KDTreeSearcher (in field 'searcher'), it is used
 
 
@@ -51,7 +53,7 @@ end
 if (floor(epsilon_or_k) == epsilon_or_k)
   ind = pointSearch(searcher(v), w.xyz, epsilon_or_k);
   if (nargout == 2)
-    d = angle(v.subSet(ind), w);
+    d = angle(v.subSet(ind), w, 'noSymmetry');
   end
   % if v or w was antipodal, we 'doubled' the grid to [v;-v] and must now
   % 'project' the indices down to the original grid v
@@ -73,7 +75,7 @@ if (nargout == 2)
   % if "d = angle(...)" yields wrong results, use the following
   % d = real(acos(dot(v.subSet(col_idx), w.subSet(row_idx))));
 
-  d = angle(v.subSet(col_idx), w.subSet(row_idx));
+  d = angle(v.subSet(col_idx), w.subSet(row_idx), 'noSymmetry');
   d = sparse(row_idx, col_idx, d, numel(w), numel(v));
 end
 

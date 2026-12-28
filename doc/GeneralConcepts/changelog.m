@@ -337,8 +337,9 @@
 % * MLS functions: |SO3FunMLS| of odd degree with |'centered',false|, a
 % misorientation function with grain exchange symmetry, an antipodal
 % |S2FunMLS| and |'subsample'| with a crystal symmetry return correct
-% values. A function of degree 0 is no longer 0 far from the nodes, and a
-% large antipodal |SO3FunMLS| fits in memory
+% values. A function of degree 0 is no longer 0 far from the nodes, a
+% large antipodal |SO3FunMLS| fits in memory, and |S2FunMLS| accepts
+% crystal directions
 % * evaluating an array of |S1FunHarmonic| functions returns the right
 % values
 % * grain boundaries of grains without inner boundaries can be

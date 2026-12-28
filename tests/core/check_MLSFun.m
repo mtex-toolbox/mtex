@@ -20,6 +20,7 @@ checkConstruction
 checkAntipodalSearch
 checkAntipodalMisorientation
 checkVariableSizeSolver
+checkCrystalDirections
 
 disp('check_MLSFun: everything ok!')
 
@@ -171,6 +172,27 @@ w = vector3d.rand(20); w = w(w.z < 0);
 [~,d] = F.nodes.find(w,5);
 dRef = sort(angle(w(:),v(:).'),2);
 assertAlmostEqual(d,dRef(:,1:5),'antipodal neighbors from the other hemisphere')
+
+end
+
+% -------------------------------------------------------------------------
+function checkCrystalDirections
+% crystal directions are fitted as plain directions, equivalent ones stay apart
+
+cs = crystalSymmetry('m-3m',[3 3 3]);
+v = vector3d.rand(500);
+w = vector3d.rand(30);
+p = @(x) x.x.^2 + 2*x.y.*x.z - 0.3*x.z.^2 + 0.5;
+
+F = S2FunMLS(Miller(v,cs),p(v),'degree',2,'regularize',false);
+assertAlmostEqual(F.eval(Miller(w,cs)),p(w),'S2FunMLS, crystal directions')
+
+for k = {5,20*degree}
+  [ind,d] = find(Miller(v,cs),Miller(w,cs),k{1});
+  [indRef,dRef] = find(v,w,k{1});
+  assert(isequal(ind,indRef),'the neighbors depend on the crystal symmetry')
+  assertAlmostEqual(d,dRef,'distances of crystal directions')
+end
 
 end
 
