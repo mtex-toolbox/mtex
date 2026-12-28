@@ -71,8 +71,8 @@ boundaryCounts = table(length(grains.boundary),...
 
 %% Draw the subgrain-boundary network
 %
-% The table reports 7,838 boundary segments between grains and 19,850
-% inner boundary segments. Of the latter, 19,612 satisfy the strict
+% The table reports 7,931 boundary segments between grains and 19,851
+% inner boundary segments. Of the latter, 19,613 satisfy the strict
 % low-angle selection and 238 exceed 10 degrees for the topological reason
 % above. Default boundary smoothing merges the segments of the network, so
 % these are post-smoothing segment counts rather than physical lengths.
@@ -145,7 +145,7 @@ plot(axisDensity,'fundamentalRegion','contourf','figSize','small')
 mtexColorbar('title','mrd')
 
 %%
-% The colour scale spans about 0.83 to 1.17 multiples of random distribution
+% The colour scale spans about 0.83 to 1.19 multiples of random distribution
 % (mrd), where 1 is uniform. This ferrite analysis therefore resolves no
 % strong preferred crystal-frame rotation axis. Compare the two clear
 % maxima in the forsterite example of

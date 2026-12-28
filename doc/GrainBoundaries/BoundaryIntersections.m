@@ -81,8 +81,8 @@ lineLength = norm(xy2-xy1)
 meanIntercept = lineLength / nIntersections
 
 %%
-% This 43.84 µm traverse crosses 18 boundary segments. Its mean lineal
-% intercept is 2.44 µm. This is apparent grain size on a two-dimensional
+% This 43.84 µm traverse crosses 15 boundary segments. Its mean lineal
+% intercept is 2.92 µm. This is apparent grain size on a two-dimensional
 % section, not a mean grain diameter in three dimensions.
 %
 %% From one traverse to a measurement

@@ -78,7 +78,7 @@ mtexColorbar('title','mrd')
 % is 1 mrd everywhere, so 4 mrd means four times as many poles as a uniform
 % specimen would put there. It is not a percentage of the specimen.
 %
-% The colour bars top out between 3.7 and 4.7 mrd, spread over dozens of
+% The colour bars top out between 3.9 and 4.7 mrd, spread over dozens of
 % separate small spots rather than a few texture components.
 %
 % Those values are not measured but estimated. MTEX places a small

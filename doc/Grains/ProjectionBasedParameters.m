@@ -66,7 +66,7 @@ xlabel('projection direction in degrees')
 xlim([0,180])
 
 %%
-% The curve of this grain runs between 700 and 1530 µm. Its one broad
+% The curve of this grain runs between 750 and 1510 µm. Its one broad
 % maximum and one minimum over 180 degrees are characteristic of an elongated,
 % roughly convex outline. The extrema are also available as vectors whose
 % <vector3d.norm.html |norm|> is the caliper length. The longest one is the
@@ -134,8 +134,8 @@ legend('Location','east')
 %%
 % On the upper shape the three arrows point in visibly different directions.
 % On the lower one the long axis and the perpendicular to the shortest
-% caliper agree to a ten-thousandth of a degree, so those two arrows lie on
-% top of each other and only the longest caliper stands apart.
+% caliper agree within two degrees, so those two arrows almost coincide and
+% only the longest caliper stands apart.
 %
 % Which one to use is a decision about the material: use the long axis for
 % roughly elliptical grains and the perpendicular to the shortest caliper for
@@ -226,7 +226,7 @@ polarplot(omega,cumplE,plOpt{:})
 parorMinimum = [min(cumplF),min(cumplE)]
 
 %%
-% The forsterite and enstatite minima are 0.7118 and 0.7210, a difference of
+% The forsterite and enstatite minima are 0.7117 and 0.7210, a difference of
 % about 0.01. Both phases therefore have a moderate projection anisotropy of
 % similar strength.
 %
@@ -364,8 +364,8 @@ characteristicCaliperAngle = [...
   angle(shapeEF.caliper('longest'),shapeEF.caliper('shortest'))] ./ degree
 
 %%
-% The two single-phase shapes give 75.9 and 79.7 degrees, skewed from a
-% right angle by about 14.1 and 10.3 degrees. The mixed forsterite-enstatite
+% The two single-phase shapes give 76.0 and 79.7 degrees, skewed from a
+% right angle by about 14.0 and 10.3 degrees. The mixed forsterite-enstatite
 % shape is nearly symmetric at 86.8 degrees.
 %
 % These values describe this map. Whether a difference between specimens is

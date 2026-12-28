@@ -318,7 +318,7 @@ legend('Forsterite','Enstatite','Location','eastoutside')
 %%
 % The two outlines are elongated the same way, which is the same conclusion
 % the rose diagrams reached, now expressed as a shape. Their aspect ratios
-% are 1.2603 and 1.2640, so the strengths are
+% are 1.2603 and 1.2638, so the strengths are
 % similar as well.
 
 characteristicAspectRatio = ...

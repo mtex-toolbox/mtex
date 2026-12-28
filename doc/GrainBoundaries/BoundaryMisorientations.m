@@ -152,9 +152,9 @@ fprintf('Changes above 30 degrees when angle <= 105: %d of %d\n',...
   nnz(isLargeStep & isLowerAngleStep),nnz(isLowerAngleStep));
 
 %%
-% The median step is about half a degree. Above 105 degrees, 8 of 130
+% The median step is about half a degree. Above 105 degrees, 8 of 131
 % adjacent steps turn the axis by more than 30 degrees, or about one in 16.
-% At or below 105 degrees, only 1 of 982 steps does so.
+% At or below 105 degrees, only 1 of 1016 steps does so.
 % Most abrupt changes in the map therefore lie on the darkest red boundary
 % runs. The printed counts quantify that visual association.
 %

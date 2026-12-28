@@ -89,7 +89,7 @@ mtexColorbar('title','number of neighboring grains')
 
 %%
 % On this map the grains cut by the map edge have the higher counts: they
-% average five neighbours against three and a half for the interior grains.
+% average nearly five neighbours against four for the interior grains.
 % Either count describes only the measured part of the microstructure, just
 % as an observed area or shape does.
 
