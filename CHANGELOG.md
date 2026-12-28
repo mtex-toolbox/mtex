@@ -678,6 +678,9 @@ including 6.1 have one combined list there and no entry here.
   port reads it from. The six documentation pages, the two thumbnail scripts and the
   three `tests/slow` checks that read the file call it, so they also run from a release
   zip, which ships without `data/EBSD`
+- Neper cuts its output path at the first dot, so with `neper.filePath` below a folder like
+  `C:\Users\first.last` the grains went to another file and the import failed. Neper runs in
+  `neper.filePath` with plain file names, and that path may hold dots and spaces
 - `data/cif/olivin.cif` is replaced by `data/cif/olivine.cif`
 
 ### Plotting and Desktop
@@ -700,6 +703,7 @@ including 6.1 have one combined list there and no entry here.
   false under `-batch`. `MTEXmenu` reads the branch name from `HEAD`, also in a worktree;
   `extern/getGitInfo.m` is gone
 - `mapPlot` failed on zooming with widened y-limits: `resizeCanvas` tested x instead of y
+- `mtexTitle` shows `||` as a parallel sign; LaTeX made a long dash of it
 - `showOverbars` and `plot_spectra` ask `desktop('-inuse')`, since `usejava('desktop')`
   warns from R2027a on
 
@@ -892,9 +896,6 @@ port).
 ### 3D EBSD and Grains
 
 - `grain3d/principalComponents` of triangulated grains converted a matrix by `.xyz`
-- Neper cuts its output path at the first dot, so with `neper.filePath` below a folder like
-  `C:\Users\first.last` the grains went to another file and the import failed. Neper runs in
-  `neper.filePath` with plain file names, and that path may hold dots and spaces
 - `neper.simulateChildGrains` searched a parent's lamellae in a window of 50 grains and
   stopped when a parent had more (about 66 at the default width), leaving the others
   without children; it scans grain by grain
