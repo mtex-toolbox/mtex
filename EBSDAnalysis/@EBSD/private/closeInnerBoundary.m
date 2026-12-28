@@ -113,8 +113,8 @@ while ~isempty(ends)
   nE = numel(ends);
 
   % the own boundary close by is no target
-  R = sparse(ends,1:nE,1,nV,nE);
-  for it = 1:minLoop, R = R + A*R; end
+  R = sparse(ends,1:nE,true,nV,nE); new = R;
+  for it = 1:minLoop, new = logical(A*new) > R; R = R | new; end
 
   % the cheapest paths from all ends at once: states (vertex, end) with
   % their cost, relaxed along the free faces until nothing improves
