@@ -38,7 +38,6 @@ labeled = {
   'PoleFigure'          , @() plot(calcPoleFigure(odf,Miller(1,0,0,cs),equispacedS2Grid('resolution',10*degree)))
   'sigmaSections'       , @() plot(odf,'sigma','sections',2)
   'pfSections'          , @() plot(odf,'pf','sections',2)
-  'specimenSymmetry'    , @() plot(ss)
   };
 
 % --- plots in crystal coordinates - must not be annotated ---------------
@@ -52,6 +51,7 @@ unlabeled = {
   'ipfSections'          , @() plot(odf,'ipf','sections',2)
   'axisAngleSections'    , @() plot(mdf,'axisAngle','sections',2)
   'crystalSymmetry'      , @() plot(cs)
+  'specimenSymmetry'     , @() plot(ss)
   'ipfHSVKey'            , @() plot(ipfHSVKey(csHex))
   'HSVDirectionKey'      , @() plot(HSVDirectionKey(cs))
   'tensor'               , @() plot(stiffnessTensor([...
