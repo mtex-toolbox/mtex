@@ -64,7 +64,7 @@ warning(['The convolution of two SO3FunRBFs could be done fast by pure RBF metho
 
 % the symmetry between the two functions is averaged over
 sym = SO3F2.SS.properGroup.rot(:);
-SO3F2.center = reshape(sym * SO3F2.center(:).',[],1);
+SO3F2.center = orientation(reshape(sym * rotation(SO3F2.center(:)).',[],1),SO3F2.CS,SO3F2.SS);
 SO3F2.weights = repelem(SO3F2.weights,numel(sym),1,1) / numel(sym);
 
 psi = conv(SO3F1.psi, SO3F2.psi);
