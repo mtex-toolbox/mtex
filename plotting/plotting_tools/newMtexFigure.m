@@ -30,6 +30,7 @@ if check_option(varargin,'parent')
   mtexFig.gca = ax;
   mtexFig.currentAxes = ax;
   mtexFig.parent = ax.Parent;
+  mtexFig.drawNow = @(varargin) []; % the layout is up to the caller
   return
 end
 
