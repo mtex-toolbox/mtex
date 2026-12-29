@@ -132,13 +132,13 @@ methods
       w = quadratureSO3Grid.fclencurt2(2*N+1);
     end
     rho = (0:2*N+1)*pi/(N+1);
-    nodes = vector3d.byPolar(theta,rho);
+    nodes = reshape(vector3d.byPolar(theta,rho),[],1);
     S2G.x = nodes.x; S2G.y = nodes.y; S2G.z = nodes.z;
     S2G.nodes = {S2G.x,S2G.y,S2G.z};
     
     % W =   phi-weights   *   theta-weights
     % W =   2*pi/(2*N+2)  *        w_j
-    S2G.weights = repmat(pi*w/((N+1)),1,2*N+2);
+    S2G.weights = repmat(pi*w(:)/((N+1)),2*N+2,1);
 
     S2G.scheme = scheme;
     S2G.bandwidth = N;

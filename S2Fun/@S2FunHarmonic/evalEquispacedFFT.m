@@ -51,6 +51,6 @@ end
 
 % real and imaginary part of complex valued functions
 if size(f,3) > numel(sF), f = complex(f(:,:,1:end/2),f(:,:,end/2+1:end)); end
-if ~isscalar(sF), f = reshape(f,[size(f,1)*H size(sF)]); end
+f = reshape(f,[size(f,1)*H size(sF)]);
 
 end

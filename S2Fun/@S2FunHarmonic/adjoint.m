@@ -102,7 +102,7 @@ if ~isreal(y) && ~isalmostreal(y,'precision',10,'norm',1), y = [real(y),imag(y)]
 if isa(v,'quadratureS2Grid') && isEquispaced(v)
 
   % the FFT along the rings of the grid, then the sum over the rings
-  fhat = sphericalHarmonicTrafoAdjointmex(N,fft(reshape(y,size(v.x,1),size(v.x,2),[]),[],2));
+  fhat = sphericalHarmonicTrafoAdjointmex(N,fft(reshape(y,2*N+1,2*N+2,[]),[],2));
 
 elseif check_option(varargin,'directComputation') || sumAtNodes(length(v),N,'adjoint')
 
