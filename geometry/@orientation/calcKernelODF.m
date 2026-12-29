@@ -46,8 +46,11 @@ else
 end
 
 % remove nan orientations and weights
-weights = weights(~isnan(ori));
-ori = subSet(ori,~isnan(ori));
+isBad = isnan(ori);
+if any(isBad(:))
+  weights = weights(~isBad);
+  ori = subSet(ori,~isBad);
+end
 
 % nothing left to estimate from, so return the uniform density
 if isempty(ori), odf = uniformODF(ori.CS,ori.SS); return, end

@@ -63,20 +63,11 @@ assert(size(weights,1) == numel(center),...
 % remove to small values
 if ~check_option(varargin,{'nothinning','-nothinning','exact'})
   sz = size(weights);
-  weights = weights(:,:);
-  id = weights./sum(weights,1) > 1e-2 / psi.eval(1) / numel(center);
-  id = any(id,2);
-  try
-    center = center.subGrid(id);
-  catch
-    if ~all(id)
-      center = center(id);
-    end
+  id = any(weights(:,:)./sum(weights(:,:),1) > 1e-2 / psi.eval(1) / numel(center),2);
+  if ~all(id)
+    try center = center.subGrid(id); catch, center = center(id); end
+    weights = reshape(weights(id,:),[nnz(id) sz(2:end)]);
   end
-  ind = id.*(1:length(weights))';
-  ind = ind(ind~=0);
-  weights = weights(ind,:);
-  weights = reshape(weights,[sum(id) sz(2:end)]);
 end
 
 odf = SO3FunRBF(center, psi, weights);

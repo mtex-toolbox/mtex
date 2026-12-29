@@ -31,11 +31,12 @@ hw = get_option(varargin,'halfwidth',10*degree);
 psi = get_option(varargin,'kernel',S2DeLaValleePoussinKernel('halfwidth',hw));
 
 % ignore nans
-w = get_option(varargin,'weights');
-if ~isempty(w)
-  varargin = set_option(varargin,'weights',w(~isnan(v)));
+isBad = isnan(v);
+if any(isBad(:))
+  w = get_option(varargin,'weights');
+  if ~isempty(w), varargin = set_option(varargin,'weights',w(~isBad)); end
+  v = subSet(v,~isBad);
 end
-v = subSet(v,~isnan(v));
 
 % the kernel cuts the density to its bandwidth, so the quadrature needs no more
 bw = get_option(varargin,'bandwidth',min(psi.bandwidth,getMTEXpref('maxS2Bandwidth')));
