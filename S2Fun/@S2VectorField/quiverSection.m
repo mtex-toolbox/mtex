@@ -20,7 +20,7 @@ function quiverSection(sVF1,sVF2,N,varargin)
 % where to plot - compute circle positions
 omega = linspace(0,2*pi,36);
   
-if nargin > 2 && isnumeric(varargin{1})
+if nargin > 3 && isnumeric(varargin{1})
   eta = varargin{1};
 else
   eta = pi/2;
