@@ -397,6 +397,16 @@
 % * |plot(grains,'parent',ax)|, |plotHKL| and |plotUVW| draw into axes
 % outside an MTEX figure, and fibres and tangent vectors can be added to an
 % inverse pole figure
+% * a plot drawn after |nextAxis| no longer covers the plot before it, e.g.
+% with |plotPDF|, |plotIPDF|, |plotSection|, |surf| or
+% |plotAngleDistribution|
+% * evaluating an |S2FunHarmonic| at a |NaN| direction returns |NaN|.
+% Previously, this could crash MATLAB, also from within |plotSection| and
+% |quiverSection|
+% * |quiverSection| of two spherical vector fields works without a polar
+% angle
+% * |quiver(grains,dir)| starts arrows in the plane of the map at the grain
+% center for every plotting convention
 % * zooming a map with widened y-limits no longer fails
 %
 %% MTEX 7.2 10/2026
