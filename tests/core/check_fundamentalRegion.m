@@ -199,4 +199,18 @@ for k = 1:numel(cases)
 
 end
 
+% rotations have a decomposition of their own, rotations and their inverses
+% many flat tetrahedra
+rot = rotation.rand(60,1);
+rot = [rot; inv(rot)];
+w = calcVoronoiVolume(rot);
+wOri = calcVoronoiVolume(orientation(rot,crystalSymmetry('1'),specimenSymmetry));
+assert(max(abs(w./wOri-1)) < 1e-6, 'check_fundamentalRegion:voronoiRotation', ...
+  'the Voronoi cells of rotations and of orientations without symmetry differ');
+
+% four edges meet in every vertex
+[V,~,E] = calcVoronoi(quaternion.rand(60,1));
+assert(size(E,1) == 2*length(V), 'check_fundamentalRegion:voronoiEdges', ...
+  '%d edges between %d vertices of the Voronoi cells', size(E,1), length(V));
+
 end
