@@ -9,6 +9,10 @@
 int omp_get_max_threads(void);
 int omp_get_thread_num(void);
 int omp_get_num_threads(void);
+#ifdef __APPLE__
+/* empty in the runtime, too, where newer compilers call it but older MATLABs lack it */
+void __kmpc_dispatch_deinit(void *loc, int thread) {}
+#endif
 #else
 #define omp_get_max_threads() 1
 #define omp_get_thread_num() 0
