@@ -42,6 +42,18 @@ A  = crystalSymmetry('1');
 RBF = SO3FunRBF(orientation.rand(200,CS,SS), ...
   SO3DeLaValleePoussinKernel('halfwidth',20*degree));
 
+% a product with the nodes of a quadrature grid holds other orientations than the grid
+R = rotation.rand;
+ori = orientation.rand(10,CS,SS);
+H = SO3FunHarmonic(RBF);
+for f = {@(x) R.*x, @(x) x.*R, @(x) R*x, @(x) orientation(R,SS,SS).*x, @(x) inv(x)}
+  Q = SO3FunHarmonic.quadrature(@(x) reshape(H.eval(f{1}(x)),size(x)),'bandwidth',H.bandwidth,CS,SS);
+  assert(max(abs(Q.eval(ori) - reshape(H.eval(f{1}(ori)),[],1))) < 1e-5*max(abs(Q.eval(ori))), ...
+    'check_SO3FunRotate: quadrature through %s',func2str(f{1}))
+end
+assert(~isa(quadratureSO3Grid(9,CS,CS).^2,'quadratureSO3Grid'), ...
+  'check_SO3FunRotate: the powers of the nodes are no grid')
+
 % one representative of every SO3Fun subclass that implements rotate
 F1 = SO3FunHarmonic(RBF); F1.isReal = 1;
 F2 = SO3FunBingham.example; F2.CS = CS; F2.SS = SS;

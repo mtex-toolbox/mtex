@@ -1,4 +1,4 @@
-classdef (InferiorClasses = {?rotation,?quaternion}) quadratureSO3Grid < orientation
+classdef (InferiorClasses = {?orientation,?rotation,?quaternion}) quadratureSO3Grid < orientation
 % Compute nodes and weights for quadrature on SO(3).
 % 
 % Description
