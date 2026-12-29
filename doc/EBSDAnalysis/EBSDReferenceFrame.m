@@ -286,8 +286,10 @@ hold off
 % on two maps that AZtec exported in both formats. For the surface (0, -90, 0)
 % the angles in the |.ctf| file are those in the |.crc| file turned by -90
 % degree about x. For the surface (-90, 0, 0) both files hold the same
-% angles. No such pair with a tilt and a rotation about the normal was
-% available, so verify the alignment of such a map.
+% angles. In <https://doi.org/10.5281/zenodo.14532401 another pair> with this
+% surface the |.ctf| angles are reported to be turned by it, and no pair with
+% both a tilt and a rotation about the normal was available, so verify the
+% alignment of a map with |AcqE1| other than zero.
 %
 % MTEX reports a surface other than (0, 0, 0) during import and keeps it in
 % |ebsd.opt.header|. An alignment stated explicitly takes precedence, e.g. to
