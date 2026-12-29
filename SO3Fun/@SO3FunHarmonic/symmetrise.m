@@ -77,8 +77,8 @@ ss = get_option(varargin,'SS',SO3F.SS);
  
 % symmetrize crystal and specimen symmetry
 C = []; S = [];
-if numSym(cs) ~= 1, C = cs.WignerD('bandwidth',L); end
-if numSym(ss) ~= 1, S = ss.WignerD('bandwidth',L); end
+if numSym(cs) ~= 1, C = cs.WignerD('bandwidth',L,'atLeast'); end
+if numSym(ss) ~= 1, S = ss.WignerD('bandwidth',L,'atLeast'); end
 if ~isempty(C) || ~isempty(S)
   SO3F.fhat = symmetriseWignermex(L,double(SO3F.fhat),C,S);
 end

@@ -15,6 +15,7 @@ function fhat = WignerD(cs,varargin)
 %
 % Flags
 %  quadrature - use quadrature (nfsoft) based method
+%  atLeast    - the stored coefficients, which may go beyond the bandwidth
 %
 % See also
 % sphericalY WignerD
@@ -40,7 +41,8 @@ if own, rot = cs.properGroup.rot; end
 
 % check storage
 if own && isfield(cs.opt,'fhat') && length(cs.opt.fhat)>=deg2dim(L+1)
-  fhat = degrees(cs.opt.fhat,l);
+  fhat = cs.opt.fhat;
+  if ~check_option(varargin,'atLeast'), fhat = degrees(fhat,l); end
   return
 
 end
