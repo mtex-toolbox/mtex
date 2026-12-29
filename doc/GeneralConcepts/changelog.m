@@ -343,6 +343,14 @@
 % * <SO3Fun.fibreVolume.html |fibreVolume|> includes the copies of the
 % fibre under the specimen symmetry and counts every orientation once.
 % Previously, it left out the specimen copies and was capped at 1
+% * |calcVoronoiVolume| of orientations includes the specimen symmetry, the
+% second crystal symmetry of misorientations and grain exchange symmetry.
+% Previously, the cells at the boundary of the fundamental region were far
+% too large. These volumes are used by |SO3FunMLS| and, for less than
+% 10000 nodes, by |SO3FunHarmonic.interpolate| and |SO3FunRBF.interpolate|,
+% whose results change slightly with such symmetries
+% * |calcVoronoiVolume| is also right for few orientations, for dense clusters
+% and for symmetric sets of rotations, e.g. rotations and their inverses
 % * |fibre.alpha| and |fibre.tau| turn about the $\langle 110\rangle$
 % direction their end points share. Previously, the end points lay on
 % different symmetric copies of the fibre

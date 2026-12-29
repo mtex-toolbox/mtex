@@ -551,6 +551,25 @@ including 6.1 have one combined list there and no entry here.
 - `radon` of an `SO3FunCBF` took the specimen direction as given: `vector3d(0.3,0.5,0.8)`,
   of length 0.99, gave pole densities up to 27 for a fibre density of mean 1. It is
   normalised, as the crystal direction already was
+- `orientation/calcVoronoi` projected by both symmetries but took the neighbours across the
+  boundary from the crystal symmetry only, and ignored grain exchange. The volumes of
+  `calcVoronoiVolume` summed to 4.03 times the fundamental region for 432 with specimen
+  symmetry 222, to 33.4 times for 432 with 432, now to 1.000. `SO3FunMLS` weights its nodes
+  with them, below 10000 nodes `SO3FunHarmonic.interpolate` does too and
+  `SO3FunRBF.interpolate` estimates the mean from them. 1000 nodes of a smooth function
+  with 432 and 222 are interpolated with an rms error of 5.2e-4 for 1.2e-3 by
+  `SO3FunHarmonic` and 1.07e-4 for 1.61e-4 by `SO3FunMLS`
+- The cloud of neighbours widens until it reaches twice as far as the farthest vertex of a
+  cell. The fixed 45 degree was too short for few nodes: without any symmetry the volumes of
+  100 random orientations were off by up to 30 percent. Random nodes keep their volumes
+  otherwise, to 1e-13
+- Tetrahedra with all corners in a plane are dropped in both `calcVoronoi`. The mean of
+  their corners stood in for a vertex, so the volumes of 60 random rotations and of their
+  inverses differed by up to 21 percent, and in a cluster of 0.3 degree they were 17 percent
+  too large. A node on a corner of the fundamental region could get the volume about
+  another of its equivalents
+- The third output of `quaternion/calcVoronoi`, the edges, joined the wrong vertices, 784 of
+  1286 for 60 random rotations, since a vertex was on a random one of its two lifts
 - `S2FunMLS` and `SO3FunMLS` were the same algorithm written twice, and a fix reached
   one of them at a time. Both derive from `tools/math_tools/@MLSFun` now and supply
   their domain through hidden hooks: dimension, basis, local coordinates, grids.
