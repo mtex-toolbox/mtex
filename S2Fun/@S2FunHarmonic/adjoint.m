@@ -213,7 +213,7 @@ ghat = z .* ghat;
 flags = [1,0,0,0,0]; % use L2-normalized Wigner-D functions
 
 % TODO: Probably use limit 1e-5 because this is precision m of nfft
-if isreal(y) || isalmostreal(y,'precision',10,'norm',1)
+if isreal(W) && (isreal(y) || isalmostreal(y,'precision',10,'norm',1))
   flags(3) = 1; % f real valued
 end
 if v.antipodal || check_option(varargin,'antipodal')

@@ -226,7 +226,7 @@ if folded
 
 end
 % TODO: Probably use limit 1e-5 because this is precision m of nfft
-isReal = isreal(values) || isalmostreal(values,'precision',10,'norm',1);
+isReal = isreal(W) && (isreal(values) || isalmostreal(values,'precision',10,'norm',1));
 nfftFun = @nfftmex;
 if useNFFT
 
