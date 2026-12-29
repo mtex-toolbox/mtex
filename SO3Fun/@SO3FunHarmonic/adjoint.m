@@ -2,11 +2,9 @@ function SO3F = adjoint(rot,values, varargin)
 % Compute the adjoint SO(3)-Fourier/Wigner transform of given evaluations 
 % on specific nodes.
 %
-% This method uses an adjoint trivariate nfft/fft and an adjoint coefficient 
-% transform which is based on a representation property of the Wigner-D 
-% functions.
-% Hence it do not use the NFSOFT (which includes a fast polynom transform) 
-% as in the older method |SO3FunHarmonic.adjointNFSOFT|.
+% This method sums over the nodes, by FFTs in two Euler angles on an equispaced
+% grid or by an adjoint NFFT for high bandwidth and many nodes. It does not use
+% the NFSOFT as the older method |SO3FunHarmonic.adjointNFSOFT| does.
 %
 % Syntax
 %   SO3F = SO3FunHarmonic.adjoint(rot,values)
@@ -27,14 +25,10 @@ function SO3F = adjoint(rot,values, varargin)
 %
 % Flags
 %  'nfsoft'            - use (mostly slower) NFSOFT algorithm
-%  'silent'            - suppress transform progress output
 %  'directComputation' - direct evaluation of Fourier sums (no nfft)
 %  'gridded'           - round the rotations onto a regular Clenshaw Curtis
 %                        quadrature grid and use the plain FFT instead of
 %                        the NFFT (fast approximation for many rotations)
-%  'createPlan'        - NFFT3-Flags
-%  'keepPlan'          - NFFT3-Flags
-%  'deletePlan'        - NFFT3-Flags
 %
 % See also
 % SO3FunHarmonic/quadrature SO3FunHarmonic/adjointNFSOFT
@@ -47,33 +41,6 @@ if check_option(varargin,'nfsoft')
   SO3F = SO3FunHarmonic.adjointNFSOFT(rot,values,varargin{:});
   return
 end
-
-persistent keepPlanNFFT;
-
-% kill plan
-if check_option(varargin,'killPlan') 
-  if isempty(keepPlanNFFT), return, end
-  nfftmex('finalize',keepPlanNFFT);
-  keepPlanNFFT = [];
-  SO3F=[];
-  return
-end
-
-
-% vector valued functions
-% if length(rot)~=numel(values)
-%   s = size(values); s = s(2:end);
-%   values = reshape(values,length(rot),[]);
-%   SO3FunHarmonic.adjoint(rot,values(:,1),'createPlan',varargin{:});
-%   SO3F = [];
-%   for ind = 1:prod(size(values,2))
-%     G = SO3FunHarmonic.adjoint(rot,reshape(values(:,ind),size(rot)),'keepPlan',varargin{:});
-%     SO3F = [SO3F,G];
-%   end
-%   SO3FunHarmonic.adjoint(rotation.id,1,'killPlan');
-%   SO3F = reshape(SO3F, s);
-%   return
-% end
 
 % -------------- (1) get weights and values for quadrature ----------------
 
@@ -201,172 +168,69 @@ if isempty(rot)
   return
 end
 
-% -------------------- (2) Adjoint trivariate NFFT/FFT --------------------
-
-% create plan
-if check_option(varargin,'keepPlan')
-  plan = keepPlanNFFT;
+% real and imaginary part of complex values
+values = double(reshape(W,[],1) .* reshape(values,numel(values)/len,len));
+if ~isreal(values) && ~isalmostreal(values,'precision',10,'norm',1)
+  values = [real(values),imag(values)];
 else
-  plan = [];
+  values = real(values);
 end
 
-% only the multiples of the rotational symmetries around the Z-axis are
-% needed, which the Wigner transform reads from a smaller lattice
+% ------------------ (2) Adjoint Wigner transform -------------------------
+
+% only the multiples of the rotational symmetries around the Z-axis are needed
 isCC = isa(rot,'quadratureSO3Grid') && strcmp(rot.scheme,'ClenshawCurtis');
-folded = ~check_option(varargin,'directComputation');
-useNFFT = folded && ~isCC;
-if folded
+rZ = [1,1];
+if (SRight.id~=0 && SLeft.id~=0) || isCC, rZ = [SRight.multiplicityZ,SLeft.multiplicityZ]; end
 
-  NN = 2*N+2;
-  rZ = [1,1];
-  if (SRight.id~=0 && SLeft.id~=0) || isCC, rZ = [SRight.multiplicityZ,SLeft.multiplicityZ]; end
-  [ind1,s3] = foldZ(-(N+1):N,rZ(1),0);
-  [ind3,s1] = foldZ(-(N+1):N,rZ(2),0);
-  szG = [2*ceil(numel(ind1)/2),NN,2*ceil(numel(ind3)/2)];
-
-end
-% TODO: Probably use limit 1e-5 because this is precision m of nfft
-isReal = isreal(W) && (isreal(values) || isalmostreal(values,'precision',10,'norm',1));
-if useNFFT
-
-  % for real values the Wigner transform reads only the orders k <= 1 of the
-  % first dimension - unless the plan is kept for later values
-  szN = szG;
-  if isReal && ~check_option(varargin,{'createPlan','keepPlan'})
-    [ind1n,s3] = foldZ(-(N+1):min(1,N),rZ(1),0);
-    szN(1) = 2*ceil(numel(ind1n)/2);
-  end
-
-  % the nfft gets the smaller lattice from stretched nodes, and the kept
-  % frequencies start at index 0, which shifts them by s against the
-  % centered frequencies of the nfft
-  [nodes,~,shift] = nfftNodesmex(double(rot.a),double(rot.b),double(rot.c),double(rot.d),rZ([2 1]),[s1 s3]);
-
-end
-
-% initialize nfft plan
-if isempty(plan) && useNFFT
-
-  % {FFTW_ESTIMATE} or 64 - Specifies that, instead of actual measurements of different algorithms,
-  %                         a simple heuristic is used to pick a (probably sub-optimal) plan quickly.
-  %                         It is the default value
-  % {FFTW_MEASURE} or 0   - tells FFTW to find an optimized plan by actually computing several FFTs and
-  %                         measuring their execution time. This can take some time (often a few seconds).
-    fftw_flags = int8(64);
-    nfft_flags = 1+2^12+2^10+2^13; % PRE_PHI_HUT | NFFT_OMP_BLOCKWISE_ADJOINT | FFTW_INIT | NFFT_PRUNED_FFT
-    % PRE_PSI pays only for a plan that is kept for later functions
-    if check_option(varargin,{'createPlan','keepPlan'}), nfft_flags = nfft_flags + 2^4; end
-  % window cutoff m and oversampling sigma - see SO3FunHarmonic/eval
-    [m,sigma] = nfftParameters(length(rot),szN,varargin{:});
-    fftw_size = fftLength(sigma*szN);
-  % initialize nfft plan
-  plan = nfftmex('init_guru',{3,szN(3),szN(2),szN(1),length(rot),fftw_size(3),fftw_size(2),fftw_size(1),m,nfft_flags,fftw_flags});
-
-  % set rotations as nodes in plan
-  nfftmex('set_x',plan,nodes);
-
-  % node-dependent precomputation
-  nfftmex('precompute_psi',plan);
-
-end
-
-if check_option(varargin,'createPlan')
-  keepPlanNFFT = plan;
-  SO3F=[];
-  return
-end
-
-% set flags and symmetry axis
-if SLeft.id==0 || SRight.id==0 % do not use symmetry properties, if symmetries are not standardized
-  flags = 2^0;  % use L2-normalized Wigner-D functions
-else
-  flags = 2^0+2^4;  % use L2-normalized Wigner-D functions and symmetry properties
-end
-if isReal % real valued
-  flags = flags+2^2;
-end
-% two fold axes perpendicular to Z, 2 for one along y and 3 for one along x,
-% only fit the samples of the Clenshaw Curtis grid
-alongX = @(G) ismember(G.id,3:5) || (ismember(G.id,19:21) && isa(G,'specimenSymmetry')) || ...
-  (ismember(G.id,22:24) && isa(G,'crystalSymmetry'));
-perpY = @(G) max(1+(G.multiplicityPerpZ~=1),3*alongX(G));
-sym = [perpY(SRight),SRight.multiplicityZ,perpY(SLeft),SLeft.multiplicityZ];
-if ~isCC || SLeft.id==0 || SRight.id==0 || (SRight.multiplicityPerpZ==1 && SLeft.multiplicityPerpZ==1)
-  sym([1,3]) = 1;
-end
-% if the Z-axes the lattice is folded by make up the whole groups, the result
-% is symmetric already
-if folded && numProper(SRight) == rZ(1) && numProper(SLeft) == rZ(2)
-  varargin{end+1} = 'skipSymmetrise';
-end
-% the folded lattice has the Z-axis symmetries rZ
-symLattice = sym;
-if folded, symLattice([2,4]) = rZ; end
-
-% use trivariate inverse equispaced fft in case of Clenshaw Curtis
-% quadrature grid and nfft otherwise 
-% TODO: Do FFT × NFFT × FFT in case of GaussLegendre-Quadrature
 if isCC
 
-  % The grid covers only the fundamental region of the Z-axis symmetries in
-  % the first and third Euler angle, so inverse FFTs of its length give
-  % exactly the multiples of the symmetries, beta takes the length 4N. Every
-  % FFT keeps only the orders the Wigner transform reads - of a real valued
-  % function no k > 1 - and the one in beta comes last.
-  n = size(W,[1 3]);
-  b1 = mod((-(N+1)+ind1-1)/rZ(1),n(1)) + 1;
-  if isReal, b1 = b1(1:numel(foldZ(-(N+1):min(1,N),rZ(1),0))); end
-  b3 = mod((-(N+1)+ind3-1)/rZ(2),n(2)) + 1;
-  x = ifft((n(1)*4*N*n(2)) * W .* reshape(values,[size(W),len]),[],1);
-  x = ifft(x(b1,:,:,:),[],3);
-  x = ifft(x(:,:,b3,:),4*N,2);
-  ghat = x(:,mod(-N:N,4*N)+1,:,:);
+  % The grid covers only the fundamental region of the Z-axis symmetries in the
+  % first and third Euler angle, so FFTs of its length give the multiples of the
+  % symmetries, then the sum over the rings beta
+  n = size(rot.iuniqueGrid,1:3);
+  F = fft(reshape(values,n(1),n(2),n(3),[]),[],1);
+  fhat = wignerTrafoAdjointmex(N,fft(F(1:floor(N/rZ(1))+1,:,:,:),[],3),rZ);
 
-elseif check_option(varargin,'directComputation')
-  % TODO: use symmetries
-  
-  % Do adjoint nsoft directly by evaluating the sum
-  nodes = Euler(rot(:),'nfft').';
-  nodes(:,isBadNode) = 0;
-  ghat = zeros(2*N+1,2*N+1,2*N+1,len);
+elseif check_option(varargin,'directComputation') || sumAtNodes(length(rot),N,rZ)
 
-  for m = 1:length(rot)
-    ghat = ghat + reshape(values(m,:),1,1,1,[]).*exp(1i * ( ...
-      (-N:N)*nodes(2,m) ...
-      + (-N:N)'*nodes(3,m) ...
-      + permute(-N:N,[1,3,2])*nodes(1,m)) );
+  % sum over the nodes
+  fhat = wignerTrafoAdjointmex(N,values,rZ,double(rot.a),double(rot.b),double(rot.c),double(rot.d));
+
+else
+
+  % the adjoint of the steps of SO3FunHarmonic/eval
+  K = floor(N/rZ(1))+1;
+  lat = [K+mod(K,2), 2*N+2, 2*floor(N/rZ(2))+2];
+  [abg,~,shift] = nfftNodesmex(double(rot.a),double(rot.b),double(rot.c),double(rot.d),rZ([2 1]),[0 -lat(1)/2]);
+
+  % {FFTW_ESTIMATE} or 64 - plan by a heuristic instead of measurements
+  fftw_flags = int8(64);
+  nfft_flags = 1+2^12+2^10+2^13; % PRE_PHI_HUT | NFFT_OMP_BLOCKWISE_ADJOINT | FFTW_INIT | NFFT_PRUNED_FFT
+  [m,sigma] = nfftParameters(length(rot),lat,varargin{:});
+  fftw_size = fftLength(sigma*lat);
+  plan = nfftmex('init_guru',{3,lat(3),lat(2),lat(1),length(rot),fftw_size(3),fftw_size(2),fftw_size(1),m,nfft_flags,fftw_flags});
+  nfftmex('set_x',plan,abg);
+  nfftmex('precompute_psi',plan);
+
+  fhat = zeros(deg2dim(N+1),size(values,2));
+  for j = 1:size(values,2)
+    nfftmex('set_f',plan,values(:,j).*conj(shift));
+    nfftmex('adjoint',plan);
+    fhat(:,j) = wignerTrafoAdjointmex(N,reshape(nfftmex('get_f_hat',plan),lat),rZ,[]);
   end
+  nfftmex('finalize',plan);
 
 end
 
-% --------------------- (3) adjoint Wigner transform ----------------------
+if size(fhat,2) > len, fhat = fhat(:,1:end/2) + 1i*fhat(:,end/2+1:end); end
 
-% the adjoint Wigner transform includes the exact i^(l-k), the adjoint nfft
-% goes straight into it
-fhat = zeros(deg2dim(N+1),len);
-pC = progressCounter(len,varargin{:});
-for i=1:len
-  if useNFFT
-    nfftmex('set_f', plan, double(W(:) .* values(:,i)) .* shift);
-    nfftmex('adjoint', plan);
-    g = reshape(nfftmex('get_f_hat', plan),szN);
-  elseif len > 1
-    g = ghat(:,:,:,i);
-  else
-    g = ghat;
-  end
-  fhat(:,i) = wignerTrafoAdjointmex(N,double(g),flags+folded*2^5,symLattice);
-  pC.show(i);
+% if the Z-axes make up the whole groups, the result is symmetric already
+if numProper(SRight) == rZ(1) && numProper(SLeft) == rZ(2)
+  varargin{end+1} = 'skipSymmetrise';
 end
 
-% kill plan
-if check_option(varargin,'keepPlan')
-  keepPlanNFFT = plan;
-elseif ~isempty(plan)
-  nfftmex('finalize', plan);
-end
-
-% ------------------- (4) Construct SO3FunHarmonic ------------------------
+% ------------------- (3) Construct SO3FunHarmonic ------------------------
 
 SO3F = SO3FunHarmonic(fhat,SRight,SLeft,varargin{:});
 SO3F = reshape(SO3F,sz(2:end));

@@ -165,61 +165,27 @@ end
 
 function C = wignerDmatrix(ori,L,varargin)
 
-if isa(ori,'orientation')
-  [cs,ss] = deal(ori.CS.properGroup,ori.SS.properGroup);
-  Tcs = WignerD(cs,'degree',L);
-  Tss = WignerD(ss,'degree',L);
-  do_conv = true;
-else
-  Tc = 1;
-  Ts = 1;
-  do_conv = false;
+% the adjoint transform of one rotation gives the conjugate functions of all degrees
+ind = cell2mat(arrayfun(@(l) deg2dim(l)+1:deg2dim(l+1),L(:).','UniformOutput',false));
+q = double([ori.a(:) ori.b(:) ori.c(:) ori.d(:)]);
+C = zeros(numel(ind),length(ori));
+for k = 1:length(ori)
+  D = wignerTrafoAdjointmex(max(L),1,[1 1],q(k,1),q(k,2),q(k,3),q(k,4));
+  C(:,k) = conj(D(ind));
+end
+if ~check_option(varargin,'normalize')
+  C = C ./ sqrt(2*repelem(L(:).',(2*L(:).'+1).^2).'+1);
 end
 
-
-d = (2*L+1).^2;
-cs = [0 cumsum(d)];
-Nc = cs(end);
-C = zeros(Nc,length(ori));
-
-[alpha,beta,gamma] = Euler(ori,'abg');
-[ubeta,~,ub] = unique(round(beta*1e12)*1e-12);
-dHalf = wignerdHalfPi(max(L));
-
-for l=1:numel(L)
-  m = -L(l):L(l);
-  n = 2*L(l)+1;
-  sign = L(l)+2:2:n;
-
-  Jalpha = exp(-1i*alpha(:)*m);
-  Jgamma = exp(-1i*m.'*gamma(:).');
-  Jalpha(:,sign) = -Jalpha(:,sign);
-  Jgamma(sign,:) = -Jgamma(sign,:);
-
-  D = dHalf{L(l)+1};
-  sgn = (-1).^floor((m.'-m)/2);
-
-  ndx = cs(l)+1:cs(l+1);
-  if do_conv
-    Tc = reshape(Tcs(ndx),n,n)/sqrt(2*L(l)+1);
-    Ts = reshape(Tss(ndx),n,n)/sqrt(2*L(l)+1);
-  end
-
-  if check_option(varargin,'normalize')
-    normalize = sqrt(2*L(l)+1);
-  else
-    normalize=1;
-  end
-
-  for k=1:numel(ubeta)
-    % the Wigner-d matrix from the one at pi/2, see wignerdHalfPi
-    Jbeta = sgn .* (D.' * ((cos(m.'*ubeta(k))+sin(m.'*ubeta(k))) .* D));
-
-    % convolve, see also SO3FunHarmonic\conv
-    for kk = find(ub==k).'
-      % new matlab supports vectorization, othersize kk*o, where o = ones(n,1);
-      C(ndx+(kk-1)*Nc) = normalize*(Tc * (Jgamma(:,kk).*Jbeta.*Jalpha(kk,:)) * Ts);
-    end
+% convolve with the projections of the symmetries, see also SO3FunHarmonic\conv
+if isa(ori,'orientation')
+  Tcs = WignerD(ori.CS.properGroup,'degree',L);
+  Tss = WignerD(ori.SS.properGroup,'degree',L);
+  cs = [0 cumsum((2*L(:).'+1).^2)];
+  for l = 1:numel(L)
+    ndx = cs(l)+1:cs(l+1); n = 2*L(l)+1;
+    A = pagemtimes(full(reshape(Tcs(ndx),n,n)),reshape(C(ndx,:),n,n,[]));
+    C(ndx,:) = reshape(pagemtimes(A,full(reshape(Tss(ndx),n,n))),[],length(ori)) / n;
   end
 end
 

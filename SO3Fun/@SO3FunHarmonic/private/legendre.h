@@ -14,9 +14,8 @@
  * The seed p_m^m is a power of s down to 1e-560, so q is scaled by 2^SCALE.
  * Orders above order_limit do not contribute.
  */
-#include "vec.h"
+#include "recursion.h"
 #define SCALE 800
-#define NB 8                         /* directions per block */
 
 /* the largest order with p_n^m(cos t) > 1e-18 for some n <= N */
 static int order_limit(int N, double s)
@@ -95,27 +94,6 @@ static double *synthesis_table(int N, const size_t *off, const mxComplexDouble *
   return T;
 }
 
-/* E = sum_k e_k q_k and O = sum_k o_k q_k at NB directions */
-INLINE void sums(const double *T, int K, const double *s2, const double *q, vd E[4], vd O[4])
-{
-  const vd s0 = LD(s2), s1 = LD(s2+4);
-  vd a0 = LD(q), a1 = LD(q+4), b0 = {0}, b1 = {0};
-  vd e0 = {0}, e1 = {0}, e2 = {0}, e3 = {0}, o0 = {0}, o1 = {0}, o2 = {0}, o3 = {0};
-  for (int k = 0; k < K; k++, T += 6)
-  {
-    e0 += T[2]*a0; e1 += T[2]*a1; e2 += T[3]*a0; e3 += T[3]*a1;
-    o0 += T[4]*a0; o1 += T[4]*a1; o2 += T[5]*a0; o3 += T[5]*a1;
-    b0 = (T[0]*s0 + T[1])*a0 - b0; b1 = (T[0]*s1 + T[1])*a1 - b1;
-    k++; T += 6;
-    if (k >= K) break;
-    e0 += T[2]*b0; e1 += T[2]*b1; e2 += T[3]*b0; e3 += T[3]*b1;
-    o0 += T[4]*b0; o1 += T[4]*b1; o2 += T[5]*b0; o3 += T[5]*b1;
-    a0 = (T[0]*s0 + T[1])*b0 - a0; a1 = (T[0]*s1 + T[1])*b1 - a1;
-  }
-  E[0] = e0; E[1] = e1; E[2] = e2; E[3] = e3;
-  O[0] = o0; O[1] = o1; O[2] = o2; O[3] = o3;
-}
-
 /* seed p_0^0 and its factor from order m to m+1 */
 static double seed0(void) { return ldexp(sqrt(0.25/M_PI),SCALE); }
 static double seed_factor(int m) { return sqrt((2.0*m+3)/(2.0*m+2)); }
@@ -188,31 +166,6 @@ INLINE void eval_rings_body(int N, const size_t *off, const double *T,
 }
 KERNEL(eval_rings,(int N, const size_t *off, const double *T, const double *c, const double *s, size_t ld, mxComplexDouble *const g[NB], mxComplexDouble *const h[NB]),(N,off,T,c,s,ld,g,h))
 
-/* the transposed sums: acc += {sum q zr, sum q zi, sum q yr, sum q yi} for every
- * step over nb blocks of directions, R = {al,be}, q the seeds */
-INLINE void project_body(const double *R, int K, int nb, const double *s2, const double *q,
-  const double *zr, const double *zi, const double *yr, const double *yi, double *acc)
-{
-  double u[8*NB], v[8*NB], *a = u, *b = v;
-  memcpy(u,q,nb*NB*sizeof(double)); memset(v,0,nb*NB*sizeof(double));
-  for (int k = 0; k < K; k++, R += 2, acc += 4)
-  {
-    vd e0 = {0}, e1 = {0}, e2 = {0}, e3 = {0}, o0 = {0}, o1 = {0}, o2 = {0}, o3 = {0};
-    for (int t = 0; t < nb*NB; t += 8)
-    {
-      const vd a0 = LD(a+t), a1 = LD(a+t+4);
-      e0 += a0*LD(zr+t); e1 += a1*LD(zr+t+4); e2 += a0*LD(zi+t); e3 += a1*LD(zi+t+4);
-      o0 += a0*LD(yr+t); o1 += a1*LD(yr+t+4); o2 += a0*LD(yi+t); o3 += a1*LD(yi+t+4);
-      ST(b+t, (R[0]*LD(s2+t) + R[1])*a0 - LD(b+t));
-      ST(b+t+4, (R[0]*LD(s2+t+4) + R[1])*a1 - LD(b+t+4));
-    }
-    e0 += e1; e2 += e3; o0 += o1; o2 += o3;
-    acc[0] += e0[0]+e0[1]+e0[2]+e0[3]; acc[1] += e2[0]+e2[1]+e2[2]+e2[3];
-    acc[2] += o0[0]+o0[1]+o0[2]+o0[3]; acc[3] += o2[0]+o2[1]+o2[2]+o2[3];
-    double *c = a; a = b; b = c;
-  }
-}
-
 /* adjoint of eval_nodes: adds the contribution of the values y to acc */
 INLINE void adjoint_nodes_body(int N, const size_t *off, const double *R, int nb, const double *c, const double *s,
   const double *er, const double *ei, const double *y, double *acc)
@@ -238,9 +191,6 @@ INLINE void adjoint_nodes_body(int N, const size_t *off, const double *R, int nb
   }
 }
 KERNEL(adjoint_nodes,(int N, const size_t *off, const double *R, int nb, const double *c, const double *s, const double *er, const double *ei, const double *y, double *acc),(N,off,R,nb,c,s,er,ei,y,acc))
-
-/* adjoint of eval_rings for one order m and all nb blocks of colatitudes, q the seeds */
-KERNEL(project,(const double *R, int K, int nb, const double *s2, const double *q, const double *zr, const double *zi, const double *yr, const double *yi, double *acc),(R,K,nb,s2,q,zr,zi,yr,yi,acc))
 
 /* the coefficients of order m and of order -m of a real function from acc */
 static void finish(int N, int m, const double *acc, const double *l, mxComplexDouble *fhat)

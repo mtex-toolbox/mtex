@@ -77,7 +77,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     ph = mxGetComplexDoubles(plhs[2]);
   }
 
-  #pragma omp parallel for schedule(static)
+  #pragma omp parallel for schedule(static) if(M > 2000)
   for (mwSize j = 0; j < M; j++)
   {
     double *xj = x + d * j, p;

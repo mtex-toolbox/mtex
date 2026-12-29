@@ -69,7 +69,7 @@ else % direct computation
   if isKey(store,key) && length(store(key)) >= deg2dim(L+1)
     fhat = store(key);
   else
-    fhat = wignerDmatrixSum(rot,0:L)./length(rot);
+    fhat = wignerTrafoAdjointmex(L,ones(length(rot),1),[1 1],rot.a(:),rot.b(:),rot.c(:),rot.d(:))./length(rot);
     fhat(abs(fhat)<1e-12) = 0;
     fhat = sparse(fhat);
     if store.Count >= 32, remove(store,keys(store)); end
@@ -100,54 +100,6 @@ end
 
 
 
-function C = wignerDmatrixSum(q,L)
-% sum of the L2-normalized Wigner-D matrices of the rotations q for the degrees L
-
-d = (2*L+1).^2;
-cs = [0 cumsum(d)];
-C = zeros(cs(end),1);
-
-[alpha,beta,gamma] = Euler(q,'abg');
-[ubeta,~,ub] = unique(round(beta*1e12)*1e-12);
-
-% the angles of the point groups are multiples of pi/2, whose Wigner-d
-% matrices are powers of the one at pi/2, all others come from it by
-% d(beta) = (-1)^floor((r-c)/2) d(pi/2)' diag(cos(m beta)+sin(m beta)) d(pi/2)
-k = round(ubeta/(pi/2));
-onGrid = abs(ubeta - k*pi/2) < 1e-10;
-dHalf = wignerdHalfPi(max(L));
-
-for l=1:numel(L)
-    m = -L(l):L(l);
-    n = 2*L(l)+1;
-    sign = L(l)+2:2:n;
-
-    Jalpha = exp(1i*alpha(:)*m);
-    Jgamma = exp(1i*m.'*gamma(:).');
-    Jalpha(:,sign) = -Jalpha(:,sign);
-    Jgamma(sign,:) = -Jgamma(sign,:);
-
-    D = dHalf{L(l)+1};
-    sgn = (-1).^floor((m.'-m)/2);
-
-    ndx = cs(l)+1:cs(l+1);
-    for kb=1:numel(ubeta)
-        if onGrid(kb)
-          Jbeta = D^k(kb) .* sqrt(n);
-        else
-          Jbeta = sgn .* (D.' * ((cos(m.'*ubeta(kb))+sin(m.'*ubeta(kb))) .* D)) .* sqrt(n);
-        end
-
-        % the rotations with this beta at once: their outer products summed
-        kk = ub(:).'==kb;
-        A = Jbeta .* (Jgamma(:,kk) * Jalpha(kk,:));
-        C(ndx) = C(ndx) + A(:);
-    end
-end
-
-end
-
-
 function key = groupKey(rot)
 % the rotations as a string, independent of their order and of the sign of
 % the quaternions
@@ -164,7 +116,10 @@ function fhat = degrees(fhat,l)
 % the coefficients of the degrees l, a leading block 0:L without indexing
 
 if isequal(l(:)',0:max(l))
-  fhat = fhat(1:deg2dim(max(l)+1));
+  n = deg2dim(max(l)+1);
+  if length(fhat) == n, return; end
+  [i,~,v] = find(fhat);
+  fhat = sparse(i(i<=n),1,v(i<=n),n,1);
 else
   fhat = fhat(cell2mat(arrayfun(@(i) deg2dim(i)+1:deg2dim(i+1),l(:)','UniformOutput',false)));
 end

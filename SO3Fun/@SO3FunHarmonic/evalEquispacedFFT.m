@@ -3,9 +3,8 @@ function f = evalEquispacedFFT(SO3F,rot,varargin)
 %     $$(\alpha_a,\beta_b,\gamma_c) = (\frac{2\pi a}{H_1},\frac{\pi b}{H_2-1},\frac{2\pi c}{H_3})$$
 % where $a=0,...,H_1-1$, $b=0,...,H_2-1$ and $c=0,...,H_3-1$.
 %
-% Therefore we transform the Harmonic series to an usual Fourier series
-% equivalent as in the function <SO3FunHarmonic.eval.html |eval|>.
-% But we use an equispaced FFT instead of the NFFT.
+% Therefore we sum the harmonic series over the degrees on every ring of
+% constant beta and use equispaced FFTs in the other two angles.
 %
 % Syntax
 %   f = evalEquispacedFFT(SO3F,rot)
@@ -45,49 +44,37 @@ end
 %   ensureCompatibleSymmetries(SO3VF,rot)
 % end
 
-% vector valued functions
-if length(SO3F)>1
-  f = zeros([length(rot) size(SO3F)]);
-  for k=1:length(SO3F)
-    F = SO3F.subSet(k);
-    g = F.evalEquispacedFFT(rot,varargin{:});
-    f(:,k) = g(:);
+N = SO3F.bandwidth;
+rZ = [SO3F.SRight.multiplicityZ,SO3F.SLeft.multiplicityZ];
+
+% the grid has 2*rot.bandwidth+1 rings beta and covers only the fundamental
+% region of the Z-axis symmetries in the first and third Euler angle
+H = (2*rot.bandwidth+2)./rZ;
+
+% the function is f = F_0 + 2 Re sum_k F_k exp(i k gamma) with
+% F_k = sum_l F_kl(beta) exp(i l alpha), k and l multiples of the symmetries
+fhat = double(reshape(SO3F.fhat,size(SO3F.fhat,1),[]));
+if N <= rot.bandwidth
+  F = ifft(wignerTrafomex(N,fhat,rZ,[2*rot.bandwidth,H(2)]),[],3);
+  f = prod(H)*ifft(F,H(1),1,'symmetric');
+else % orders that coincide on the grid are summed
+  L = floor(N/rZ(2));
+  F = wignerTrafomex(N,fhat,rZ,[2*rot.bandwidth,2*L+1]);
+  F(1,:,:,:) = F(1,:,:,:)/2;
+  f = zeros(H(1),2*rot.bandwidth+1,H(2),size(F,4));
+  for j = 1:size(F,4)
+    f(:,:,:,j) = 2*prod(H)*real(ifft(ifft(circFold(F(:,:,[L+2:end,1:L+1],j),[0 0 -L],[H(1) size(F,2) H(2)]),[],1),[],3));
   end
-  return
 end
 
-
-N = SO3F.bandwidth;
-isReal = SO3F.isReal;
-
-
-% 1) Get lattice size on [0,2pi]^3
-H = [2,4,2]*rot.bandwidth + [2,0,2];
-
-
-% 2) Transform harmonic/Wigner coefficients to Fourier coefficients on the
-% lattice of the rotational symmetries around the Z-axis, ghat -> k x j x l
-% with j = -N-1:N
-SRightZ = SO3F.SRight.multiplicityZ;
-SLeftZ = SO3F.SLeft.multiplicityZ;
-H(1) = H(1) / SRightZ;
-H(3) = H(3) / SLeftZ;
-[ghat,k,l] = foldedWignerTrafo(SO3F.fhat,N,isReal,[SRightZ,SLeftZ]);
-
-
-% 3) Do FFT
-% every frequency goes to the index mod(frequency,H) of its FFT, summed where
-% the lattice is too small for all of them; beta first and cut to [0,pi],
-% then the FFTs in k and l on its H(2)/2+1 planes
-f = fft(circFold(ghat,[0,-N-1,0],[size(ghat,1),H(2),size(ghat,3)]),[],2);
-f = f(:,1:H(2)/2+1,:);
-f = fft(fft(circFold(f,[k(1)/SRightZ,0,l(1)/SLeftZ],[H(1),H(2)/2+1,H(3)]),[],1),[],3);
-if isReal, f = 2*real(f); end
+% real and imaginary part of complex valued functions
+if size(f,4) > numel(SO3F), f = complex(f(:,:,:,1:end/2),f(:,:,:,end/2+1:end)); end
 
 % output is only the unique part of f
 if isa(rot,'quadratureSO3Grid')
-  f = f(rot.ifullGrid);
+  f = reshape(f,[],numel(SO3F));
+  f = f(rot.ifullGrid,:);
 end
+if ~isscalar(SO3F), f = reshape(f,[numel(f)/numel(SO3F) size(SO3F)]); end
 
 end
-
