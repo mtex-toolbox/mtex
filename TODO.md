@@ -356,7 +356,7 @@ copy; only what is still open is summarised here.
 | # | Item | U | Sz | Status | Owner | Refs |
 |---|------|:-:|:--:|--------|-------|------|
 | R1 | `EBSD.load` carries a large time penalty | 2 | 1 | triage | — | #1450 |
-| R2 | Out of memory during GND density calculation on large maps | 2 | 1 | bug | — | #1923, see G34 |
+| R2 | Out of memory during GND density calculation on large maps — **fixed 2026-12-29**: `calcGND` rotates and fits the dislocation systems in blocks of 1e4 pixels, peak 0.45 GB where the fit alone took 43 KB per pixel | 2 | 1 | done | — | #1923 |
 | R3 | Out of memory in `calcTensor` on large maps | 2 | 1 | bug | — | #2002, see X5 |
 | R4 | Single-precision variables to cut runtime and RAM | 1 | 2 | idea | — | #2466, see P13 |
 | R5 | Possible memory leak in mex initialisation on macOS | 1 | 1 | triage | — | #1392 |
