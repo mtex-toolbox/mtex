@@ -140,7 +140,7 @@ function h = atomicMoments(x,c,bw)
 h = zeros((bw+1)^2,1);
 if isempty(c), return; end
 if bw>0
-  f = S2FunHarmonic.adjointNFSFT(x,c,'bandwidth',bw); f.bandwidth = bw;
+  f = S2FunHarmonic.adjoint(x,c,'bandwidth',bw); f.bandwidth = bw;
   h = f.fhat;
 end
 h(1) = sum(c)/sqrt(4*pi);

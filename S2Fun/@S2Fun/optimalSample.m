@@ -216,10 +216,6 @@ if optWeights && M > 1, z = log(c); else, z = zeros(0,1); end
 % the same kernel without its degree 0 part, used for the gradient w.r.t. v
 psi0 = S2Kernel([0;psi.A(2:end)]);
 
-% the nodes change in every iteration, so set the plans up once and update in place
-nfsft = nfsftPlan(bw,M);
-freePlans = onCleanup(@() nfsft.finalize());
-
 % steepest descent step size, carried over and doubled so that it can grow as
 % well as shrink - starting at 1 would tie it to the gradient, which is O(1/M)
 stepSize = 1;
@@ -235,7 +231,7 @@ stepSize = 1;
 S = []; Y = [];
 
 % harmonic coefficients D of mu - sF and the resulting discrepancy
-[resOld,D] = J(nfsft,v,c,sF,w);
+[resOld,D] = J(v,c,sF,w);
 
 % whether g and gZ below still are the gradient in the current point. L-BFGS
 % needs the gradient in the new point anyway, to form the secant pair, and
@@ -260,9 +256,9 @@ for i = 1:maxIter
 
   % ------------------------------ gradient -------------------------------
   if ~gValid
-    g = grad_J(nfsft,v,c,D,psi0);
+    g = grad_J(v,c,D,psi0);
     if moveWeights
-      gZ = grad_z(nfsft,c,D,w);
+      gZ = grad_z(v,c,D,w);
     else
       gZ = zeros(numel(z),1);
     end
@@ -325,7 +321,7 @@ for i = 1:maxIter
     zNew = z + stepSize*dZ;
     cNew = softmax(zNew,c);
 
-    [resNew,DNew] = J(nfsft,vNew,cNew,sF,w);
+    [resNew,DNew] = J(vNew,cNew,sF,w);
 
     if resNew < resOld + 1e-4*stepSize*slope % Armijo Condition
       break;
@@ -364,7 +360,7 @@ for i = 1:maxIter
     % long. End the warm up instead and let the weights in.
     if ~isempty(z) && i <= warmUp
       warmUp = i;
-      [resOld,D] = J(nfsft,v,c,sF,w);
+      [resOld,D] = J(v,c,sF,w);
       % the nodes moved, hence the gradient carried over refers to the old ones
       gValid = false;
       continue
@@ -375,9 +371,9 @@ for i = 1:maxIter
 
   % The gradient in the new point. It is carried over to the next
   % iteration, so forming the secant pair costs nothing extra.
-    gNew = grad_J(nfsft,vNew,cNew,DNew,psi0);
+    gNew = grad_J(vNew,cNew,DNew,psi0);
     if moveWeights
-      gZNew = grad_z(nfsft,cNew,DNew,w);
+      gZNew = grad_z(vNew,cNew,DNew,w);
     else
       gZNew = zeros(numel(z),1);
     end
@@ -508,23 +504,21 @@ W = [reshape(W,3*M,k);WZ];
 end
 
 
-function [res,D] = J(nfsft,v,c,sF,w)
+function [res,D] = J(v,c,sF,w)
 % harmonic coefficients D of mu - sF and the resulting discrepancy. D is
 % reused by the gradients below.
 
-nfsft.setNodes(v);
-
-% adjoint NFSFT gives the harmonic coefficients of the discrete measure mu.
+% the adjoint transform gives the harmonic coefficients of the discrete measure mu.
 % Use sF as a template to keep bandwidth, symmetry and plotting convention.
 D = sF;
-D.fhat = nfsft.adjoint(c) - sF.fhat;
+D.fhat = sphericalHarmonicTrafoAdjointmex(sF.bandwidth,c,v.x,v.y,v.z) - sF.fhat;
 
 res = sum(abs(w.*D.fhat).^2);
 
 end
 
 
-function tanV = grad_J(nfsft,v,c,D,psi0)
+function tanV = grad_J(v,c,D,psi0)
 % gradient of the discrepancy with respect to the directions v
 
 % convolute with the Distance kernel, degree 0 excluded. Since conv
@@ -532,18 +526,16 @@ function tanV = grad_J(nfsft,v,c,D,psi0)
 C = conv(D,(4*pi)*psi0);
 
 % evaluate spherical gradient on v
-nfsft.setNodes(v);
-tanV = 2*nfsft.grad(C).*c;
+tanV = 2*grad(C,v).*c;
 
 end
 
 
-function gZ = grad_z(nfsft,c,D,w)
-% gradient with respect to the softmax variables. The nodes are the ones D
-% was taken at, hence no setNodes is needed here.
+function gZ = grad_z(v,c,D,w)
+% gradient with respect to the softmax variables
 
 % dJ/dc is the same convolution grad_J differentiates, evaluated at the nodes
-gC = 2*real(nfsft.trafo(w.^2.*D.fhat));
+gC = 2*sphericalHarmonicTrafomex(D.bandwidth,w.^2.*D.fhat,v.x,v.y,v.z);
 
 % chain rule of the softmax
 gZ = c .* (gC - c.'*gC);

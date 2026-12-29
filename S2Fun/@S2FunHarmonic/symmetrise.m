@@ -80,16 +80,20 @@ R = rotation(sym.rot);
 isImproper = R.i(:);
 R.i = false(size(R));
 L = sF.bandwidth;
-K = degreeBlocks(sym.WignerD('bandwidth',L,'rotations',R(:)),L);
+[i,~,v] = find(sym.WignerD('bandwidth',L,'rotations',R(:)));
+l = discretize(i,deg2dim(0:L+1)+1)-1;
 if any(isImproper)
-  H = degreeBlocks(sym.WignerD('bandwidth',L,'rotations',R(~isImproper)),L);
+  v = (-1).^l .* v;
+  [iH,~,vH] = find(sym.WignerD('bandwidth',L,'rotations',R(~isImproper)));
+  lH = discretize(iH,deg2dim(0:L+1)+1)-1;
+  i = [i;iH]; l = [l;lH]; v = [v;2*mean(~isImproper)*mod(lH,2).*vH];
 end
 
+% all projections as one matrix, the entry p of degree l counted by columns
+p = i - deg2dim(l) - 1;
+P = sparse(l.^2+1+mod(p,2*l+1),l.^2+1+floor(p./(2*l+1)),v./sqrt(2*l+1),(L+1)^2,(L+1)^2);
+
 sFs = sF;
-for l = 0:L
-  P = K{l+1};
-  if any(isImproper) && mod(l,2), P = 2*mean(~isImproper) * H{l+1} - P; end
-  sFs.fhat(l^2+1:(l+1)^2,:) = (P./sqrt(2*l+1)) * sF.fhat(l^2+1:(l+1)^2,:);
-end
+sFs.fhat(:,:) = P * sF.fhat(:,:);
 
 end

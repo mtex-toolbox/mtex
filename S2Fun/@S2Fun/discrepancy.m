@@ -126,7 +126,7 @@ else
   antipodal = sF.antipodal;
 
   % Restore the requested bandwidth in case the highest degrees vanish.
-  mu = S2FunHarmonic.adjointNFSFT(v(:),c,'bandwidth',bw);
+  mu = S2FunHarmonic.adjoint(v(:),c,'bandwidth',bw);
   mu.bandwidth = bw;
   difference = sum(sF)*mu.fhat-sF.fhat;
 end

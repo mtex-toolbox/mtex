@@ -45,42 +45,22 @@ if check_option(varargin,'old')
   return
 end
 
-% Use Varshalovich 5.8.3(a) equation (10)&(11):
-fhat = zeros((sF.bandwidth+2)^2,3);
-for n=0:sF.bandwidth
-
-  FHAT = sF.fhat(n^2+1:(n+1)^2);
-  
-  % 1st component of gradient
-  k = (-n:n)';
-  a = n/2*(-1).^(k>=0).*sqrt((n+k+1).*(n+k+2)./((2*n+1)*(2*n+3)));
-  ind = (n+1)^2+3:(n+2)^2;
-  fhat(ind,1) = fhat(ind,1) + a.*FHAT;
-  k = (-n:n-2)';
-  b = (n+1)/2*(-1).^(k>=0).*sqrt((n-k-1).*(n-k)./((2*n-1)*(2*n+1)));
-  ind = (n-1)^2+1:(n)^2;
-  fhat(ind,1) = fhat(ind,1) + b.*FHAT(1:end-2);
-  
-  % 2nd component of gradient
-  k = (-n:n)';
-  c = n/2*(-1).^(k<=0).*sqrt((n-k+1).*(n-k+2)./((2*n+1)*(2*n+3)));
-  ind = (n+1)^2+1:(n+2)^2-2;
-  fhat(ind,2) = fhat(ind,2) + c.*FHAT;
-  k = (-n+2:n)';
-  d = (n+1)/2*(-1).^(k<=0).*sqrt((n+k-1).*(n+k)./((2*n-1)*(2*n+1)));
-  ind = (n-1)^2+1:(n)^2;
-  fhat(ind,2) = fhat(ind,2) + d.*FHAT(3:end);
-  
-  % 3rd component of gradient
-  k = (-n:n)';
-  e = -n*sqrt(((n+1)^2-k.^2)./((2*n+1)*(2*n+3)));
-  ind = (n+1)^2+2:(n+2)^2-1;
-  fhat(ind,3) = fhat(ind,3) + e.*FHAT;
-  k = (-n+1:n-1)';
-  f = (n+1)*sqrt((n^2-k.^2)./((2*n-1)*(2*n+1)));
-  ind = (n-1)^2+1:(n)^2;
-  fhat(ind,3) = fhat(ind,3) + f.*FHAT(2:end-1);
-
+% Use Varshalovich 5.8.3(a) equation (10)&(11), which take the coefficient of
+% degree n and order k to the degrees n+1 and n-1 and the orders k+1, k-1, k
+N = sF.bandwidth;
+n = repelem(0:N,2*(0:N)+1).';
+k = (1:(N+1)^2).' - (n.^2+n+1);
+f = sF.fhat(:);
+fhat = zeros((N+2)^2,3);
+s = 1-2*(k>=0); t = 1-2*(k<=0);
+A = f .* n .* [s/2.*sqrt((n+k+1).*(n+k+2)), t/2.*sqrt((n-k+1).*(n-k+2)), -sqrt((n+1).^2-k.^2)] ./ sqrt((2*n+1).*(2*n+3));
+B = f .* (n+1) .* [s/2.*sqrt(max(0,(n-k-1).*(n-k))), t/2.*sqrt(max(0,(n+k-1).*(n+k))), sqrt(n.^2-k.^2)] ./ sqrt(max(1,(2*n-1).*(2*n+1)));
+dk = [1 -1 0];
+for i = 1:3
+  fhat((n+1).^2+n+2+k+dk(i),i) = A(:,i);
+  ind = abs(k+dk(i)) < n;
+  j = (n(ind)-1).^2+n(ind)+k(ind)+dk(i);
+  fhat(j,i) = fhat(j,i) + B(ind,i);
 end
 
 %change basis of the gradient to canonical basis

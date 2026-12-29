@@ -9,17 +9,14 @@ function I = Mv(solver,c,i)
 
 % compute Fourier coefficients
 c_ext = c(:) * solver.refl{i};
-nfsftmex('set_f', solver.nfft_gh(i), double(c_ext(:)));
-nfsftmex('adjoint', solver.nfft_gh(i));
-fhat = nfsftmex('get_f_hat_linear', solver.nfft_gh(i));
+bw = solver.psi.bandwidth;
+fhat = sphericalHarmonicTrafoAdjointmex(bw, double(c_ext(:)), solver.gh{i}{:});
 
 % convolution with kernel function
 fhat = 4*pi * fhat .* solver.A;
 
 % evaluate Fourier series at pole figure points r
-nfsftmex('set_f_hat_linear', solver.nfft_r(i), double(fhat));
-nfsftmex('trafo', solver.nfft_r(i));
-I = real(nfsftmex('get_f', solver.nfft_r(i)));
+I = sphericalHarmonicTrafomex(bw, fhat, solver.r{i}{:});
 
 if isfield(solver.pf.prop,'bankId')
   % average values over a bank

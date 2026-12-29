@@ -81,8 +81,8 @@ if bw==0
   % Both probability measures have only the same constant coefficient.
   f = S2FunHarmonic(1/sqrt(4*pi)); g = f;
 else
-  f = S2FunHarmonic.adjointNFSFT(v(:),c,'bandwidth',bw);
-  g = S2FunHarmonic.adjointNFSFT(w(:),d,'bandwidth',bw);
+  f = S2FunHarmonic.adjoint(v(:),c,'bandwidth',bw);
+  g = S2FunHarmonic.adjoint(w(:),d,'bandwidth',bw);
   f.bandwidth = bw; g.bandwidth = bw;
 end
 res = discrepancy(f,g,varargin{:},'bandwidth',bw);

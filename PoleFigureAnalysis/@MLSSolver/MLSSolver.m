@@ -45,8 +45,8 @@ classdef MLSSolver < pf2odfSolver
   end
   
   properties (Access = private)
-    nfft_gh  % list of nfft plans
-    nfft_r   % list of nfft plans
+    gh       % nodes g h_i, a cell {x,y,z} per pole figure
+    r        % nodes r, a cell {x,y,z} per pole figure
     A        % Legendre coefficients of the kernel function
     refl     % cell
     u
@@ -128,20 +128,6 @@ classdef MLSSolver < pf2odfSolver
             
     end
 
-    function delete(solver)
-      % destructor
-
-      % free all nfft plans
-      for i = 1:length(solver.nfft_gh)
-        nfsftmex('finalize',solver.nfft_gh(i));
-      end
-
-      for i = 1:length(solver.nfft_r)
-        nfsftmex('finalize',solver.nfft_r(i));
-      end
-
-    end
-    
     function odf = get.odf(solver)
       if solver.c0 > 0.99
         odf = SO3FunHarmonic(1,solver.CS, solver.SS);
