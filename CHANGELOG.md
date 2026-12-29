@@ -492,6 +492,10 @@ including 6.1 have one combined list there and no entry here.
   `EBSDsquare`/`EBSD3square` class only when every subscript varies along its own
   dimension, `ebsd(rows,cols)` or `ebsd(rows,cols,slices)` with any stride;
   `.orientations` of an id selection keeps the shape of the id matrix
+- `calcGND` rotates and fits the dislocation systems in blocks of 1e4 pixels, on maps and
+  volumes, and no longer runs out of memory on large maps (#1923). With the 52 systems of
+  bcc the fit took 43 KB per pixel, 32 GB at about 0.8 million pixels; a map of 250000
+  pixels peaks at 0.45 GB. `gnd` and `rho` are the same up to rounding
 - `fillByGrainId` failed reading `unitCell` as a matrix; it is a `vector3d`
 - `EBSD3/plot` and `grain3d/plot` accept `'ipfx'`, `'ipfy'` and `'ipfz'`, each phase in
   its own key, and `EBSD3/plot` honours `'ipfDirection'`

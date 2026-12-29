@@ -338,6 +338,8 @@
 % * <SO3Fun.volume.html |volume|> about several centres returns the value
 % of each centre also at large radii, and |volume| of a misorientation
 % function with grain exchange symmetry no longer runs out of memory
+% * <EBSD.calcGND.html |calcGND|> works through a map in blocks of pixels and
+% no longer runs out of memory on large maps
 % * <SO3Fun.fibreVolume.html |fibreVolume|> includes the copies of the
 % fibre under the specimen symmetry and counts every orientation once.
 % Previously, it left out the specimen copies and was capped at 1
