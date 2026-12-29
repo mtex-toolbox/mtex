@@ -66,7 +66,7 @@ else
   % Clenshaw Curtis unless another scheme is asked for: the grid is exact up
   % to the bandwidth and its adjoint is a plain FFT
   if ~check_option(varargin,{'GaussLegendre','optimal','gauss'}), varargin{end+1} = 'ClenshawCurtis'; end
-  S2G = quadratureS2Grid(bw,varargin{:});
+  S2G = quadratureS2Grid(max(bw,1),varargin{:});
 end
 
 % evaluate on S2Grid
