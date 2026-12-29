@@ -321,10 +321,6 @@ methods
     % about to be built on, not the fallback that may replace it below
     sB.lastExtent = extent(3:4);
 
-    % data units per pixel, the same along both screen directions of an equal axes
-    axPos = getpixelposition(ax);
-    s = max(diff(dx)/axPos(3), diff(dy)/axPos(4));
-
     [textWidth, textHeight] = labelSize;
 
     % fall back to a size proportional to the map when the extent is not measurable
@@ -449,9 +445,9 @@ methods
 
     function [w,h] = labelSize
       % the label's footprint on screen, in data units - as a share of the
-      % axes, since pixels are those of the paper while the figure is printed
+      % map, since pixels are those of the paper while the figure is printed
       set(sB.txt,'Units','normalized'); e = get(sB.txt,'Extent'); set(sB.txt,'Units','data');
-      w = s*axPos(3)*e(3); h = s*axPos(4)*e(4);
+      w = diff(dx)*e(3); h = diff(dy)*e(4);
     end
 
     function pos = mapRF(pos)

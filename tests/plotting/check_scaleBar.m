@@ -238,6 +238,17 @@ if abs(diff(brightness)) > 0.03 * brightness(1)
   error('check_scaleBar: at four times the resolution the map is %.0f bright instead of %.0f', ...
     brightness(2), brightness(1));
 end
+
+% an axes the map does not fill leaves the size of the bar as it is
+ax = gca;
+sB = getappdata(ax,'mapPlot').micronBar;
+height = max(sB.shadow.Vertices(:,2)) - min(sB.shadow.Vertices(:,2));
+ax.Position(4) = 2*ax.Position(4);
+drawnow
+grown = (max(sB.shadow.Vertices(:,2)) - min(sB.shadow.Vertices(:,2))) / height;
+if abs(grown - 1) > 0.05
+  error('check_scaleBar: in an axes twice as high the bar grows by a factor of %.2f', grown);
+end
 close all
 
 disp('check_scaleBar: ok')
