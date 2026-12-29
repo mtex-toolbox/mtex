@@ -28,7 +28,7 @@ end
 
 % ... plus the NFFT family, which is vendored precompiled and so is not in
 % mex_install's list, but still has to be present at runtime
-mexFiles = [mexFiles, "nfftmex", "rnfftmex", "fptmex", "nfsftmex", "nfsoftmex"];
+mexFiles = [mexFiles, "nfftmex", "fptmex", "nfsftmex", "nfsoftmex"];
 
 fName = fullfile(mtex_path, "mex",mexFiles{1} + "." + mexext);
 if check_option(varargin,'fast') && exist(fName,'file'), return, end
