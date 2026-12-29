@@ -125,7 +125,8 @@ nfftFun = @nfftmex;
 if realN, nfftFun = @rnfftmex; end
 
 % initialize nfft plan
-if isempty(plan) && ~(isa(v,'quadratureS2Grid') && strcmp(v.scheme,'ClenshawCurtis')) && ~check_option(varargin,'directComputation')
+isCC = isa(v,'quadratureS2Grid') && isEquispaced(v);
+if isempty(plan) && ~isCC && ~check_option(varargin,'directComputation')
 
   % nfft size
     NN = 2*N+2;
@@ -165,7 +166,7 @@ end
 % use trivariate inverse equispaced fft in case of Clenshaw Curtis
 % quadrature grid and nfft otherwise 
 % TODO: Do FFT × NFFT × FFT in case of GaussLegendre-Quadrature
-if isa(v,'quadratureS2Grid') && strcmp(v.scheme,'ClenshawCurtis')
+if isCC
 
   % every inverse FFT keeps only the frequencies -N:N, rho first
   ghat = ifft((4*N*(2*N+2)) * W .* reshape(y,[size(W),len]),2*N+2,2);

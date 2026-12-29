@@ -35,7 +35,7 @@ if check_option(varargin,'nfsft')
 end
 
 % change evaluation method for quadratureS2Grid
-if isa(v,'quadratureS2Grid') && strcmp(v.scheme,'ClenshawCurtis')
+if isa(v,'quadratureS2Grid') && isEquispaced(v)
   f = evalEquispacedFFT(sF,v,varargin{:});
   return
 end

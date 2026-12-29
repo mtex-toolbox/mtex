@@ -142,6 +142,15 @@ methods
 
   end
 
+  function out = isEquispaced(S2G)
+    % whether the nodes are the Clenshaw Curtis grid - e.g. a rotated grid keeps class and scheme
+    N = S2G.bandwidth;
+    theta = (0:2*N)'*pi/(2*N);
+    rho = (0:2*N+1)*pi/(N+1);
+    out = strcmp(S2G.scheme,'ClenshawCurtis') && isequal(size(S2G.x),[2*N+1,2*N+2]) && ...
+      max(abs([S2G.x-sin(theta).*cos(rho), S2G.y-sin(theta).*sin(rho), S2G.z-cos(theta)]),[],'all') < 1e-10;
+  end
+
 end
 
 end
