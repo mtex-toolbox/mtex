@@ -3,8 +3,9 @@ function SO3F = adjoint(rot,values, varargin)
 % on specific nodes.
 %
 % This method sums over the nodes, by FFTs in two Euler angles on an equispaced
-% grid or by an adjoint NFFT for high bandwidth and many nodes. It does not use
-% the NFSOFT as the older method |SO3FunHarmonic.adjointNFSOFT| does.
+% grid or by an adjoint NFFT for high bandwidth and many nodes. For very many
+% nodes the values are spread onto the lattice of the NFFT in one pass. It does
+% not use the NFSOFT as the older method |SO3FunHarmonic.adjointNFSOFT| does.
 %
 % Syntax
 %   SO3F = SO3FunHarmonic.adjoint(rot,values)
@@ -26,9 +27,6 @@ function SO3F = adjoint(rot,values, varargin)
 % Flags
 %  'nfsoft'            - use (mostly slower) NFSOFT algorithm
 %  'directComputation' - direct evaluation of Fourier sums (no nfft)
-%  'gridded'           - round the rotations onto a regular Clenshaw Curtis
-%                        quadrature grid and use the plain FFT instead of
-%                        the NFFT (fast approximation for many rotations)
 %
 % See also
 % SO3FunHarmonic/quadrature SO3FunHarmonic/adjointNFSOFT
@@ -68,67 +66,6 @@ else
     warning('There are non finite nodes. They are ignored.')
     values(isBadNode,:) = 0;
   end
-end
-
-% ------ approximate adjoint by rounding onto a regular grid + FFT --------
-% For many rotations it is much cheaper to round them onto the nearest
-% nodes of a regular Clenshaw Curtis quadrature grid, accumulate their
-% values there and compute the adjoint transform by the plain FFT below
-% instead of the NFFT. The rounding error is at most half the grid spacing,
-% i.e. pi/(2N) in the second Euler angle.
-if check_option(varargin,'gridded') && ~isa(rot,'quadratureSO3Grid')
-
-  N = get_option(varargin,'bandwidth', getMTEXpref('defaultSO3Bandwidth'));
-
-  % quadrature weights are just factors of the values
-  W = get_option(varargin,'weights',1);
-  values = W(:) .* values;
-
-  % Use a grid with trivial symmetries: the point measure given by the
-  % rotations has no grid symmetry to exploit (the symmetrisation of the
-  % result remains the task of the caller, as for the NFFT branch below).
-  % The grid is oversampled to reduce the rounding error - the transform
-  % is computed at bandwidth NG and truncated to N afterwards (by the
-  % 'bandwidth' option in the constructor). The cap bounds the memory
-  % of the FFT over the full Euler angle tensor.
-  NG = min(2*N, max(N,128));
-  SO3G = quadratureSO3Grid(NG,'ClenshawCurtis',crystalSymmetry,specimenSymmetry);
-
-  % accumulate the values at the nearest grid nodes - a non finite node has
-  % no nearest node, but its value is zero, so any index will do
-  if any(isBadNode)
-    id = ones(length(rot),1);
-    id(~isBadNode) = find(SO3G,rot(~isBadNode));
-  else
-    id = find(SO3G,rot(:));
-    id = id(:);
-  end
-  v = zeros(length(SO3G),len);
-  for k = 1:len
-    v(:,k) = accumarray(id,values(:,k),[length(SO3G) 1]);
-  end
-
-  % the FFT based adjoint multiplies by the quadrature weights of all
-  % duplicated full-grid entries - compensate for this so that exactly the
-  % accumulated point masses enter the transform
-  sumW = accumarray(SO3G.iuniqueGrid(:),SO3G.weights(:),[length(SO3G) 1]);
-  v = v ./ sumW;
-
-  % antipodal has to wait until the true symmetries are restored - on the
-  % trivial symmetry grid result it would fail (CS and SS do not coincide)
-  isAntipodal = check_option(varargin,'antipodal');
-  varargin = delete_option(varargin,'antipodal');
-  varargin = delete_option(varargin,'weights',1);
-  varargin = delete_option(varargin,'gridded');
-  SO3F = SO3FunHarmonic.adjoint(SO3G,v,varargin{:});
-
-  % restore the symmetries of the input rotations and project onto the
-  % symmetric subspace, as the constructor does below
-  SO3F.CS = SRight; SO3F.SS = SLeft;
-  SO3F = symmetrise(SO3F);
-  SO3F.antipodal = isAntipodal;
-  SO3F = reshape(SO3F,sz(2:end));
-  return
 end
 
 if isa(rot,'quadratureSO3Grid')
@@ -182,6 +119,7 @@ end
 isCC = isa(rot,'quadratureSO3Grid') && strcmp(rot.scheme,'ClenshawCurtis');
 rZ = [1,1];
 if (SRight.id~=0 && SLeft.id~=0) || isCC, rZ = [SRight.multiplicityZ,SLeft.multiplicityZ]; end
+[few,many] = sumAtNodes(length(rot),N,rZ);
 
 if isCC
 
@@ -192,10 +130,17 @@ if isCC
   F = fft(reshape(values,n(1),n(2),n(3),[]),[],1);
   fhat = wignerTrafoAdjointmex(N,fft(F(1:floor(N/rZ(1))+1,:,:,:),[],3),rZ);
 
-elseif check_option(varargin,'directComputation') || sumAtNodes(length(rot),N,rZ)
+elseif check_option(varargin,'directComputation') || (few && ~many)
 
   % sum over the nodes
   fhat = wignerTrafoAdjointmex(N,values,rZ,double(rot.a),double(rot.b),double(rot.c),double(rot.d));
+
+elseif many
+
+  % spread the nodes onto a lattice, FFTs, then the sum over the degrees
+  lat = [floor(N/rZ(1))+1, 2*N+2, 2*floor(N/rZ(2))+2];
+  F = spreadNodes(lat,8,values,double(rot.a),double(rot.b),double(rot.c),double(rot.d),rZ);
+  fhat = wignerTrafoAdjointmex(N,F,rZ,[]);
 
 else
 

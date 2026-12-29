@@ -112,11 +112,18 @@ if isa(v,'quadratureS2Grid') && isEquispaced(v)
   % the FFT along the rings of the grid, then the sum over the rings
   fhat = sphericalHarmonicTrafoAdjointmex(N,fft(reshape(y,size(v.x,1),size(v.x,2),[]),[],2));
 
-elseif check_option(varargin,'directComputation') || sumAtNodes(length(v),N)
+elseif check_option(varargin,'directComputation') || sumAtNodes(length(v),N,'adjoint')
 
   % sum over the nodes
   if check_option(varargin,'createPlan'), sF = []; return; end
   fhat = sphericalHarmonicTrafoAdjointmex(N,y,double(v.x),double(v.y),double(v.z));
+
+elseif ~ismac && ~ispc
+
+  % spread the nodes onto a lattice, FFTs, then the sum over the rings
+  if check_option(varargin,'createPlan'), sF = []; return; end
+  F = permute(spreadNodes([N+1,2*N+2],12,y,double(v.x),double(v.y),double(v.z)),[2 1 4 3]);
+  fhat = sumRings(N,F([N+2:end,1:N+1],:,:));
 
 else
 
@@ -156,9 +163,7 @@ else
     h = reshape(nfftmex('get_f_hat',plan),N2,N1);
     F(:,:,k) = h(N2-N:end,[N+2:end,1:N+1]).';
   end
-  F = conj(fft(F,[],1))/N1;
-  F(2:N+1,:,:) = F(2:N+1,:,:) + (-1).^(0:N).*F(N1:-1:N+3,:,:);
-  fhat = sphericalHarmonicTrafoAdjointmex(N,F(1:N+2,:,:));
+  fhat = sumRings(N,F);
 
   % keep or kill plan
   if check_option(varargin,'keepPlan')
@@ -176,5 +181,15 @@ if size(fhat,2) > len, fhat = fhat(:,1:end/2) + 1i*fhat(:,end/2+1:end); end
 sF = S2FunHarmonic(fhat,varargin{:});
 sF = reshape(sF,sz(2:end));
 if applyFrame, sF = setFrame(sF,fr); end
+
+end
+
+function fhat = sumRings(N,F)
+% FFT from the frequencies [0:N,-N-1:-1] in theta to the rings, then the sum over them
+
+N1 = 2*N+2;
+F = conj(fft(F,[],1))/N1;
+F(2:N+1,:,:) = F(2:N+1,:,:) + (-1).^(0:N).*F(N1:-1:N+3,:,:);
+fhat = sphericalHarmonicTrafoAdjointmex(N,F(1:N+2,:,:));
 
 end
