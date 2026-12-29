@@ -30,18 +30,18 @@ f = SO3FunHarmonic(SO3Fun.dubna,'bandwidth',bw);
 opt = {'bandwidth',bw};
 
 % ------------------- the memory has to buy accuracy ----------------------
-oriGD = optimalSample(f,20,opt{:},'maxIter',10,'method','steepestDescent');
-oriQN = optimalSample(f,20,opt{:},'maxIter',10);
+resGD = 0; resQN = 0;
+for k = 1:4
+  ori = orientation(rotation.rand(20),f.CS,f.SS);
+  oriGD = optimalSample(f,ori,opt{:},'maxIter',40,'method','steepestDescent');
+  oriQN = optimalSample(f,ori,opt{:},'maxIter',40);
+  resGD = resGD + discrepancySO3(f,oriGD,[],bw);
+  resQN = resQN + discrepancySO3(f,oriQN,[],bw);
+end
 
-resGD = discrepancySO3(f,oriGD,[],bw);
-resQN = discrepancySO3(f,oriQN,[],bw);
-
-% The measured ratio is 0.67 to 0.75 here and stays around 0.7 for every
-% larger bandwidth and iteration budget tried, so 0.9 is a threshold that
-% only a broken memory can cross - on a tree without the L-BFGS iteration
-% 'method' is an unknown option and both calls return the same sample, i.e.
-% the ratio is exactly 1. Keep the sample well above the M = 8 that a smaller
-% n gives: with that few nodes the ratio jumps between 0.73 and 0.93.
+% The ratio is about 0.72, and between 0.60 and 0.88 for a single start. With
+% 10 iterations a single start may give anything from 0.4 to 8. Without a
+% memory both calls return the same sample, i.e. the ratio is exactly 1.
 assert(resQN < 0.9*resGD, ...
   ['optimalSample is no better than gradient descent - discrepancy %.4e ' ...
   'against %.4e for ''method'',''steepestDescent''. The curvature collected ' ...
