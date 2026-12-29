@@ -50,6 +50,21 @@ runs:
       with:
         command: run(fullfile('.github','scripts','buildMex.m'))
 
+    - name: check the transforms
+      uses: matlab-actions/run-command@v2
+      with:
+        command: run(fullfile('.github','scripts','checkTransforms.m'))
+
+    # the runner has these on its path, the user has not
+    - name: check for MinGW libraries
+      if: runner.os == 'Windows'
+      shell: bash
+      run: |
+        if grep -alE 'lib(gomp|winpthread|gcc_s_seh|stdc\+\+)-[0-9]+\.dll' mex/*.mexw64; then
+          echo "::error::the binaries above need a library of MinGW"
+          exit 1
+        fi
+
     # A Linux mex is linked against the libstdc++ of the build compiler but
     # loaded against the one MATLAB ships, and MATLAB's is the older of the
     # two. Nothing in the build fails when the requirement is too high - the
