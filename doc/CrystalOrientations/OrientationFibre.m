@@ -309,17 +309,15 @@ plotFibre(odf,fibre.eta(cs,ss),'lineWidth',2,'figSize','small');
 volume5Percent = 100 * volume(odf,betaFull,5*degree)
 
 %%
-% The result is about 58 percent within $5^\circ$ of the fibre it was built
-% on. At the $10^\circ$ kernel halfwidth, the numerical tube integral
-% reaches unity.
+% The result is about 34 percent within $5^\circ$ of the fibre it was built
+% on. At the $10^\circ$ kernel halfwidth the share is larger.
 
 volume10Percent = 100 * volume(odf,betaFull,10*degree)
 
 %%
-% The second result is 100 percent to the precision printed. It does not
-% mean the ODF is a zero-width line or vanishes at $10^\circ$.
-% <SO3Fun.fibreVolume.html |fibreVolume|> discretises the tube and clips its
-% numerical estimate at 1, so the displayed percentage can be exactly 100.
+% The second result is about 81 percent, so a fifth of the ODF lies outside
+% the halfwidth. The tubes about symmetrically equivalent fibres overlap, and
+% <SO3Fun.fibreVolume.html |fibreVolume|> counts the overlap once.
 
 %% The Maths Behind Pole Figures
 %
