@@ -86,7 +86,7 @@ posC = pos;
 if ~isAntipodal && isScaled && ~check_option(varargin,'noShift')
 
   % shift an arrow pointing into the screen, so that its tip ends at the grain center
-  isBelow = dot(dir,oS,'noAntipodal') < 0;
+  isBelow = dot(dir,oS,'noAntipodal') < -1e-6 * norm(dir);
   pos = pos - dir .* double(isBelow);
 
 end

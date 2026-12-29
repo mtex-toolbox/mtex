@@ -89,6 +89,12 @@ assert(all(above > 0),'into plane arrows must have their tail above the map');
 assert(all(abs(norm(vector3d.byXYZ(U)) - 0.2*grains.diameter) < 1e-10),...
   'the arrow length must not change');
 
+% an arrow in the plane of the map starts at the centroid, whatever its rounding error
+close all
+hP = quiver(grains,repmat(orth(N) - 1e-16*N,4,1));
+assert(max(norm(vector3d.byXYZ([hP.XData(:) hP.YData(:) hP.ZData(:)]) - pos)) < 1e-10,...
+  'arrows in the plane of the map must start at the centroid');
+
 %% the arrow heads are bounded
 
 dirT = rotation.byAxisAngle(cross(N,xvector),45*degree) .* dir;
