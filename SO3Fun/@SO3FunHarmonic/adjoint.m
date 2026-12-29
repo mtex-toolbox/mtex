@@ -235,7 +235,7 @@ if useNFFT
   szN = szG;
   realN = isReal && ~check_option(varargin,{'createPlan','keepPlan'});
   if realN
-    [ind1n,s3] = foldZ(-(N+1):1,rZ(1),0);
+    [ind1n,s3] = foldZ(-(N+1):min(1,N),rZ(1),0);
     szN(1) = 2*ceil(numel(ind1n)/2);
   end
 
@@ -336,7 +336,7 @@ if isCC
   % function no k > 1 - and the one in beta comes last.
   n = size(W,[1 3]);
   b1 = mod((-(N+1)+ind1-1)/rZ(1),n(1)) + 1;
-  if isReal, b1 = b1(1:numel(foldZ(-(N+1):1,rZ(1),0))); end
+  if isReal, b1 = b1(1:numel(foldZ(-(N+1):min(1,N),rZ(1),0))); end
   b3 = mod((-(N+1)+ind3-1)/rZ(2),n(2)) + 1;
   x = ifft((n(1)*4*N*n(2)) * W .* reshape(values,[size(W),len]),[],1);
   x = ifft(x(b1,:,:,:),[],3);
@@ -375,7 +375,7 @@ for i=1:len
     h = [h(1,:,:); h(2:end-1,:,:)/2];
     g = zeros(szN);
     g(1-kr:-1:1,:,1:numel(ind3)) = h(:,:,lr(1)+Nl/2+(1:numel(ind3)));
-    if rZ(1) == 1
+    if rZ(1) == 1 && N > 0
       jm = NN+2 - (1:NN); lm = Nl/2+1 - lr;
       ok = jm <= NN; okl = lm >= 1 & lm <= Nl;
       g(2-kr,ok,okl) = conj(h(2,jm(ok),lm(okl)));
