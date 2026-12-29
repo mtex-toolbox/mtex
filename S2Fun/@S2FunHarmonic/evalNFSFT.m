@@ -46,7 +46,9 @@ if isempty(plan)
   nfsftmex('precompute', bw, 1000, 1, 0);
   plan = nfsftmex('init_advanced', sF.bandwidth, length(v), 1);
   [theta,rho] = polar(v);
-  nfsftmex('set_x', plan, double([rho'; theta'])); % set vertices
+  nodes = double([rho'; theta']);
+  nodes(isnan(nodes)) = 0; % a NaN node crashes the library
+  nfsftmex('set_x', plan, nodes); % set vertices
 end
 if check_option(varargin,'createPlan')
   keepPlan = plan;
