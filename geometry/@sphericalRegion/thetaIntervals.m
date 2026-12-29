@@ -22,7 +22,7 @@ function [thetaMin,thetaMax] = thetaIntervals(sR,rho)
 % are cut open at the corners of the sector, e.g. for the point group 23.
 %
 % See also
-% plotS2Grid sphericalRegion/thetaRange
+% plotS2Grid sphericalRegion/rhoRange
 
 % antipodal should not increase the spherical region
 sR.antipodal = false;
