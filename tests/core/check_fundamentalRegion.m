@@ -48,6 +48,7 @@ for k = 1:size(cross,1)
 end
 
 checkMemo;
+checkVoronoi;
 
 disp('check_fundamentalRegion: passed')
 
@@ -169,5 +170,47 @@ if length(cs1.properGroup.rot) * length(cs2.properGroup.rot) > 1
     ['check_fundamentalRegion: %s - the projection changed no angle at all, ' ...
      'so this case proves nothing'], lbl)
 end
+
+end
+
+% =========================================================================
+function checkVoronoi
+% the Voronoi cells of orientations fill the fundamental region of both
+% symmetries, which grain exchange halves
+
+cube = crystalSymmetry('432');
+cases = {{crystalSymmetry('1'),specimenSymmetry,false}, {cube,specimenSymmetry,false}, ...
+  {cube,specimenSymmetry('222'),false}, {cube,cube,false}, {cube,cube,true}};
+
+for k = 1:numel(cases)
+
+  [cs,ss,antipodal] = deal(cases{k}{:});
+
+  % the first one is fixed by all common symmetries
+  ori = [orientation.id(cs,ss); orientation.rand(200,1,cs,ss)];
+  ori.antipodal = antipodal;
+
+  vol = 8*pi^2 / numSym(cs.properGroup) / numSym(ss.properGroup) / (1+antipodal);
+  ratio = sum(calcVoronoiVolume(ori)) / vol;
+
+  assert(abs(ratio-1) < 0.03, 'check_fundamentalRegion:voronoi', ...
+    '%s x %s, antipodal %d: the Voronoi cells fill %.2f times the fundamental region', ...
+    cs.pointGroup, ss.pointGroup, antipodal, ratio);
+
+end
+
+% rotations have a decomposition of their own, rotations and their inverses
+% many flat tetrahedra
+rot = rotation.rand(60,1);
+rot = [rot; inv(rot)];
+w = calcVoronoiVolume(rot);
+wOri = calcVoronoiVolume(orientation(rot,crystalSymmetry('1'),specimenSymmetry));
+assert(max(abs(w./wOri-1)) < 1e-6, 'check_fundamentalRegion:voronoiRotation', ...
+  'the Voronoi cells of rotations and of orientations without symmetry differ');
+
+% four edges meet in every vertex
+[V,~,E] = calcVoronoi(quaternion.rand(60,1));
+assert(size(E,1) == 2*length(V), 'check_fundamentalRegion:voronoiEdges', ...
+  '%d edges between %d vertices of the Voronoi cells', size(E,1), length(V));
 
 end

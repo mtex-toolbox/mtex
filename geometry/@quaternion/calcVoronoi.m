@@ -32,16 +32,17 @@ q = q.subSet(firstQ);
 % compute the delaunay triangulation
 faces = convhulln(squeeze(double(q)));
 
-% voronoi-vertices
-V = cross(...
-  q.subSet(faces(:,4))-q.subSet(faces(:,1)),...
-  q.subSet(faces(:,3))-q.subSet(faces(:,1)),...
-  q.subSet(faces(:,2))-q.subSet(faces(:,1)));
+% voronoi-vertices are the intersections of the perpendicular bisectors
+edge = @(k) q.subSet(faces(:,k)) - q.subSet(faces(:,1));
+V = cross(edge(4),edge(3),edge(2));
 
-% a degenerated tetrahedron has no circumcenter - take the mean instead
-isBad = norm(V)<1e-8;
-V = V.setSubSet(isBad,sum(reshape(q.subSet(faces(isBad,:)),nnz(isBad),4),2));
+% a flat tetrahedron has none, its corners get theirs from the others
+isFlat = norm(V) < 1e-8 * norm(edge(2)) .* norm(edge(3)) .* norm(edge(4));
+V = V.subSet(~isFlat);
+faces(isFlat,:) = [];
 
+% convhulln leaves the side of a facet open - take the outer one
+V = V .* sign(dot(V,q.subSet(faces(:,1))));
 V = V.normalize;
 
 % voronoi-vertices around generators
@@ -60,14 +61,11 @@ inc = sparse(center,indV(vertices),1,length(q),length(V));
 [vertices,center] = find(inc(gen,:).');
 mult = accumarray(gen,1,[length(q) 1]);
 
-% compute edges
+% a voronoi edge joins two vertices with three quaternions in common
 if nargout>2
-  % two tetrahedrons sharing a triangle are joined by a voronoi edge
-  tri = sort([faces(:,[2 3 4]); faces(:,[1 3 4]); faces(:,[1 2 4]); faces(:,[1 2 3])],2);
-  [~,iFirst] = unique(tri,'rows','first');
-  [~,iLast] = unique(tri,'rows','last');
-  E = indV(mod([iFirst,iLast]-1,size(faces,1))+1);
-  E = E(E(:,1)~=E(:,2),:);
+  inc = double(inc>0);
+  [i,j] = find(triu(inc.' * inc > 2,1));
+  E = [i,j];
 end
 
 if check_option(varargin,'struct')

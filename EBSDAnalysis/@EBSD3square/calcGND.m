@@ -24,11 +24,24 @@ function [gnd,rho] = calcGND(ebsd,dS,varargin)
 % compute curvature tensors
 kappa = ebsd.curvature;
 
-% rotate dislocation systems according into specimen coordinates
-dSRot = ebsd.orientations * dS;
+ori = ebsd.orientations;
+gnd = nan(length(ori),1);
+if nargout > 1, rho = nan(length(ori),length(dS)); end
 
-% fit dislocation to curvature tensor
-[rho,factor] = fitDislocationSystems(kappa,dSRot);
+% blocks of pixels, to bound the memory
+blk = 1e4;
+for k = 1:blk:length(ori)
 
-% compute dislocation energy
-gnd = factor*sum(abs(rho .* dSRot.u),2);
+  id = k:min(k+blk-1,length(ori));
+
+  % rotate dislocation systems into specimen coordinates
+  dSRot = ori(id) * dS;
+
+  % fit dislocation to curvature tensor
+  [rhoBlk,factor] = fitDislocationSystems(kappa(id),dSRot);
+  if nargout > 1, rho(id,:) = rhoBlk; end
+
+  % compute dislocation energy
+  gnd(id) = factor*sum(abs(rhoBlk .* dSRot.u),2);
+
+end
