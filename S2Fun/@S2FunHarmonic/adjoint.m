@@ -104,7 +104,7 @@ if isempty(v)
   return
 end
 if N==0
-  sF = S2FunHarmonic(mean(y)*sqrt(4*pi));
+  sF = S2FunHarmonic(sum(W(:).*y,1)/sqrt(4*pi));
   if applyFrame, sF = setFrame(sF,fr); end
   return
 end
