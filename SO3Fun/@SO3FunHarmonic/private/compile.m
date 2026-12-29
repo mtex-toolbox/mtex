@@ -1,13 +1,10 @@
+% threads by OpenMP, on macOS by the runtime of MATLAB as the compiler has none
 
-
-% Use MultiCore Programming (openmp) for Linux and Windows
-
-if isunix && ~ismac
-  options = {'CFLAGS=\$CFLAGS -fopenmp','LDFLAGS=\$LDFLAGS -fopenmp'};
-elseif ispc
-  options = {'COMPFLAGS=$COMPFLAGS /openmp'};
-else
-  options={};
+options = {'CFLAGS=$CFLAGS -fopenmp','LDFLAGS=$LDFLAGS -fopenmp'};
+if strcmp(computer('arch'),'maca64')
+  options = {'CFLAGS=$CFLAGS -Xclang -fopenmp',['-L' matlabroot '/bin/maca64'],'-lomp'};
+elseif ismac
+  options = {'CFLAGS=$CFLAGS -Xclang -fopenmp',['-L' matlabroot '/sys/os/maci64'],'-liomp5'};
 end
 
 mex(options{:},'-R2018a',cFile);

@@ -3,8 +3,8 @@ function sF = adjoint(v,y, varargin)
 % specific quadrature grid.
 % 
 % This method sums over the nodes, by FFTs along the rings of an equispaced
-% grid or by an adjoint NFFT for high bandwidth and many nodes. It does not
-% use the NFSFT as the older method |S2FunHarmonic.adjointNFSFT| does.
+% grid or by one pass over the nodes for high bandwidth and many nodes. It does
+% not use the NFSFT as the older method |S2FunHarmonic.adjointNFSFT| does.
 %
 % Syntax
 %   sF = S2FunHarmonic.adjoint(vec,values)
@@ -36,16 +36,8 @@ if check_option(varargin,'nfsft')
   return
 end
 
-persistent keepPlanNFFT;
-
-% kill plan
-if check_option(varargin,'killPlan') 
-  if isempty(keepPlanNFFT), return, end
-  nfftmex('finalize',keepPlanNFFT);
-  keepPlanNFFT = [];
-  sF=[];
-  return
-end
+% there is no plan to keep
+if check_option(varargin,{'createPlan','killPlan'}), sF = []; return; end
 
 % the frame of the result: an explicit frame wins, then an explicit convention,
 % then the frame of the nodes
@@ -115,62 +107,13 @@ if isa(v,'quadratureS2Grid') && isEquispaced(v)
 elseif check_option(varargin,'directComputation') || sumAtNodes(length(v),N,'adjoint')
 
   % sum over the nodes
-  if check_option(varargin,'createPlan'), sF = []; return; end
   fhat = sphericalHarmonicTrafoAdjointmex(N,y,double(v.x),double(v.y),double(v.z));
-
-elseif ~ismac && ~ispc
-
-  % spread the nodes onto a lattice, FFTs, then the sum over the rings
-  if check_option(varargin,'createPlan'), sF = []; return; end
-  F = permute(spreadNodes([N+1,2*N+2],12,y,double(v.x),double(v.y),double(v.z)),[2 1 4 3]);
-  fhat = sumRings(N,F([N+2:end,1:N+1],:,:));
 
 else
 
-  % set vector3d as nodes in plan, a non finite one as 0 with value 0
-  [tr,isBadNode,shift] = nfftNodesmex(double(v.x),double(v.y),double(v.z),-ceil(N/2));
-  y(isBadNode,:) = 0;
-
-  % the lattice of a real valued function, orders k2 >= 0 (-1 for even N)
-  N1 = 2*N+2;
-  N2 = N+1+mod(N+1,2);
-
-  if check_option(varargin,'keepPlan')
-    plan = keepPlanNFFT;
-  else
-    % {FFTW_ESTIMATE} or 64 - plan by a heuristic instead of measurements
-    fftw_flags = int8(64);
-    nfft_flags = 1+2^12+2^10+2^13; % PRE_PHI_HUT | NFFT_OMP_BLOCKWISE_ADJOINT | FFTW_INIT | NFFT_PRUNED_FFT
-    % nfft cutoff and oversampling, the pair S2FunHarmonic/eval uses
-    m = get_option(varargin,'cutoffParameter',6);
-    sigma = get_option(varargin,'oversampling',2);
-    plan = nfftmex('init_guru',{2,N1,N2,length(v),fftLength(sigma*N1),fftLength(sigma*N2),m,nfft_flags,fftw_flags});
-    nfftmex('set_x',plan,tr);
-    nfftmex('precompute_psi',plan);
-  end
-
-  if check_option(varargin,'createPlan')
-    keepPlanNFFT = plan;
-    sF=[];
-    return
-  end
-
-  % the adjoint of the steps of S2FunHarmonic/eval
-  F = zeros(N1,N+1,size(y,2));
-  for k = 1:size(y,2)
-    nfftmex('set_f',plan,y(:,k).*conj(shift));
-    nfftmex('adjoint',plan);
-    h = reshape(nfftmex('get_f_hat',plan),N2,N1);
-    F(:,:,k) = h(N2-N:end,[N+2:end,1:N+1]).';
-  end
-  fhat = sumRings(N,F);
-
-  % keep or kill plan
-  if check_option(varargin,'keepPlan')
-    keepPlanNFFT = plan;
-  else
-    nfftmex('finalize',plan);
-  end
+  % spread the nodes onto a lattice, FFTs, then the sum over the rings
+  F = permute(spreadNodes([N+1,2*N+2],12,y,double(v.x),double(v.y),double(v.z)),[2 1 4 3]);
+  fhat = sumRings(N,F([N+2:end,1:N+1],:,:));
 
 end
 

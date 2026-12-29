@@ -29,7 +29,7 @@
 #define NS 65536                     /* nodes sorted at once */
 #define WM 12                        /* the longest window */
 
-typedef long long vl __attribute__((vector_size(32),aligned(8)));
+typedef long long vl __attribute__((vector_size(8*VL),aligned(8)));
 typedef struct { int so3, w, D; double n[3], r[2]; size_t p1, p2, p3; const double *C, *Q[4]; } lattice;
 
 INLINE vd choose(vl m, vd a, vd b) { return (vd)(((vl)a & m) | ((vl)b & ~m)); }
@@ -38,7 +38,7 @@ INLINE vd nearest(vd x) { return (x+6755399441055744.0)-6755399441055744.0; }
 /* atan2(y,x)/2pi, the series of atan on |t| <= tan(pi/8) */
 INLINE vd turn(vd y, vd x)
 {
-  const vl sign = (vl)(-0.0*(vd){1,1,1,1});
+  const vl sign = (vl)(-0.0-(vd){0});
   const vd ay = (vd)((vl)y & ~sign), ax = (vd)((vl)x & ~sign);
   const vl steep = (vl)(ay > ax);
   const vd mx = choose(steep,ay,ax), mn = choose(steep,ax,ay);
@@ -57,7 +57,7 @@ INLINE vd turn(vd y, vd x)
 /* first points s of the windows about the positions t and the values W of their w points */
 INLINE void windows(const lattice *G, const double *t, double shift, double *s, double (*W)[NN])
 {
-  for (int i = 0; i < NN; i += 4)
+  for (int i = 0; i < NN; i += VL)
   {
     const vd x = LD(t+i)-0.5*G->w, f = nearest(x+0.5), z = 2*(f-x)-1;
     ST(s+i,f+shift);
@@ -87,7 +87,7 @@ INLINE void locate_body(const lattice *G, size_t j, int m, const double *v, node
     c[i] = sqrt(q[0][i]*q[0][i]+q[3][i]*q[3][i]);
     d[i] = G->so3 ? sqrt(q[1][i]*q[1][i]+q[2][i]*q[2][i]) : sqrt(q[0][i]*q[0][i]+q[1][i]*q[1][i]);
   }
-  for (int i = 0; i < NN; i += 4)
+  for (int i = 0; i < NN; i += VL)
   {
     vd x;
     if (G->so3)
@@ -134,7 +134,7 @@ INLINE void add_windows(const lattice *G, int w, const node *x, int m, double s[
     for (int e = 0; e < w3; e++, o += G->p1*(G->p2-w)) for (int f = 0; f < w; f++, o += G->p1)
     {
       const double y = G->so3 ? W[2][e][i]*W[1][f][i] : W[1][f][i];
-      for (int p = 0; p < w; p += 4) ST(o+p,LD(o+p)+y*LD(L+p));
+      for (int p = 0; p < w; p += VL) ST(o+p,LD(o+p)+y*LD(L+p));
     }
   }
 }

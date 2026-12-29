@@ -96,15 +96,15 @@ INLINE void eval_nodes_body(int N, const pair *P, size_t np, const double *T, co
       for (int j = 0; j < NB; j++) skip &= negligible(N,mg,p,y[t+j],s[t+j]);
       if (skip) continue;
       double q[NB];
-      vd E[4], O[4];
-      ST(q,c0*LD(cp+t)*LD(sp+t)); ST(q+4,c0*LD(cp+t+4)*LD(sp+t+4));
+      vd E[2*NV], O[2*NV];
+      for (int h = 0; h < NB; h += VL) ST(q+h,c0*LD(cp+t+h)*LD(sp+t+h));
       sums(T+6*p.off,N-p.a+1,y+t,q,E,O);
-      for (int h = 0; h < 2; h++)
+      for (int h = 0; h < NV; h++)
       {
-        const int u = t+4*h, v = u+8*NB;
+        const int u = t+VL*h, v = u+8*NB;
         const vd c1 = LD(ga+u), s1 = LD(ga+v), c2 = LD(ab+u), s2 = sb*LD(ab+v);
         const vd c3 = LD(gb+u), s3 = sb*LD(gb+v), c4 = LD(aa+u), s4 = LD(aa+v);
-        ST(f+u, LD(f+u) + E[h]*(c1*c2-s1*s2) - E[2+h]*(c1*s2+s1*c2) + O[h]*(c3*c4-s3*s4) - O[2+h]*(c3*s4+s3*c4));
+        ST(f+u, LD(f+u) + E[h]*(c1*c2-s1*s2) - E[NV+h]*(c1*s2+s1*c2) + O[h]*(c3*c4-s3*s4) - O[NV+h]*(c3*s4+s3*c4));
       }
     }
   }
@@ -116,11 +116,11 @@ INLINE void eval_pair_body(const double *T, int K, int nb, const double *y, cons
 {
   for (int t = 0; t < nb*NB; t += NB)
   {
-    vd E[4], O[4];
+    vd E[2*NV], O[2*NV];
     sums(T,K,y+t,q+t,E,O);
-    for (int h = 0; h < 2; h++)
+    for (int h = 0; h < NV; h++)
     {
-      ST(out+t+4*h,E[h]); ST(out+w+t+4*h,E[2+h]); ST(out+2*w+t+4*h,O[h]); ST(out+3*w+t+4*h,O[2+h]);
+      ST(out+t+VL*h,E[h]); ST(out+w+t+VL*h,E[NV+h]); ST(out+2*w+t+VL*h,O[h]); ST(out+3*w+t+VL*h,O[NV+h]);
     }
   }
 }
@@ -163,13 +163,12 @@ INLINE void to_fourier_body(const double *W, int m, int h, int ld, int odd, cons
   {
     double (*y)[520] = p[(j+odd) & 1];
     vd a = {0}, b = {0}, e = {0}, f = {0};
-    for (int i = 0; i < ld; i += 4)
+    for (int i = 0; i < ld; i += VL)
     {
       const vd t = LD(W+i);
       a += t*LD(y[0]+i); b += t*LD(y[1]+i); e += t*LD(y[2]+i); f += t*LD(y[3]+i);
     }
-    d[j] = a[0]+a[1]+a[2]+a[3]; d[w+j] = b[0]+b[1]+b[2]+b[3];
-    d[2*w+j] = e[0]+e[1]+e[2]+e[3]; d[3*w+j] = f[0]+f[1]+f[2]+f[3];
+    d[j] = total(a); d[w+j] = total(b); d[2*w+j] = total(e); d[3*w+j] = total(f);
   }
 }
 KERNEL(to_fourier,(const double *W, int m, int h, int ld, int odd, const double *x, size_t w, double *d),(W,m,h,ld,odd,x,w,d))
@@ -185,7 +184,7 @@ INLINE void from_fourier_body(const double *W, int m, int h, int ld, int odd, co
     for (int c = 0; c < 4; c++)
     {
       const double t = d[c*w+j];
-      for (int i = 0; i < ld; i += 4) ST(y[c]+i, LD(y[c]+i) + t*LD(W+i));
+      for (int i = 0; i < ld; i += VL) ST(y[c]+i, LD(y[c]+i) + t*LD(W+i));
     }
   }
   for (int c = 0; c < 4; c++)

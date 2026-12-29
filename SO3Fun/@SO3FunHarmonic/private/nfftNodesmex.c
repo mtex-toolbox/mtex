@@ -16,12 +16,7 @@
  * Non finite input gives the node 0, its phase 1 and bad = true.
  *=========================================================================*/
 
-#include <math.h>
-#include "mex.h"
-
-#ifdef _OPENMP
-#include <omp.h>
-#endif
+#include "recursion.h"
 
 #define TWO_PI 6.283185307179586476925286766559
 
@@ -77,7 +72,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     ph = mxGetComplexDoubles(plhs[2]);
   }
 
-  #pragma omp parallel for schedule(static) if(M > 2000)
+  #pragma omp parallel for schedule(static) num_threads(threads_for(200.0*M))
   for (mwSize j = 0; j < M; j++)
   {
     double *xj = x + d * j, p;

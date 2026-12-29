@@ -120,13 +120,13 @@ INLINE void eval_nodes_body(int N, const size_t *off, const double *T, int nb,
     {
       if (m > lim[b]) continue;
       busy = 1;
-      vd E[4], O[4];
+      vd E[2*NV], O[2*NV];
       sums(T+6*off[m],steps(N,m),s2+b*NB,q+b*NB,E,O);
-      for (int h = 0; h < 2; h++)
+      for (int h = 0; h < NV; h++)
       {
-        const int t = b*NB+4*h;
+        const int t = b*NB+VL*h;
         const vd x = LD(c+t), u = LD(pr+t), v = LD(pi+t), cr = LD(er+t), ci = LD(ei+t);
-        ST(f+t, LD(f+t) + w*(u*(E[h]+x*O[h]) - v*(E[2+h]+x*O[2+h])));
+        ST(f+t, LD(f+t) + w*(u*(E[h]+x*O[h]) - v*(E[NV+h]+x*O[NV+h])));
         ST(pr+t, u*cr - v*ci); ST(pi+t, u*ci + v*cr);
         ST(q+t, LD(q+t)*LD(s+t)*sf);
       }
@@ -147,15 +147,15 @@ INLINE void eval_rings_body(int N, const size_t *off, const double *T,
   const double w = ldexp(1,-SCALE);
   for (int m = 0; m <= lim; m++)
   {
-    vd E[4], O[4];
+    vd E[2*NV], O[2*NV];
     sums(T+6*off[m],steps(N,m),s2,q,E,O);
     const double sf = seed_factor(m);
-    for (int i = 0; i < 2; i++)
+    for (int i = 0; i < NV; i++)
     {
-      const vd x = LD(c+4*i);
-      ST(a[0]+4*i, w*(E[i]+x*O[i])); ST(a[1]+4*i, w*(E[2+i]+x*O[2+i]));
-      ST(a[2]+4*i, w*(E[i]-x*O[i])); ST(a[3]+4*i, w*(E[2+i]-x*O[2+i]));
-      ST(q+4*i, LD(q+4*i)*LD(s+4*i)*sf);
+      const vd x = LD(c+VL*i);
+      ST(a[0]+VL*i, w*(E[i]+x*O[i])); ST(a[1]+VL*i, w*(E[NV+i]+x*O[NV+i]));
+      ST(a[2]+VL*i, w*(E[i]-x*O[i])); ST(a[3]+VL*i, w*(E[NV+i]-x*O[NV+i]));
+      ST(q+VL*i, LD(q+VL*i)*LD(s+VL*i)*sf);
     }
     for (int t = 0; t < NB; t++)
     {
@@ -179,10 +179,10 @@ INLINE void adjoint_nodes_body(int N, const size_t *off, const double *R, int nb
   const int lim = order_limit(N,smax);
   for (int m = 0; m <= lim; m++)
   {
-    for (int t = 0; t < nb*NB; t += 4) { ST(yr+t, LD(c+t)*LD(zr+t)); ST(yi+t, LD(c+t)*LD(zi+t)); }
+    for (int t = 0; t < nb*NB; t += VL) { ST(yr+t, LD(c+t)*LD(zr+t)); ST(yi+t, LD(c+t)*LD(zi+t)); }
     project_body(R+2*off[m],steps(N,m),nb,s2,q,zr,zi,yr,yi,acc+4*off[m]);
     const double sf = seed_factor(m);
-    for (int t = 0; t < nb*NB; t += 4)
+    for (int t = 0; t < nb*NB; t += VL)
     {
       const vd u = LD(zr+t), v = LD(zi+t), cr = LD(er+t), ci = LD(ei+t);
       ST(zr+t, u*cr + v*ci); ST(zi+t, v*cr - u*ci);

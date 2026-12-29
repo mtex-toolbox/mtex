@@ -26,13 +26,7 @@
  * This is a MEX-file for MATLAB.
  *=======================================================================*/
 
-#include <mex.h>
-#include <math.h>
-#include <stdlib.h>
-#include <string.h>
-#ifdef _OPENMP
-#include <omp.h>
-#endif
+#include "recursion.h"
 
 // the nonzero entries (row r, column c, value v) of the degree blocks of a
 // sparse vector, those of degree n at start[n] .. start[n+1]-1
@@ -141,7 +135,8 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
   plhs[0] = mxCreateDoubleMatrix(ldo,nFun,mxCOMPLEX);
   mxComplexDouble *out = mxGetComplexDoubles(plhs[0]);
 
-  #pragma omp parallel if(N >= 16)
+  const double nz = (C.v ? C.start[N+1] : 0) + (S.v ? S.start[N+1] : 0);
+  #pragma omp parallel num_threads(threads_for(8.0*nFun*(ldo+nz*(2*N+1))))
   {
     mxComplexDouble *T = malloc((size_t)(2*N+1)*(2*N+1)*sizeof(mxComplexDouble));
     #pragma omp for schedule(dynamic) collapse(2)
