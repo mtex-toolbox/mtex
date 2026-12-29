@@ -67,7 +67,7 @@ classdef S2FunMLS < S2Fun & MLSFun
   % the one of the nodes.
   %
   % See also
-  % SO3FunMLS S2FunHarmonic S2FunTri S2FunMLS/eval S2FunMLS/approximate
+  % SO3FunMLS S2FunHarmonic S2FunTri MLSFun/eval S2FunMLS/approximate
 
   properties (Constant = true, Hidden = true)
     domainDim = 2

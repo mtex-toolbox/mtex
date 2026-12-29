@@ -71,7 +71,7 @@ classdef SO3FunMLS < SO3Fun & MLSFun
   % the only one on SO(3).
   %
   % See also
-  % S2FunMLS SO3FunHarmonic SO3FunRBF SO3FunMLS/eval SO3FunMLS/approximate
+  % S2FunMLS SO3FunHarmonic SO3FunRBF MLSFun/eval SO3FunMLS/approximate
 
   properties
     bandwidth = getMTEXpref('maxSO3Bandwidth')

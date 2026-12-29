@@ -261,7 +261,7 @@ max(norm(ebsdBack.pos - ebsd.pos),[],'all')
 %   T = spatialTransformShift.fit(pos, pos + u, 'weights', peak);
 %
 % <EBSDMapsAndImages.html Maps and Images> prepares that common geometry.
-% <example_WCCoSmall_2.html The TrueEBSD example> runs the complete chain on
+% <EBSDTrueEbsd.html TrueEBSD Distortion Correction> runs the complete chain on
 % real data and checks the residual after correction.
 
 %% References
