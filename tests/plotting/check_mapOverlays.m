@@ -30,7 +30,7 @@ cs = crystalSymmetry('6/mmm',[3 3 5],'mineral','test');
 n = 8;
 [c,r] = meshgrid(1:n,1:n);
 blockId = 1 + (r>4) + 2*(c>4);
-oris = orientation.byAxisAngle(zvector,(1:4)*20*degree,cs);
+oris = orientation.byAxisAngle(zvector,(1:4)*15*degree,cs);
 rot = rotation.id(n,n);
 for k = 1:4, rot(blockId==k) = oris(k); end
 ebsd = EBSDsquare([],rot,2*ones(n,n),[0 1],{'notIndexed',cs},'dxy',[1 1]);
