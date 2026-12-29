@@ -58,42 +58,36 @@ end
 
 [gridId,centerId] = find(ind.');
 nn = full(sum(ind,2));
-clear ind
 
 if F.subsample
-  dist = sparse(centerId,gridId, ...
-    angle(v.subSet(centerId),F.nodes.subSet(gridId)),numel(J),numel(F.nodes));
+  dist = angle(v.subSet(centerId),F.nodes.subSet(gridId));
+else
+  dist = dist.';
+  dist = dist(ind.');
 end
-
-[G,basisAtCenters] = localBasis(F,v,centerId,gridId);
 
 % compact local weights with Voronoi and outlier factors
-weights = F.w(dist(sub2ind(size(dist),centerId,gridId)) ./ F.delta);
-weights = weights .* F.vor_weights(gridId);
-clear dist
+w = F.w(reshape(full(dist),[],1) ./ F.delta);
+w = w .* F.vor_weights(gridId);
 if F.detectOutliers
-  weights = weights .* exp(-F.outlierIndicators(gridId));
+  w = w .* exp(-F.outlierIndicators(gridId));
 end
-weights = max(real(weights),0);
 
-% local function values
-gridVals = reshape(F.values(:),numel(F.nodes),numf);
-f = gridVals(gridId,:);
-clear gridVals gridId centerId
+% the neighbors of every center in one row, filled up with weight zero
+column = (1:numel(gridId)).' - repelem(cumsum(nn) - nn,nn);
+at = sub2ind([numel(J) max(nn)],centerId,column);
+ind = ones(numel(J),max(nn));
+weights = zeros(numel(J),max(nn));
+ind(at) = gridId;
+weights(at) = max(real(w),0);
 
-solveArgs = solveOptions(F,permute(basisAtCenters,[2 3 1]),varargin{:});
 if wantInfo
-  [cBook,conds(J),infoJ] = solve_lsq_book_varsize(weights,G,f,nn,solveArgs{:});
+  [vals(J,:),conds(J),infoJ] = evalLocal(F,v,ind,weights,varargin{:});
   info = insertRegInfo(info,J,infoJ);
 elseif nargout > 2
-  [cBook,conds(J)] = solve_lsq_book_varsize(weights,G,f,nn,solveArgs{:});
+  [vals(J,:),conds(J)] = evalLocal(F,v,ind,weights,varargin{:});
 else
-  cBook = solve_lsq_book_varsize(weights,G,f,nn,solveArgs{:});
+  vals(J,:) = evalLocal(F,v,ind,weights,varargin{:});
 end
-clear weights G f
-
-% evaluate the local coefficient vectors
-vals(J,:) = permute(sum(basisAtCenters .* permute(cBook,[3 1 2]),2),[1 3 2]);
-if isalmostreal(F.values), vals = real(vals); end
 
 end

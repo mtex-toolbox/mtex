@@ -66,18 +66,14 @@ mtexdata twins silent
 % segment through |gB.ebsdId|. That property is meaningful only while every
 % segment still lies between one specific pair of pixels.
 %
-% <grain2d.smoothBoundary.html |smoothBoundary|> normally simplifies and
-% resamples the segment list. The options |'noSimplify'| and |'noRefine'|
-% smooth the vertex positions without changing that list.
+% <grain2d.smoothBoundary.html |smoothBoundary|> normally merges segments
+% after smoothing. The option |'noSimplify'| smooths the vertex positions
+% without changing the segment list.
 
-grains = smoothBoundary(grains,10,'noSimplify','noRefine');
+grains = smoothBoundary(grains,'noSimplify');
 CS = grains.CS;
 
-% compute IPF colours explicitly to keep the published output quiet
-colorKey = ipfColorKey(ebsd);
-mapColor = colorKey.orientation2color(ebsd.orientations);
-
-plot(ebsd,mapColor)
+plot(ebsd,'ipfz')
 hold on
 plot(grains.boundary,'lineWidth',2)
 hold off
@@ -98,7 +94,7 @@ hold off
 gB = grains.boundary('indexed');
 cond = gB.misorientation.angle > 80*degree;
 
-plot(ebsd,mapColor)
+plot(ebsd,'ipfz')
 hold on
 plot(grains.boundary,'lineWidth',3)
 plot(gB(cond),'lineWidth',2,'lineColor','w')
@@ -157,8 +153,8 @@ remainingSummary = table(min(gbnd2),max(gbnd2),...
   'VariableNames',{'minimumDensity','maximumDensity'})
 
 %%
-% The peak lies 5.6 degrees from the nearest tension-twin plane. The
-% remaining distribution ranges from 0.86 to 1.09. These values quantify
+% The peak lies 5.5 degrees from the nearest tension-twin plane. The
+% remaining distribution ranges from 0.84 to 1.09. These values quantify
 % the visual contrast between the panels.
 
 %% The grain boundary character distribution
@@ -184,7 +180,7 @@ mtexColorbar
 %%
 % Two of the six $\{10\bar{1}2\}$ variants carry the maxima. The specimen
 % was deformed, so not every twin variant is equally active. The strongest
-% maximum sits directly on a tension-twin plane.
+% maximum sits close to a tension-twin plane.
 
 [twinPeak,twinPeakPosition] = max(gbcd);
 twinGBCDSummary = table(twinPeak,...
@@ -192,9 +188,9 @@ twinGBCDSummary = table(twinPeak,...
   'VariableNames',{'peakDensity','distanceToTwinPlaneDegree'})
 
 %%
-% The printed angular distance is 1.3 degrees. Conditioning on the
-% complete misorientation sharpens the habit-plane result compared with the
-% angle-only split.
+% The printed angular distance is 2.7 degrees, against 5.5 degrees for the
+% angle-only split. Conditioning on the complete misorientation sharpens the
+% habit-plane result.
 
 %% Three-dimensional data
 %
@@ -202,8 +198,7 @@ twinGBCDSummary = table(twinPeak,...
 % no stereological reconstruction is required. We use the DREAM.3D data set
 % introduced in <Grains3D.html Three-Dimensional Grains>.
 
-grains3 = grain3d.load(...
-  fullfile(mtexDataPath,'EBSD','SmallIN100_MeshStats.dream3d'));
+grains3 = grain3d.load(mtexdatafile('SmallIN100'));
 
 % separate internal interfaces from faces on the measured box
 allB3 = grains3.boundary;

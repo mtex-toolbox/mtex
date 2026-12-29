@@ -54,7 +54,7 @@ function [ebsd,filter] = smooth(ebsd,varargin)
 % the result back in the caller's own class, instead of everyone who calls
 % smooth silently receiving an @EBSDsquare.
 % a mask is carried through the gridding as a property
-mask = get_option(varargin,'fill',true);
+mask = get_option(varargin,'fill',true,{'logical','double'});
 if ~isscalar(mask), ebsd.prop.fillMask = double(reshape(mask,size(ebsd))); end
 
 [ebsd,filter] = onGrid(ebsd,@(eG) doSmooth(eG,varargin{:}), ...
@@ -68,7 +68,7 @@ function [ebsd,filter] = doSmooth(ebsd,varargin)
 % the pixels without orientation, and which of them to estimate, all by default
 rot0 = ebsd.rotations;
 missing = isnan(rot0) | reshape(~ebsd.isIndexed,size(rot0));
-estimate = get_option(varargin,'fill',true);
+estimate = get_option(varargin,'fill',true,{'logical','double'});
 if isfield(ebsd.prop,'fillMask')
   estimate = ebsd.prop.fillMask == 1;
   ebsd.prop = rmfield(ebsd.prop,'fillMask');

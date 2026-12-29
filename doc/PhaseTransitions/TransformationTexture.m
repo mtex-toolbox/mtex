@@ -138,8 +138,7 @@ textureIndexDirect = norm(odfB)^2
 %%
 % Both means print as 1.0000, confirming that the ODFs are normalized.
 % The sampled and direct texture indices are 3.4814 and 17.4509.
-% The earlier page described it as sharper and more detailed; the two
-% texture-index values make that comparison reproducible.
+% The directly transformed ODF is by far the sharper one.
 % |calcDensity| selected bandwidth 25, while the direct result retains
 % bandwidth 48. The difference therefore includes smoothing as well as
 % Monte Carlo noise; it does not compare two different physical materials.
@@ -174,8 +173,10 @@ mtexColorbar('title','mrd')
 
 %% Next
 %
-% Continue with <GrainGraphBasedReconstruction.html Grain Graph Based
-% Reconstruction> to return to the inverse problem. That page uses shared
-% boundaries to decide which measured martensite grains have a common parent.
+% <ODFAnalysis.html ODF Analysis> shows how to describe and compare the
+% parent and the child texture further.
+% <MaParentGrainReconstruction.html Parent Austenite Reconstruction> solves
+% the inverse problem and recovers the parent grains from a map of their
+% children.
 
 %#ok<*NOPTS>

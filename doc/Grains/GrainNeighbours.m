@@ -27,14 +27,10 @@ CS = ebsd.CS;
 
 % reconstruct and smooth the grain outlines
 [grains,ebsd] = calcGrains(ebsd,'angle',5*degree);
-grains = smoothBoundary(grains,5);
-
-% compute the mean-orientation colours without printing a colour-key notice
-colorKey = ipfColorKey(grains);
-grainColor = colorKey.orientation2color(grains.meanOrientation);
+grains = smoothBoundary(grains);
 
 % colour each grain by its mean orientation
-plot(grains,grainColor)
+plot(grains,'ipfz')
 
 %%
 % Each coloured region is one reconstructed grain. The narrow regions with
@@ -93,7 +89,7 @@ mtexColorbar('title','number of neighboring grains')
 
 %%
 % On this map the grains cut by the map edge have the higher counts: they
-% average five neighbours against three and a half for the interior grains.
+% average nearly five neighbours against four for the interior grains.
 % Either count describes only the measured part of the microstructure, just
 % as an observed area or shape does.
 
@@ -167,9 +163,9 @@ twinSummary = table(numPairs,numTwinPairs,...
   'pairsIn85to90Bin','twinsIn85to90Bin','otherPairsIn85to90Bin'})
 
 %%
-% Of the 251 neighbouring pairs in this map, 93 are within 3 degrees of the
-% twin relationship, or 37 percent. The 85 to 90 degree bin also contains 93
-% pairs, but the two groups are not identical: 83 are twin matches and 10 are
+% Of the 215 neighbouring pairs in this map, 65 are within 3 degrees of the
+% twin relationship, or 30 percent. The 85 to 90 degree bin also contains 65
+% pairs, but the two groups are not identical: 56 are twin matches and 9 are
 % other relationships. The peak is dominated by twins, but angle alone does
 % not select them. <TwinningBoundaries.html Twinning> pursues the complete
 % relationship along the boundary segments themselves.
@@ -193,7 +189,7 @@ centralPairs = grains('id',centralId).neighbors('full');
 % remove the centre ID from the array, leaving its neighbour IDs
 neighborIds = centralPairs(centralPairs ~= centralId);
 
-plot(grains,grainColor,'micronbar','off')
+plot(grains,'ipfz','micronbar','off')
 hold on
 plot(grains('id',neighborIds),'FaceColor','black','FaceAlpha',0.5)
 plot(grains('id',centralId).boundary,'lineColor','white','lineWidth',3)

@@ -10,8 +10,8 @@
 % In parent-phase reconstruction, merging is the second of two distinct
 % steps. The child grains are first transformed to candidate parent
 % orientations and only then merged where those candidates are compatible.
-% See <GrainGraphBasedReconstruction.html Grain Graph Based Reconstruction>
-% for that complete workflow.
+% See <MaParentGrainReconstruction.html Parent Austenite Reconstruction> for
+% that complete workflow.
 %
 % This page uses deformation twins in magnesium. It assumes familiarity with
 % <GrainReconstruction.html grain reconstruction>,
@@ -26,13 +26,10 @@ mtexdata twins silent
 
 % reconstruct and smooth the grains
 [grains,ebsd] = calcGrains(ebsd,'angle',5*degree,'minPixel',3);
-grains = smoothBoundary(grains,5);
+grains = smoothBoundary(grains);
 grains = grains('indexed');
 
-% compute the mean-orientation colours without printing a colour-key notice
-colorKey = ipfColorKey(grains);
-grainColor = colorKey.orientation2color(grains.meanOrientation);
-plot(grains,grainColor)
+plot(grains,'ipfz')
 
 %%
 % The narrow lamellae have mean-orientation colours unlike their surrounding
@@ -71,9 +68,9 @@ hold off
 
 %%
 % The white traces follow the narrow lamellae. With this boundary sampling,
-% 1406 of 2696 magnesium-to-magnesium segments pass the five-degree test.
-% A segment count is not a count of physical twins, and smoothing or
-% resampling the same traces can change it. The tolerance is also an analyst
+% 750 of 1295 magnesium-to-magnesium segments pass the five-degree test.
+% A segment count is not a count of physical twins, and smoothing the same
+% traces can change it. The tolerance is also an analyst
 % choice: these are candidate twin boundaries, not proof of the mechanism or
 % of which side is the parent. <TwinningBoundaries.html Inferring Twin
 % Boundaries> develops those limitations.
@@ -99,7 +96,7 @@ plot(mergedGrains.boundary,'linecolor','k','linewidth',2.5,...
 hold off
 
 %%
-% The 91 segmented grains have become 28 merged grains. Black lines are the
+% The 89 segmented grains have become 28 merged grains. Black lines are the
 % reconstructed parent-grain outlines. Each white trace that no longer has a
 % black line on it is now internal to one merged grain.
 
@@ -236,12 +233,11 @@ gosSummary = table(nnz(weightedGOS > unweightedGOS),length(mergedGrains),...
 
 targetMergedGrain = mergedGrains('id',22);
 staleMeasurements = ebsd(targetMergedGrain);
-staleColor = colorKey.orientation2color(staleMeasurements.orientations);
 
 close all
 plot(targetMergedGrain.boundary,'linewidth',2)
 hold on
-plot(staleMeasurements,staleColor)
+plot(staleMeasurements,'ipfz')
 hold off
 
 %%
@@ -258,14 +254,13 @@ ebsd_merged('indexed').grainId = ...
   parentId(grains.id2ind(ebsd('indexed').grainId));
 
 correctedMeasurements = ebsd_merged(targetMergedGrain);
-correctedColor = colorKey.orientation2color(correctedMeasurements.orientations);
 
 %%
 % The same lookup now returns the measurements inside the outline. Updating
 % |grainId| is essential whenever subsequent EBSD analysis uses the merged
 % grains.
 
-plot(correctedMeasurements,correctedColor)
+plot(correctedMeasurements,'ipfz')
 hold on
 plot(targetMergedGrain.boundary,'linewidth',3)
 hold off
@@ -297,7 +292,7 @@ hold off
 %
 % Continue with <TwinningBoundaries.html Inferring Twin Boundaries> when the
 % twin law must be inferred from the data. For a phase transformation, see
-% <GrainGraphBasedReconstruction.html Grain Graph Based Reconstruction> for
-% the transform-then-merge workflow.
+% <MaParentGrainReconstruction.html Parent Austenite Reconstruction> for the
+% transform-then-merge workflow.
 
 %#ok<*NOPTS>

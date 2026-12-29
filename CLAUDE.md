@@ -18,10 +18,12 @@ Startup costs ~10-20 s, much more when another MATLAB is competing for the machi
 > `CLAUDE.local.md` at the repo root, not here. Point `MATLAB_ROOT` at your install rather
 > than hardcoding a path.
 
-MTEX needs the **Statistics and Machine Learning Toolbox** — `knnsearch` is called from the
-EBSD/grain code. Without it six core tests fail (`check_calcGrainsCases`, `check_ebsd`,
-`check_ebsdImport`, `check_find`, `check_gradient`, `check_jcvoronoi`), which looks exactly
-like six regressions. Check `ver('stats')` before believing them.
+MTEX needs **no MATLAB toolbox**. Nearest neighbour and range searches go through
+`tools/math_tools/pointSearch.m`, which uses `knnsearch`/`rangesearch` of the Statistics and
+Machine Learning Toolbox when it is installed and its own search otherwise — new code calls
+`pointSearch`, never `knnsearch` directly. Only explicit options still need a toolbox:
+`calcCluster(...,'method','matlab')`, the `'lsqlin'` option of the RBF approximation and
+the optimal subsampling of MLS functions.
 
 ### Persistent session — the default way to run MATLAB here
 
@@ -193,6 +195,14 @@ Ask `impact` before changing an algorithm, and afterwards run the `../pymtex/ben
 that covers it: it checks this tree against the Python port on one input and times Julia. A new
 check follows that pattern - one input, an `ALGORITHM` literal, the MATLAB half in
 `bench/matlab/` - rather than a test aimed at one bug.
+
+## Research notes
+
+**No research note goes into this repository: it is public.** Research plans, literature
+surveys, reviews, measurements, benchmark reports and the scripts behind their numbers live in
+the private repository `mtex-toolbox/mtex-research`, cloned beside this checkout at
+`../research`, one folder per topic. Write them there, commit and push them there, and never
+push a branch of this repository that holds one. The same holds for `../pymtex`.
 
 ## Agent skills
 

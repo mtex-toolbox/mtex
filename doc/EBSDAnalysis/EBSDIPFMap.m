@@ -46,7 +46,7 @@ plot(cS,'colored')
 [grains,ebsd] = calcGrains(ebsd,'minPixel',5);
 
 % smooth the pixel staircase of the grain boundaries
-grains = smoothBoundary(grains,10);
+grains = smoothBoundary(grains);
 
 % draw the boundaries and add crystals only to large grains
 plot(grains.boundary,'lineWidth',1.5,'micronbar','off')
@@ -141,12 +141,12 @@ plotIPDF(bigGrains('olivine').meanOrientation,colors,vector3d.Z,...
 %
 % Nothing forces the fixed direction to be the specimen normal. It may be a
 % rolling direction, a foliation, or the axis of a cylindrical specimen.
-% The property that stores this choice is |ipfDirection|.
+% A key stores this choice in its property |ipfDirection|. The options
+% |'ipfx'|, |'ipfy'|, and |'ipfz'| of |plot| colour a map directly by the
+% default key of each phase for that specimen direction.
 
 % colour the map by the specimen x direction
-ipfKey.ipfDirection = vector3d.X;
-colors = ipfKey.orientation2color(ebsd('olivine').orientations);
-plot(ebsd('olivine'),colors)
+plot(ebsd('olivine'),'ipfx')
 
 %%
 % The microstructure is unchanged, but the colours are completely

@@ -8,7 +8,7 @@ if length(S1) ~= length(S2)
   
 elseif isa(S1,'char') && isa(S2,'char')
   
-  out = strmpi(S1,S2);
+  out = strcmpi(S1,S2);
   return;
   
 end

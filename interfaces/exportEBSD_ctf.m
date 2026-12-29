@@ -29,7 +29,8 @@ function exportEBSD_ctf(ebsd,fName,varargin)
 % Options
 %  EulerCorrection - alignment of the Euler angle and the map reference
 %                    frame the file is written for, default is the rotation
-%                    of 180 degree about y that loadEBSD_ctf reads with
+%                    loadEBSD_ctf reads with: 180 degree about y after
+%                    undoing the tilt of the acquisition surface
 %
 % Flags
 %  manual - prompt for the microscopy parameters
@@ -59,7 +60,8 @@ if check_option(varargin,'fliplr')
 end
 
 % undo the Euler correction loadEBSD_ctf applies, the file states its own frame
-cor = get_option(varargin,'EulerCorrection',rotation.byAxisAngle(yvector,pi));
+[cor,acq] = ctfCorrection(ebsd);
+cor = get_option(varargin,'EulerCorrection',cor);
 ebsd.rotations = inv(cor) .* ebsd.rotations;
 
 % the crystal frames loadEBSD_ctf builds, in the default alignment
@@ -147,11 +149,8 @@ fprintf(filePh,'YCells\t%.0f\r\n',size(keep,1));
 fprintf(filePh,'XStep\t%.4f\r\n',xStep);
 fprintf(filePh,'YStep\t%.4f\r\n',yStep);
 
-% the acquisition surface orientation - reported by the file, not applied
-% to the data, see applyEulerCorrectionFixed
-fprintf(filePh,'AcqE1\t%.4f\r\n',hdrGet(ebsd,{'AcqE1'},0));
-fprintf(filePh,'AcqE2\t%.4f\r\n',hdrGet(ebsd,{'AcqE2'},0));
-fprintf(filePh,'AcqE3\t%.4f\r\n',hdrGet(ebsd,{'AcqE3'},0));
+% the acquisition surface orientation
+fprintf(filePh,'AcqE%d\t%.4f\r\n',[1:3; acq]);
 
 fprintf(filePh,'Euler angles refer to Sample Coordinate system (CS0)!\t');
 for i = 1:length(AcquParam.Str)

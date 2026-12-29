@@ -5,14 +5,7 @@ function check_orientFaces
 % orienting all faces every grain has a positive volume and the volumes sum
 % up to the volume of the cube.
 
-fname = fullfile(mtexDataPath,'EBSD','SmallIN100_MeshStats.dream3d');
-
-% skip rather than fail when the file is absent, it is a 176 MB LFS asset
-if ~isfile(fname)
-  fprintf(['check_orientFaces: %s is not present, skipping.\n' ...
-    '  It is an LFS asset - run "git lfs pull" to fetch it.\n'], fname);
-  return
-end
+fname = mtexdatafile('SmallIN100');
 
 % the raw winding stored by Dream3d is arbitrary
 grainsRaw = grain3d.load(fname,'noOrientFaces');

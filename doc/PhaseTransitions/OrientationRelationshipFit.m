@@ -61,7 +61,7 @@ p2cGlobal
 close all
 histogram(fitGlobal./degree)
 hold on
-xline(quantile(fitGlobal,0.9)./degree,'--k','90% cutoff')
+xline(quantile(fitGlobal,0.5)./degree,'--k','50% cutoff')
 hold off
 xlabel('disorientation to the closest variant in degrees')
 ylabel('number of neighbouring grain pairs')
@@ -69,7 +69,7 @@ ylabel('number of neighbouring grain pairs')
 %%
 % Notice the main population at small residuals and the longer tail.
 % Not every neighbouring pair belongs to one former parent grain.
-% The default fit therefore uses the best 90 percent rather than allowing the
+% The default fit therefore uses the best half rather than allowing the
 % tail to pull an ordinary mean away from the main population.
 %
 % The |'quantile'| option changes that retained fraction.
@@ -88,17 +88,15 @@ localToGlobal = angle(p2cLocal,p2cGlobal)./degree
 
 %%
 % The printed value is the angular separation of the two fitted ORs.
-% The global solution is a good degree away from the KS-started local result
-% and gives the lower objective value.
+% The KS-started fit stops in a basin of higher misfit, 1.6 degrees from the
+% global one.
+% Local fits started from Nishiyama-Wassermann or Greninger-Trojano reach the
+% global fit, those from Pitsch and Bain stop 5 to 7 degrees away.
 % That difference is not negligible when habit planes are computed from the
 % fitted relationship.
 %
-% Nishiyama-Wassermann, Pitsch, and Greninger-Trojano starting relationships
-% all reach the better basin on this map; Kurdjumov-Sachs does not.
-% The complete scan is therefore the default.
-% The supplied starting OR remains one candidate, so scanning cannot discard a
-% better local result.
-% It costs about two and a half times one local fit on this data.
+% The supplied starting OR remains one candidate of the scan.
+% On this data the scan costs a little more than twice one local fit.
 %
 % The scan is deterministic.
 % Its subsamples stride through an angle-sorted list instead of drawing at
@@ -107,6 +105,36 @@ localToGlobal = angle(p2cLocal,p2cGlobal)./degree
 % its starting relationship can decide the answer.
 % Use |'local'| when refining a trusted OR or fitting many small data sets in a
 % loop, where the fixed cost of the scan dominates.
+
+%% Refit to a reconstruction
+%
+% The fit so far uses pairs of child grains, some of which have different
+% parents.
+% After a reconstruction the parent of every child grain is known.
+% <parentGrainReconstructor.calcParent2Child.html |job.calcParent2Child|>
+% then compares the child grains with the parent orientation around them.
+%
+% The reconstruction here starts on purpose from the worse, local fit.
+% <parentGrainReconstructor.revert.html |revert|> takes back the parent
+% orientations and keeps the refitted OR, so the two steps can be repeated.
+
+job.p2c = p2cLocal;
+angleToGlobal = zeros(1,3);
+for k = 1:3
+  angleToGlobal(k) = angle(job.p2c,p2cGlobal)./degree;
+  job.calcParentFromNeighborEnergy('twin',CSL(3,csParent));
+  job.calcParent2Child;
+  job.revert;
+end
+angleToGlobal
+
+%%
+% One round brings the OR from 1.6 degrees to 0.2 degrees of the global fit,
+% the second one to about 0.1 degrees, and further rounds hardly move it.
+% The reconstruction tolerates an OR that is off by a degree or two, and the
+% refit then removes the error.
+% A refit that moves the OR by more than a few tenths of a degree is
+% therefore a reason to repeat the reconstruction.
 
 %% The model: child variants determine the observed misorientations
 %
@@ -173,7 +201,7 @@ omega = min(angle_outer(mori,c2c(isInformative)),[],2);
 %%
 % |calcParent2Child| minimises a trimmed chordal misfit.
 % It averages |1 - cos(omega)| over the best |quantile| fraction of the
-% observations, which is 90 percent by default.
+% observations, which is half of them by default.
 % This robust objective limits the influence of pairs from different parents.
 %
 % The misfit is unchanged when |p2c| is multiplied by child symmetry on the
@@ -241,8 +269,8 @@ norm(Aeven)
 %
 % Removing the identity operation gives |A = -I/23| for even occupancy.
 % Its convergence rate is therefore |1/23| per iteration.
-% On this map the variant occupancies range from 1.5 to 12 percent, and the
-% measured local rate is about 0.24 per iteration.
+% On this map the variant occupancies range from below 0.1 to 15.5 percent.
+% The spectral radius of |A| is about 0.26.
 %
 % The iteration stalls only if |A| has an eigenvalue with modulus one.
 % That requires every populated variant to share a common rotation axis.
@@ -274,15 +302,14 @@ norm(Aeven)
 % move that conjugate pair towards zero.
 % Damping treats oscillation along a direction, not rotation between directions.
 %
-% On this map the eigenvalues are |-0.238|, |-0.099|, and |0.021|.
-% Theory predicts that |alpha = 0.11| would roughly halve the asymptotic rate.
+% On this map the eigenvalues are |-0.256|, |-0.054|, and |0.005|.
+% Theory predicts that |alpha = 0.13| would more than halve the asymptotic rate.
 % Measured from several starting points, however, no tested damping shortened
 % the fit.
-% Undamped fits needed 12, 23, and 18 iterations.
-% With |alpha = 1/24| they needed 13, 24, and 19 iterations.
-% With |alpha = 1/4| they needed 15, 22, and at least 25 iterations.
-% The middle |alpha = 1/4| fit had not converged at the iteration cap.
-% All runs stopped at the same misfit.
+% Undamped fits needed 15, 4, and 18 iterations.
+% With |alpha = 1/24| they needed 15, 5, and 19 iterations.
+% With |alpha = 1/4| they needed 19, 6, and 23 iterations.
+% Each start reached the same misfit with every damping.
 %
 % The asymptotic rate governs only the final digits.
 % Early iterations are dominated by changing variant assignments and changing
@@ -303,3 +330,9 @@ norm(Aeven)
 % martensite transformation of prior austenite in intercritically annealed
 % high-aluminum steel>, _Metallurgical and Materials Transactions A_ 49 (2018),
 % 6426-6441, provides the reconstruction setting used by the example.
+
+%% Next
+%
+% <MaParentGrainReconstructionAdvanced.html Options of the Neighbour
+% Energy> continues with the choice of the parent orientations once the OR
+% is fitted.

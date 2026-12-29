@@ -34,18 +34,11 @@ habitPlane = getClass(varargin,'Miller',Miller(1,1,1,p2c.CS));
 nA = oriP .* habitPlane.normalize;
 
 % write to file
-lamFile = [this.filePathUnix 'lamnormals.txt'];
-fid = fopen(lamFile,'w');
+fid = fopen([this.filePath 'lamnormals.txt'],'w');
 fprintf(fid,"%d %f %f %f\n",[(1:length(nA)).',nA.xyz].');
 fclose(fid);
 
 lamellaWidth = get_option(varargin,'width',0.015);
-
-if check_option(varargin,'silent')
-  output2file = ['>> ' this.filePath 'neper.log'];
-else
-  output2file = '';
-end
 
 morpho = char(this.morpho);
 if check_option(varargin,'aspectRatio')
@@ -54,16 +47,14 @@ if check_option(varargin,'aspectRatio')
 end
 
 % simulate grains without macroscopic preferred normal direction
-com  = [this.cmdPrefix ' neper -T -n ' num2str(numParents) ...
+runNeper(this,['-T -n ' num2str(numParents) ...
   '::from_morpho -morpho "' morpho ...
-  '::lamellar(w=' xnum2str(lamellaWidth) ',v=msfile(' lamFile '))"' ...
+  '::lamellar(w=' xnum2str(lamellaWidth) ',v=msfile(lamnormals.txt))"' ...
   ' -id ' num2str(this.id) ' -morphooptistop "iter=' num2str(this.iterMax) '"' ...
   ' -domain "' char(this.geometry) '"' ...
-  ' -o ' this.filePathUnix this.fileName3d output2file];
+  ' -o ' this.fileName3d],varargin{:});
 
-system(com);
-
-grains = grain3d.load([this.filePathUnix this.fileName3d '.tess']);
+grains = grain3d.load([this.filePath this.fileName3d '.tess']);
 
 % [Gid,Fid] = find(I_GF(1:30,:));
 % d = abs(Nxyz(Fid,:) * nAxyz.')<cos(1e-3);

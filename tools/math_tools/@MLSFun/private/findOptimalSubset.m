@@ -25,7 +25,8 @@ end
 
 % all neighbors in local coordinates, center by center in ascending node order
 [gridId,centerId] = find(ind.');
-[M,c] = localBasis(F,v,centerId,gridId);
+M = localBasis(F,v,centerId,gridId);
+c = F.evalBasis(F.localOrigin);
 dist = angle(F.nodes.subSet(gridId),v.subSet(centerId));
 last = cumsum(full(sum(ind,2)));
 first = [1; last(1:end-1) + 1];

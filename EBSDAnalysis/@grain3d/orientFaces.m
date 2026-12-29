@@ -172,7 +172,7 @@ end
 
 function test %#ok<DEFNU>
 
-grains = grain3d.load(fullfile(mtexDataPath,'EBSD','SmallIN100_MeshStats.dream3d'));
+grains = grain3d.load(mtexdatafile('SmallIN100'));
 grains = grains.orientFaces;
 
 gId = 3;

@@ -8,11 +8,503 @@ The changelog for users is `doc/GeneralConcepts/changelog.m`, published as
 [Changelog](https://mtex-toolbox.github.io/changelog.html). Releases up to and
 including 6.1 have one combined list there and no entry here.
 
-## MTEX 7.2 - 10/2026
+## MTEX 7.3 - 12/2026
 
-Most of these are defects the Python port found in MATLAB, checked against the port or
-an exact value through the MATLAB bridge (the audit is `docs/research/matlab-defects-audit.md` of the
-port).
+### Grain Reconstruction
+
+- `calcGrains` drew the boundaries through cells the alpha closing had filled along the
+  bisectors of the measured pixels around them, which gave a vertex on the medial axis
+  of a closed crack and notches in clusters of notIndexed pixels. Inside the filled
+  cells the boundaries are the shortest network of the same chains
+  (`private/straightenInFill.m`): every chain runs straight between the cell corners it
+  bends around, and every junction sits where its chains meet at 120 degrees unless a
+  cell is in the way. Every measured pixel stays in its grain and no boundary crosses
+  another. A region of filled cells at least half of which lie in a gap one cell wide
+  between measured pixels of two grains, as where the beam spans two grains, keeps the
+  bisectors. On the grain benchmark the smoothed boundaries lie 7.7 % closer to the
+  true ones on maps with notIndexed patches fitted to forsterite and peridotite, and as
+  close as the bisectors on maps with notIndexed lines along the boundaries.
+  `'straighten',false` gives the bisectors
+- The closing counted the raster outside the map as empty, so the erosion opened every
+  edge cell between two indexed edge pixels whatever alpha was. Outside the convex hull
+  of the indexed pixels the material counts as present: sparse ferrite of EBSDFilling,
+  outer boundary 295.6 -> 286.2 um for a perimeter of 280 um
+- A notIndexed region whose wide part is closed off from the map border only by a neck
+  narrower than 2*alpha became a notIndexed grain on the outer boundary. Such a mouth
+  opens only as far as the largest smaller closing (alpha-1, alpha-2, ...) leaves it
+  open, and the rule repeats while the exterior grows. Opening the whole mouth instead
+  parted at alpha 6.1 two peridotite grains that alpha 2.1 joins across a 3-cell gap;
+  a hole one filled cell from a hole that only joined the outside in the first pass
+  stayed a grain (peridotite alpha 2.1: 726 -> 723 grains). The `'delaunay'` path
+  has the same rule; its indexed grain counts change
+  by 0 to 6 on peridotite, forsterite and small
+- Two pixels of one orientation that touch only at a corner share no Voronoi segment,
+  so the criterion never compared them and each was a grain of its own: on mtexdata
+  twins the twin pixels at (37.5,24.6) and (37.8,24.3), 0.37 degree apart. Quadruple
+  points are removed by default. The two diagonals of a point are ranked by whether the
+  criterion connects the pair and it lies in two grains, so that joining it merges them,
+  then by the criterion value, the misorientation and the position; ranking by the
+  misorientation first joined a pair already in one grain at 4 of 21 such points on
+  twins and 52 of 195 on forsterite. A point is split only where the chosen diagonal
+  passes the criterion, so every added segment is merged away and none of zero length
+  remains (those gave NaN directions, curvatures and mean directions). The two vertices
+  of a split point sit a quarter of a pixel apart, each an eighth toward the cell between its two
+  edges, so the joined pixels meet along a neck of a quarter pixel and the merged grain
+  is a polygon the smoothing can open rather than a pinch. The four segments of a point
+  are paired by their directions on the lattice, before the straightening moved them,
+  so a moved point no longer leaves a grain boundary open. `'removeQuadruplePoints',false`
+  keeps every quadruple point. twins at 15 degree 121 -> 95 grains, forsterite
+  3102 -> 2855, alphaBetaTitanium 48609 -> 31466, areas per phase unchanged; 3-6 percent
+  of the time of `calcGrains`, +0.5 s on alphaBetaTitanium with 25673 quadruple points
+- Four outer boundary segments meeting in one vertex, an exact tie of the Voronoi
+  decomposition on the lattice, let two cells touch in a single point: a vacated band
+  cell between two grains in a one-pixel row, or a filled strip one cell thick. The
+  vertex is split before the segmentation (`private/splitPinches.m`): inside the fill
+  the two cells share half a pixel of boundary, elsewhere they end half a pixel apart.
+  peridotite alpha 1.1 had 4 such contacts, forsterite up to 3; none are left
+- A grain culled by minPixel at the rim shrank the hull the closing works on, and a
+  pixel kept by the first pass could come out as a grain of its own, marked notIndexed
+  and left on the outer boundary (small, 12 degree, minPixel 3). `calcGrains`
+  decomposes again while minPixel culls; on forsterite minPixel 5 that is three
+  decompositions. The sizing pass before the loop ran a grid decomposition of its own,
+  without `splitPinches` or the alpha complex, and could cull a grain the final map
+  keeps; it is gone, and with it `jcvoronoiDelaunayOnly`. `'minPixelMethod','grid'`
+  remains a cheap first cull
+- A hole of absent and measured notIndexed pixels became several grains, some on the
+  outer boundary: `remapIFD` gives the absent cells of a hole the column of a measured
+  pixel of that hole, and two cells count as neighbours when they share any face, not
+  exactly one (`small('indexed')`, alpha 2.1: 4 -> 0)
+- The returned map gives an absorbed notIndexed pixel its grain's phase and a NaN
+  rotation, so `calcGrains` on it made every such pixel a grain (small, 5 degree:
+  935 grains instead of 85). An indexed pixel without rotation is notIndexed, as in the
+  EBSD constructor (#2652)
+- The returned map gave a notIndexed pixel the grain of its nearest measured pixel if the
+  corners of its unit cell, pulled 5% towards its centre, lay in that grain or on its
+  boundary. A wedge of a second grain whose tip reaches the pixel centre runs through
+  those corners, so the pixel passed with a quarter of it outside (a sixth on hex); a
+  pixel inside a grain whose nearest measured pixel lies across the boundary failed. A
+  notIndexed pixel now takes a grain when no boundary segment meets its pulled-in unit
+  cell, from a neighbour sharing an edge or a corner that no segment separates from it.
+  Every segment is tested only against the pixels of the lattice cells it passes
+  (`@EBSD/absorbInteriorPixels.m`). 1C_1: 8384 pixels gained, 11926 lost, none
+  changes grain; absorption 24.5 -> 4.2 s, 5-6x on the other maps
+- `calcGrains` calls `calcPolygonsC`, which traces in MATLAB when the mex fails; the
+  EBSD and grain2d copies of `calcPolygons` are gone. The fallback took the first loop
+  as the outer one instead of the one of largest area, and `EulerCycles` returned a tour
+  through a repeated vertex as one cycle. `EulerCyclesC.c` sizes its buffers from
+  `I_FG`; the a64 binary is rebuilt, the w64 and mac binaries predate that fix
+- The Voronoi cells of the grid decomposition come from `latticeVoronoi`, a box around
+  every site clipped by the sites on the lattice slots around it, instead of the
+  Fortune sweep of `jcvoronoi2`: the same faces, the outer boundary exactly on the
+  lattice, 2x faster with the mex (a64 only, the MATLAB fallback elsewhere). Distances
+  are counted in lattice steps shrunk by how much closer neighbouring sites actually
+  are, so a distorted lattice does not lose a face: against the exact Voronoi, random
+  jitter of 10-30% and trapezoids of +-20-40% lost 1-105 faces before
+- `'delaunay'` only decides which cells the alpha complex fills (`alphaComplexMask`);
+  all that follows is the grid decomposition, so `'straighten'` and the pinch join now
+  work there and its outer boundary sits on the lattice. Same grains with
+  `'straighten',false`; straightening moves 0.4-1.1% of the pixels of peridotite, all
+  of them notIndexed, to another grain
+- `calcGrains(mtexdata('titanium'),'minPixel',5)` failed in `geoDist`: a front of a
+  single cell indexed a column vector with a row (23 of 144 runs over small, twins and
+  titanium, alpha 0.5-8.1)
+- A map of one row or one column failed: the least-squares lattice of `latticeModel`
+  was singular across the row, so the band and dummy sites fell onto it. The basis of
+  `ebsd.lattice` decides that direction
+- Speed, steel 1C_1 (2.5 million pixels) on R2024b: `calcGrains` at 10 degree 52.7 ->
+  30.2 s, with minPixel 5 57.2 -> 41.6 s. `geoDist` visits only the cells next to its
+  front; the lattice is
+  computed once per call; `alphaComplexMask` rasterises only the cells without a
+  measurement ('delaunay' 2.7x faster)
+- The closing with alpha filled every notIndexed region narrower than 2*alpha whatever
+  it was. The parts it leaves open are now classified (`kindOfParts` in
+  `spatialDecompositionGrid`): Feret^2 / area >= 5 with at least half of the boundary
+  cells against grains is a crack (peridotite: the crack pieces have 30-34% of their
+  boundary against notIndexed cells, the strip of plucked rim at the bottom right edge
+  63%, so it is a void), contact with the raster outside the scan hull a void, a rim
+  held to 85% by pixels the criterion connects a pore, the rest pockets, in that
+  priority; what lies between two crack parts is a crack, since the closing cuts a crack
+  where it narrows - the parts and the connected pieces of filled cells form a graph with
+  contacts as edges, and pruning the leaves that are no crack part leaves the nodes
+  between crack parts, so a pocket hanging off the crack by a thread of notIndexed cells
+  stays a pocket (peridotite: the widening on the crack's path, 329 px, is crack; the
+  pocket beside the crack joined to it around a 32 px enstatite grain is not). Each kind
+  closes with a radius of its own,
+  `'alphaPore'` (default inf), `'alphaPocket'` (default alpha) and `'alphaCrack'`
+  (default 0), by `closedAt` with the kind's disk on the kind's cells, or by the
+  circumradius on the `'delaunay'` path. The kind's closing replaces the base closing on
+  the kind's cells, so a radius below alpha reopens what alpha filled: with the default
+  the necks of a crack narrower than 2*alpha stay open and the crack is whole, where the
+  base closing joined the grains across them (peridotite: the narrow upper stretch of
+  the crack). `classifyNotIndexed` returns the kind per pixel and the parts table through
+  `'kindsOnly'`; `'kinds'` replaces the kind of a part by the mode over its pixels.
+  peridotite at 10 degree, minPixel 5: 575 -> 569 grains, 41 -> 35 notIndexed; the
+  classification costs 0.02-0.06 s on peridotite, forsterite and 1C_1. ADR 0010
+- `latticeVoronoi` takes alpha as the bound on how far a cell reaches, which the closing
+  guarantees and a kind's radius does not: with `'alphaCrack',15` on peridotite the cells
+  of the wall sites stopped short of the crack's midline, 14 grains had boundary loops that
+  did not close and 8 polygons covered less than 90% of their pixels. The reach is now
+  measured as the widest filled region after the closing, in lattice steps, and the larger
+  of it and alpha is passed on. The retry of `latticeVoronoi` for open cells did not
+  catch those cells, which is still open
+- `calcGrains` checks that every grain's boundary closes, one `unique` over the segment
+  list keyed by vertex and grain (0.17 s on the 829k segments of 1C_1), and errors with
+  the first grain whose vertex is met by an odd number of segments. `check_calcGrainsCases`
+  bridges a 25 pixel crack on a 150 x 60 map with `'alphaCrack',inf` and checks that every
+  pixel lies in the polygon of its grain and that the polygons tile the crack away from
+  the map edge; both fail without the reach fix
+- Where a fill meets the map edge, the dummy sites outside the map reach into it and the
+  exterior takes a V-shaped notch (synthetic 25 pixel crack: 103 pixels per end). Small
+  for the fills alpha makes, visible at the mouth of a crack bridged with a large radius;
+  open
+- `closedAt` on a corridor of a single cell indexed a row and failed (latent; hit by
+  `'alphaPocket',6` on peridotite)
+- `inConvexHull` threw on a single-precision lattice (`accumarray` with a single column
+  and a double fill) and its try made the whole raster count as scan, so the material
+  rule outside the hull was off on such maps and `kindOfParts` indexed off the raster.
+  The lattice indices and the stencil are cast to double once
+- A kind's closing that cuts a notIndexed part apart leaves pieces of another kind:
+  on a 1417x1674 h5oina map `'minPixel',60,'alphaCrack',15,'alphaPore',inf` left two
+  holes inside one forsterite grain as notIndexed grains, cut off from a border region by
+  the crack closing. The parts the closings of their kinds leave open are classified
+  again until no cell changes, and what a kind's closing has filled stays filled and
+  keeps its kind, so a pore filled whole whose cells then lie between two crack parts is
+  not taken for crack and opened again. With `'kindsOnly'` a pixel has the kind of the
+  last part it was open in, and the parts table adds each part whose kind is new. The
+  two holes are pores and filled (49 grains, none notIndexed); the decomposition is the
+  same on forsterite, peridotite, titanium and ferrite (hex)
+- Speed and memory at large radii, on the forsterite of that h5oina map with 220k noise
+  grains (R2024b). `binaryDilate` dilates a disk in eight passes over the row distance to
+  the nearest cell and other offsets by runs of consecutive columns over a doubling table;
+  an opening next to the outside floods only the holes it joins; `closedAt` closes the
+  box around a kind's cells, widened by twice the disk, where its offsets times cells
+  asked for 119.8 GB at a mouth radius of 120 px; the reach of the cells is the step
+  distance of `geoDist`, which moves Voronoi vertices by at most 2e-10; `hasDir` is
+  tested on the band cells alone; connected components join the runs of a column;
+  `kindOfParts` takes border, Feret diameter, gap and rim of a part from its cells next
+  to a cell that is not open, and pairs rim pieces only off the border, where the 48927
+  pieces around a border void asked for 2.4e9 pairs and over 20 GB (now 2.7 GB at
+  alpha 3.1). `calcGrains` at alpha 30 121 -> 33 s; with minPixel 5 at alpha 30 69 ->
+  29 s and at alpha 120 164 -> 32 s; `'minPixel',20,'alphaCrack',20,'alphaPore',50`
+  105 -> 28 s; `'minPixel',60,'alphaCrack',15,'alphaPore',inf` 25-28 -> 16-18 s.
+  `splitPinches` finds the four segments of every pinch once and appends the
+  joins after the loop: 2778 pinches at alpha 3.1 68 -> 0.28 s, 1C_1 without a pinch
+  0.4 s. Same grains and kinds on forsterite, peridotite, twins, copper, titanium and
+  ferrite (hex)
+- In deformed material a threshold low enough for the subgrain walls draws inner
+  boundaries that stop inside a grain, and the grain stays whole. `'closeInnerBoundary'`
+  (`private/closeInnerBoundary.m`) continues every such end along the cell edges to the
+  next boundary by the cheapest path. An edge costs less the more its misorientation
+  exceeds the mean of the edges opposite it in its two cells, relative to the smallest
+  misorientation of an inner boundary, falling with the square of that, and up to three
+  times more against the direction of the last six edges of the boundary, so a closing
+  follows a line of raised misorientation and continues the boundary's course. The
+  search of an end is bounded by its cheapest target so far (1.64 -> 0.27 million states
+  on the EMSphinx austenite). The parts a closing cuts apart become grains where inner
+  boundary and closing edges, counted by the same measure, make up at least the given
+  share of the boundary between them, default 0.4. The closing runs once after the
+  minPixel loop, and a part below minPixel stays with its neighbour. Where two inner
+  boundaries run parallel one pixel apart, an end whose closing would cut off less than
+  minPixel cells takes it for its own boundary and searches again. 24 synthetic subgrain
+  maps of 256 x 256 at 1.5 degree, minPixel 10, panoptic quality against the true cells:
+  0.816 (smooth) and 0.828 (terraced bending), 0.513 and 0.479 without closing; EMSphinx
+  austenite at 1.5 degree, minPixel 10: 2742 grains in 8.0 s, 916 in 3.2 s without
+- `gbcVariational`, `calcGrains(ebsd,'variational',delta)`, finds the grains as the
+  minimiser of boundary length plus min((s/delta)^2,1/share) over the uncut pixel
+  pairs, s the orientation jump of a pair, `'share'` within (0.5,1], default 0.6. The
+  jumps are taken in specimen coordinates, so a pixel's stored symmetric equivalent does
+  not matter; every pair first loses the slope the parallel pairs on the adjacent grid
+  lines predict, so a bent grain is not cut into terraces; consecutive jumps along a grid
+  line that turn the same way and hold 0.9 of their sum count once, on the middle pair,
+  so a boundary smeared over two or three pixels is one boundary; a pair on a ridge of
+  the misorientation counts with twice its excess. After the minimisation (merging,
+  minimal cuts, moves of parts between neighbouring grains, each lowering E) a strong
+  boundary that ends within a grain is traced along the ridge to the next boundary where
+  that lowers E. Square and hexagonal grids; the criterion handles minPixel itself, a
+  smaller region joins the neighbour with the least mean jump across their contact.
+  19 benchmark maps, pixel PQ at the best angle: 0.8715 against 0.809 for `'angle'` with
+  `'closeInnerBoundary'`, 0.915/0.965/0.960 on the maps with boundaries smeared over a
+  mixed pixel band, the subgrain maps S1 and S2 up to 0.10 behind; EMSphinx region
+  [40 30 80 60] at 1.5 degree, minPixel 10: 79 grains. `check_calcGrainsCases` checks
+  three stripes whose steps are smeared below delta on both grids
+- `gbcFMC` clustered the whole phase whatever pairs it was handed, so the rim test of the
+  notIndexed kinds ran it on all pixels four times per `calcGrains`, each with a verbose
+  report. The hierarchy spans the pixels the pairs reach, the rim test runs it quietly:
+  `calcGrains(ebsd,'fmc',1.5,'minPixel',10)` on the EMSphinx austenite, 1895 grains in
+  46 s instead of 127 s, the doc zoom 55 and 107 grains at 0.5 and 1.5 as before
+- `calcGrains` errors with `'calcGrains:noIndexed'` when no indexed pixel is left to
+  segment, e.g. when every grain was below minPixel
+- Three `'incompatible sizes'` or index errors on a single cell, all MATLAB scalar
+  indexing giving a row or a 0x0 empty: `absorbInteriorPixels` with one pixel left
+  without a grain, `spatialDecompositionGrid` with a single corridor cell closed at a
+  smaller radius (`'mcl'` on T1_noisy_noise15), `closeInnerBoundary` with a grain of a
+  single closed or inner-boundary face (T1_noisy_base at 0.5 degree)
+- `calcGrains` gave different grains for different numbers of threads: the least squares
+  lattice fit of `latticeModel` differs in its last digits with `maxNumCompThreads`, the
+  Voronoi vertices took that over and `'closeInnerBoundary'` decided between paths of equal
+  cost by it (twins at 0.5 degree: 3107 to 3111 grains on 1 to 16 threads). The fit is
+  rounded to 1e-7 pixel
+- Distorted maps: `assignGridIndex` put the drift of a zigzag hex scan into the wrong
+  lattice coordinate (titanium stretched by 5 %: 49 pairs of pixels on one slot, 164 open
+  cells), so `calcGrains` stopped with "the boundary of grain N does not close";
+  `jcvx_welder_add` welds a point to the oldest vertex within epsilon, where a newer
+  vertex could split the corner of the cells around it (forsterite stretched by 1 %: 10
+  open cells, now 0; `latticeVoronoi_mex.mexa64` rebuilt, undistorted maps bit-identical);
+  `absorbInteriorPixels` counts the raster cells of a segment from a pixel beside it rather
+  than from the lattice basis, which on twins stretched by 2 % lay up to 3 cells off and
+  raised "Replication factors must be nonnegative integer-valued"
+- `'closeInnerBoundary'` searches the face opposite a free face among cells of the same
+  face count: on maps of 3.1 and 4.5 million pixels, one thread, 78.2 -> 72.1 s and
+  116.8 -> 109.5 s, peak memory 7.8 -> 5.6 GB and 10.9 -> 7.4 GB, same grains
+- `classifyNotIndexed` with minPixel culls the grains below it first, as `calcGrains`
+  does, so the kinds are those of the map `calcGrains` decomposes (forsterite at 10
+  degree, minPixel 5: a white bar reported as a pore that `calcGrains` left open is a
+  pocket)
+- `calcParent2Child` fits the orientation relationship to the best half of the child to
+  child misorientations, `'quantile'` 0.5. At 0.9 the trimmed set holds pairs no
+  relationship explains wherever fewer than 90 % fit - 48 to 58 % lie within 3 degree on
+  four measured pairs of a hot and a transformed map - and they move the minimum of the
+  objective: 1.6 degree off the relationship of the true parents on Collins et al.'s
+  SA-540, 2.9 degree on Taylor et al.'s continuous cooling bainite, and 25 degree on their
+  AerMet 100, into a basin whose variants spread evenly over the misorientation space. At
+  0.5 the fits lie 0.15 to 0.37 degree from the measured relationships and move by tenths
+  of a degree between 0.4 and 0.7; martensite moves by 0.6 degree, and on alphaBetaTitanium
+  the fit lies 0.33 degree from the relationship of the retained beta.
+  `docs/adr/0005-parent-to-child-fit.md`, Choosing the quantile
+- the global scan of `calcParent2Child` keeps grid candidates next to the starting
+  relationship and refines the best two candidates on all the data before choosing, so it
+  finds basins closer than its 4 degree grid: on `mtexdata martensite` at 0.5 a misfit of
+  1.31 instead of 1.59 degree, 3.8 degree from Kurdjumov-Sachs, and on Taylor et al.'s
+  bainite 0.15 instead of 0.87 degree from the measured relationship. The global fit
+  takes 1.4 to 1.7 times as long
+- `calcParent2Child` turns every misorientation to its equivalent nearest the identity and
+  compares it, in the global scan as well, only with the conjugates of the forms of the
+  variants near the identity, about 1000 of 13248 copies for cubic phases. The nearest
+  copy gives the vote for the relationship, and a local fit returns its misfit instead of
+  the function calling itself. On 33016 pairs of `mtexdata martensite` 2.4 instead of
+  10.9 s (2 threads) with the same relationship, on 104628 of alphaBetaTitanium 1.6
+  instead of 4.1 s, 0.07 degree away at a misfit of 0.574 instead of 0.579 degree
+
+### Parent Grain Reconstruction
+
+- `calcParentFromNeighborEnergy` transforms the child grains of a `parentGrainReconstructor` in
+  one call. Every child grain takes one of its variants as parent orientation P_i such
+  that E = sum l_ij (1 - exp(-w(P_i,P_j)^2 / sigma^2)) over the common boundaries is
+  small, l_ij the boundary length, w the misorientation angle of the two parent
+  orientations and sigma the option `tolerance` (5 degree). E is minimised by mean field
+  annealing in which the neighbours of a grain support the candidates they agree with, the
+  option `depth` adds chains of further grains. No host orientation and no families enter, so
+  the parent may turn slowly within a parent grain. The grains take the parent field, the mean parent
+  orientation along their agreeing boundaries, or with the flag `variant` P_i itself;
+  with the option `twin` a boundary between a parent orientation and its twin agrees by a
+  quarter along the trace of the twin plane, where the normal of the plane is the mean of
+  what the two candidates give, so the result does not depend on the order of the grains.
+  `job.grains.prop.agreement` is the share of the boundary of a grain that agrees with
+  its parent orientation. On `mtexdata martensite` (7173 child grains at 3 degree, OR
+  fitted from Kurdjumov-Sachs, 4 threads) it takes 1.9 s and `calcGrains` at 5 degree on
+  `calcParentEBSD` gives 197 parent grains without a merge, 208 with the flag `variant`,
+  and 208 in 4.0 s with `'twin',CSL(3,csParent)`. Doc page MaParentGrainReconstruction
+- `calcParentFromRegionEnergy` partitions the child grains into families, connected
+  regions with one host orientation each, by minimising E1 = sum_i a_i f_k(d_i) + lambda L,
+  a_i the area of child grain i, d_i its misfit to the nearest of the host and its twins,
+  f_k(d) = min((max(d - 2 degree k,0) / (2 degree k))^2, cap) with `cap` 6.25, so the
+  misfit is capped at 7 degree for k = 1, L the length of the boundary between families
+  in steps of the map on `job.grains` as given, and lambda the option `boundaryCost`
+  (default 8). The families come from a greedy cover of the child grains whose
+  proposals each expand by a minimum cut over their flood, followed by rounds of host
+  re-proposal, splits and expansions. The scale k is the area weighted median misfit,
+  over 1.6 degree, of the child grains of the parents holding three packets or more
+  (three variants where the OR has no packets); the energy is minimised again at the
+  measured k until k moves by less than 0.03, at most four times, and k stays at 1 or
+  above. With the option `twin`, any misorientation of the parent, every child grain then
+  takes the host or a twin of its family by minimising E2, in which a host-twin boundary
+  along the trace of a twin plane inclined by 25 degree or more to the section costs
+  `traceWeight` lambda (default 1/32). Every child grain is transformed to its member of
+  the host, with the flag `localHost` to the host as the grains of the family around it
+  see it. Measured parent grains take part with their own orientation as the only
+  candidate (`'retained',false` leaves them out): on a map with about half retained fcc
+  the bcc grains whose parent agrees within 5 degree with the retained neighbour they are
+  in the OR with cover 87.6 % of their area instead of 27.5 %. The result is in
+  `job.familyId`, `job.familyHost`, `job.familyScale`, `job.familyTwin`,
+  `job.grains.twinId` and the hidden `job.familyModel`. Doc page MaParentGrainRegion
+- `calcParentFromRegionEnergy` and `calcParentFromNeighborEnergy` set misindexed parent
+  grains to notIndexed: measured parent grains without a neighbouring parent grain that no
+  neighbouring child grain fits within 5 degree under the OR, directly or as a twin. They
+  are notIndexed in `job.grains` and in the parent map of `calcParentEBSD`; `job.revert`
+  restores them
+- `calcParentEBSD` gives a notIndexed pixel without a grain that lies inside a merged grain
+  the id, the phase and the mean orientation of this grain, and no fit, as it does for the
+  notIndexed pixels inside a child grain. On `mtexdata martensite` these are 58875 pixels on
+  former boundaries between child grains; 11110 stay blank on the outlines of the parent
+  grains. Without a merge the parent map is unchanged
+- `mergeSimilar` takes the options `minPixel` and `alpha`: child grains that end up in a
+  merged grain of fewer than `minPixel` pixels are removed from the job, their pixels become
+  notIndexed, and the neighbouring grains grow over them by up to `alpha` pixels from each
+  side before they are merged, so a parent grain cut in two by a scratch becomes one grain.
+  Without `minPixel` the merge is unchanged. Doc page MaParentGrainReconstruction
+- `calcTwinPixels`, after either energy with the option `twin`, refines the choice between
+  a parent orientation and its twins pixel by pixel (`private/minimizePixels.m`). After
+  `calcParentFromNeighborEnergy` the grains whose parent orientations agree or are twins
+  of one host form a region; from its largest grain outwards every grain takes its member,
+  the host or one of its twins, and its own host, its parent orientation turned back from
+  its member, so the host follows the parent where it turns within a region. Every pixel
+  then takes a member of the host of its grain by its own misfit, which costs nothing up
+  to 2 degree times the option `scale` (default 1), and a boundary between host and twin
+  is cheap along the trace of the twin plane, through child grains too. `minimizePixels`
+  takes the members and the hosts by child grain. A child grain whose pixels take
+  different members is cut along them: the pieces replace it in `job.grains`,
+  `job.grainsPrior` and `job.ebsdPrior` with new ids, each with one parent orientation, so
+  `calcVariants`, `mergeSimilar` and `calcParentEBSD` agree, and `job.familyId`,
+  `job.familyHost` and `job.grains.twinId` hold the families. `job.revert` does not join
+  the pieces. The outlines of all grains are drawn anew, with the option `alpha` of
+  `calcGrains`. Parent grains follow from `calcGrains` on the parent map, from
+  `calcParentGrainsPixel` or from `mergeSimilar`. The step needs EBSD on a square or
+  hexagonal grid and runs before `mergeSimilar`. Share of the scored pixels
+  within 5 degree of the true parent with and without the step: 82.5 and 81.2 % on five
+  measured parent and child pairs, 91.4 and 90.0 % on 21 in situ frames with retained
+  austenite, 0.2 points lower in the mean on ten maps with the austenite hidden; at
+  `scale` 1.5 and 2 the frames gain 1.6 points and the hidden maps lose 0.5 and 0.7, so
+  the step is a call of its own. On `mtexdata martensite` with the child grains of the doc
+  page (15873 grains, no retained austenite, 4 threads) it adds 9 s to 13 s and moves 2.4
+  % of the pixels between host and twin. A boundary between two grains of a region whose
+  hosts differ by more than the tolerance costs nothing: a region may hold two parents of
+  nearly the same orientation, and their boundary to a third is not a twin boundary
+- `calcEnergyReliability`, after `calcParentFromRegionEnergy` and before `calcTwinPixels`,
+  which clears `job.familyModel`, gives every child grain in `job.grainsPrior` the
+  probability `familyProbability` that its parent orientation is right up to a twin of
+  its family, from a logistic model of three margins of E1 and E2 (`moveMargin`,
+  `boundaryMargin`, `domainMargin`, also stored) fitted on simulated maps, and flags
+  possible twins put on the host. On `mtexdata martensite` it agrees with the research
+  implementation to 2.9e-12 on the same regions and takes 3.3 s
+- `calcParentGrainsPixel` returns the parent grains after `calcTwinPixels`: every pixel
+  takes the orientation of its member, so `calcGrains` cuts exactly where the member
+  changes; pixels fitting the OR worse than `maxFit` (3.5 degree) or without orientation
+  are notIndexed and filled and straightened through (angle 1 degree, minPixel 10, alpha
+  12, every other option passed on). `grains.familyId` and `grains.twinId` come from the
+  majority of their pixels; `calcParentEBSD` writes `familyId` and `twinId` per pixel
+- `mergeSimilar` without a threshold merges, after an energy, the neighbouring grains of
+  one family and one member of its host into the host and twin domains, by
+  `job.familyId` and `job.grains.twinId`; with a threshold, or without families, it merges
+  by misorientation. A merged grain takes the family and twin id of its largest grain, in
+  `mergeInclusions` of the host, and `revert` clears the family fields
+- `calcGBVotes` with `'reconsiderAll'` re-decided every grain at once and fell into a
+  two-cycle of about 160 grains on `mtexdata martensite`. Grains change in rounds of
+  non-neighbouring grains, each to the variant that agrees with the current parent
+  orientations of its neighbours along the longest boundary, until no grain gains, which
+  lowers E = sum l_ij (1 - p_ij) by the accepted gains every round. martensite: E 15099 ->
+  13032 in 9 rounds instead of an alternation at 13503/13566, 296 parent grains after
+  `mergeSimilar` instead of 311, 0.8 instead of 1.3 s
+- `calcParent2Child` on a job with transformed child grains refits the OR to the
+  misorientations between the certain child grains, those that fit no neighbouring parent
+  grain about as well as a twin, and the mean parent orientation of their parent grain,
+  in turn with these means; with fewer than `minCertain` (100) `job.p2c` stays. It shows
+  a progress counter during the global scan and prints no header lines
+- `calcVariantId` compares in blocks of 2000 child orientations instead of one matrix of
+  576 columns per pixel (14 GB for 3 million pixels); with `calcParentGrainsPixel` on two
+  maps of 3.1 and 4.5 million pixels the peak memory falls from 24.4 to 6.8 GB and from
+  35.1 to 8.4 GB
+- The close candidates of neighbouring child grains come from `closeCandidatesC`, the
+  largest |dot| of the fits from `pageMaxC`, and an expansion move of the pixel step from
+  `expansionMoveC` (Boykov-Kolmogorov, per family), each with a MATLAB fallback that gives
+  the same bits up to ties between cuts of equal cost. With one
+  thread the neighbour energy is 6 to 8 times faster, the region energy up to 2 times,
+  `minimizePixels` 4 to 5 times
+
+### Grain Boundaries
+
+- `smoothBoundary` simplified, refined and then averaged, so a straight boundary moved
+  half a pixel into a grain (mtexdata small) and its directions kept the grid. It now
+  runs `iter` Taubin pairs (default 20) with every vertex of a pixel edge held in the
+  cell of the pixel centres around it, shrunk by d/20, then a Douglas-Peucker at d/10
+  that keeps a vertex whose removal would bring a pixel centre closer than d/20 or onto
+  the other side (de Berg, van Kreveld, Schirra 1995). Chosen on the 86 instances of the
+  grain benchmark T1: position error 0.145 d, direction error 9.2 degree, 1.36 percent of
+  pixels on the wrong side, against 0.190 d, 10.7 degree and 1.77 percent before. The
+  refine step and `'moveTriplePoints'` are gone; loose ends stay fixed. `grainBoundary`
+  records the `pixelDist` the constraint needs; grains without it hold their junctions
+  only. The simplification runs on all chains at once: 4-6x faster, on 1C_1
+  `smoothBoundary(grains,5)` 18.2 -> 4.8 s
+- The outer boundary is smoothed too; its junctions and the vertices on its convex hull,
+  on a hexagonal grid only the corners of the hull, stay fixed unless `'moveOuterBoundary'`
+  is given
+- A Taubin pair scales the shape of a loop of n vertices, the Laplacian mode
+  k = 1-cos(2*pi/n), by (1-lambda*k)(1-mu*k), below one until n = 14, so 20 pairs took
+  a single-pixel grain to a tenth of its area, forsterite's median grain lost 39 percent
+  and one grain collapsed. `smoothBoundary` gives every grain its measured area back
+  after the filter: five steps along the gradient of its shoelace area by what the
+  linearised area asks for, each at most a quarter pixel and followed by the cell
+  projection - a coupled least-squares step blows up in clusters of single-pixel grains,
+  the per-grain step does not. `simplifyBoundary` keeps every vertex of a grain of fewer
+  than 14, since at d/10 it cut three pixels joined at corners from 12 vertices to 4.
+  On twins and forsterite every grain ends within 7 percent of its measured area and
+  the median within 0.5; the two twin pixels of mtexdata twins joined at a corner smooth
+  to a lens of two pixels, three such pixels to a thick C
+- `grainBoundary/refine` resampled each chain at equal arc length and cut the corners
+  `simplify` had kept (twins, Mg-Mg boundary 848.25 -> 822.99). Each segment is split
+  into round(L/delta) equal pieces, which keeps vertices, length and areas (#2641); a
+  single segment too short to split no longer fails
+- `merge` left `grainId(:,1)` on the right of chains it joined: `order` reversed F of
+  the minority without swapping the grains. `merge` sorts the boundary columns as the
+  constructor does before ordering (#2651)
+- `grainBoundary/order` took the sense of a chain from the side test of its first
+  segment. A straightened segment of a third of a pixel can have both its pixels on one
+  side, and as the first segment it reversed the whole chain (forsterite: 96 segments in
+  18 chains). The sense is the side test summed over all segments of the chain, weighted
+  by length, on the vertices before straightening, where every segment lies on the
+  bisector of its two pixels: `straightenInFill` returns them, `calcGrains` keeps them in
+  step through `calcBoundary` and `removeQuadruplePoints`, as pymtex does. small, twins,
+  forsterite and peridotite at alpha 10 have no reversed inner segment
+- Every boundary filter gets the `project` argument of the interface;
+  `grain3d/smoothBoundary` passes the identity, and the `nargin` guards in the laplace,
+  curvature and huber filters are gone
+- `dynProp/cat` failed on a list of empty objects only, such as the inner boundaries of
+  grains without any
+- `selectByGrainId` returned `pairId` and `ind` in the segment order before `flip`
+  restored the walk order, so a grain-pair label or a per-segment weight landed on
+  another segment (a Ti twin map: 538 of 5241 segments with an unsupported twin label).
+  `flip` returns the permutation of `order` as a second output, and both are permuted
+  with it; `ind` is now the indices of the selected segments in the returned order, not
+  a logical mask. `check_boundaryChains` section 15 (#2654)
+
+### EBSD Maps
+
+- `fill` and `smooth` treat a pixel missing from the variable as a notIndexed one: every
+  pixel without orientation and every empty lattice site inside the convex hull of the
+  indexed pixels is filled, from the nearest measured pixel of its grain when grains or a
+  `grainId` are given. A pixel a boundary passes through, and the pixels of notIndexed
+  grains, stay notIndexed. `fill(ebsd,mask)` and `smooth(...,'fill',mask)` restrict the
+  filling; `'extrapolate'` and `fill(...,'gridify')` are gone (`fill(ebsd).gridify`)
+- The nearest measured pixel of `fill` and `findByLocation` comes from `knnsearch`, or
+  from `scatteredInterpolant` without the Statistics and Machine Learning Toolbox
+  (`private/nearestId`)
+- `l1TVFilter` smooths all grains of a map at once by block conjugate gradients with
+  safeguarded Anderson extrapolation, the history kept in a ring of four columns:
+  ferrite 16.8 -> 4.1 s, forsterite 34.4 -> 19.5 s
+- `l1TVFilter` reports the share of converged grains as progress. A pixel without
+  orientation that is not filled can be cut off by the threshold into a block without
+  data, where the incomplete Cholesky of the reweighted system failed; the
+  preconditioner is shifted by 1e-9 of its largest diagonal entry, the conjugate
+  gradient still solves the unshifted system
+- `findByLocation` returns one index per coordinate, 0 outside the map, through
+  `pos2ind` on gridded maps; `EBSDhex/pos2ind` returned wrong cells on offset -1 grids
+- `ebsd('id',gB.ebsdId)` and `ebsd(I)` with a matrix I return a plain `EBSD` on a
+  gridded map, as a logical or a vector index already did. `EBSD/subSet` keeps the
+  `EBSDsquare`/`EBSD3square` class only when every subscript varies along its own
+  dimension, `ebsd(rows,cols)` or `ebsd(rows,cols,slices)` with any stride;
+  `.orientations` of an id selection keeps the shape of the id matrix
+- `fillByGrainId` failed reading `unitCell` as a matrix; it is a `vector3d`
+- `EBSD3/plot` and `grain3d/plot` accept `'ipfx'`, `'ipfy'` and `'ipfz'`, each phase in
+  its own key, and `EBSD3/plot` honours `'ipfDirection'`
+- `EBSD3square/spatialProfile` failed to parse (unmatched brackets)
+- `scaleBar` measured the map along data x and y and placed itself in a z plane, so a map
+  seen along x - the slice of a 3d EBSD map with normal X - had zero width and every axes
+  listener threw "Specified value (0 m) is too small", with `'micronbar','off'` too. The
+  bar is laid out in screen coordinates - east, north and towards the viewer, read from
+  the camera - and rotated back to data coordinates; the label and the frame pictogram are
+  sized in pixels. A section seen face on, whatever its normal, draws the bar in its own
+  plane. The bar remembers the map normal of the plotting convention it was created with
+  and hides itself while the camera is off it. Next to the frame indicator the bar is the
+  largest round length no wider than it, at most 10% of the map
 
 ### Spherical and Orientation Functions
 
@@ -47,7 +539,8 @@ port).
   applied an improper element to the orientations; it turns an improper image into a
   rotation (-s followed by a half turn about an axis normal to s*h), so that an arc
   keeps its length, and counts (h,r) and (-h,-r) as one fibre: 48 for (124)||z in
-  m-3m, 192 with specimen symmetry mmm
+  m-3m, 192 with specimen symmetry mmm. The inversion flags of a derived Laue or proper
+  group are logical, as this needs for `cs.Laue`
 - `fibre/angle` of a list of orientations with crystal and specimen symmetry returned
   one angle for all, the least over every symmetric copy of every orientation: the
   minimum ran over the flattened list. It runs over the copies of each orientation
@@ -69,9 +562,10 @@ port).
   a unit quaternion entered the odd basis, and it is fixed only relative to a center.
   An odd degree switches to centered coordinates on both classes now
 - a range search whose neighbourhood sizes differ by more than a factor two crashed
-  in `solve_lsq_book_varsize` ("left and right sides have a different number of
-  elements") whenever a size group held one neighbourhood, since `repelem` of a
-  scalar returns a row
+  ("left and right sides have a different number of elements") whenever a size group
+  held one neighbourhood, since `repelem` of a scalar returns a row.
+  `solve_lsq_book_varsize` is gone, every neighbourhood goes through
+  `solve_lsq_book_constsize`
 - an antipodal `S2FunMLS` searched its nodes, not their antipodes: `vector3d/find`
   doubled the points to [v;-v] but kept the KD tree of v. For nodes on the upper
   hemisphere a center on the lower one got neighbours 0.77 to 0.90 rad away instead of
@@ -87,6 +581,12 @@ port).
   positionally like the other `SO3Fun` constructors, `'cs'` and `'ss'` alias
   `'SRight'` and `'SLeft'`, and they are applied to the nodes before the Voronoi
   volumes and the duplicate check
+- `S2FunMLS` of crystal directions failed ("Arrays have incompatible sizes"), and
+  without the smooth support radius it merged symmetrically equivalent nodes and
+  averaged their values: 281 of 812 nodes left, error 5.0 for `v.z`. The nodes are
+  stored as `vector3d` in the crystal frame now. `vector3d/find` searches without
+  symmetry and measured with it; its distances of `Miller` are the plain ones now, and
+  k > 1 with two outputs works
 - `max` of two `SO3FunMLS` on the same nodes failed with an unassigned output
 - an antipodal `SO3FunMLS`, i.e. a misorientation function with grain exchange
   symmetry, gave wrong values for every symmetry, relative errors 0.11, 0.17 and 0.049
@@ -95,23 +595,215 @@ port).
   inversion, and the fold of the specimen symmetry left the flag on unequal symmetries.
   `eval` adds the inverted nodes as nodes of their own now, as `orientation/find`
   already does for its search: 0.012, 1.2e-3 and 1.8e-5
-- `orientation/find` with two symmetries asks for k times the number of symmetric copies
-  as candidates, and held them for all queries at once: an antipodal 432/432
+- `orientation/find` took the k nearest from k times the number of symmetric copies as
+  candidates, and held them for all queries at once: an antipodal 432/432
   `SO3FunMLS` of 1500 nodes at degree 4 exceeded 12 GB and was ended by the
-  out-of-memory killer. The k nearest are found in batches of about 2 GB now, which
-  share one KD tree; that case peaks at 2.4 GB, and the plain 432/432 construction
-  keeps its time. A single query point with a symmetry failed ("logical indices contain
+  out-of-memory killer. Two copies of one point are at least one rotation of the group
+  apart, so it asks for k candidates now and doubles them for the queries with fewer than
+  k distinct ones, in batches of about 2 GB that share one KD tree. That case takes 9 s
+  and peaks at 2.3 GB, the plain 432/432 construction 3.7 s instead of 200 s, one with
+  symmetry 432 and 3000 nodes 1.2 s instead of 5.8 s; indices and distances are the
+  same. A single query point with a symmetry failed ("logical indices contain
   a true value outside of the array bounds") and works now
 - MLS evaluation builds its local systems only from the KNN candidates that carry a
-  positive weight at some center of a batch. With the smooth support radius about a
-  third of the fetched candidates lie outside every support. Default options, 50000
-  points on S2: 2.99 to 2.55 s, 10000 on SO(3): 2.43 to 2.03 s, values equal to 2e-14.
-  The batches hold about 2 GB
+  positive weight. With the smooth support radius about a third of the fetched candidates
+  lie outside every support. Default options, 50000 points on S2: 2.99 to 2.55 s, 10000
+  on SO(3): 2.43 to 2.03 s, values equal to 2e-14
+- MLS evaluation solves its local systems in blocks of about 32 MB that stay in the
+  cache (`private/evalLocal.m`), centers with neighborhoods of similar size together, and
+  the solver computes eigenvalues only where the estimated condition is near the cap. One
+  thread, degree 4: 10000 nodes and 20000 points on S2 1.90 to 0.86 s, 5000 and 5000 on
+  SO(3) 2.01 to 1.09 s. Values equal to 1e-13, and to 5e-10 for nodes within 1e-3 rad of
+  a great circle, where one rounding error in the nodes moves them by 3e-10
+- `vector3d/find` with a radius returned for axes a distance matrix with twice as many
+  columns as points, the second half empty
 - an MLS function of degree 0 with range search returned 0 at a center without a node
   within `delta`. Such a center takes a minimal KNN neighborhood now and the
   `rangeTooFew` warning is issued, as at higher degrees
 - the MLS option `'distance'` is gone. It was stored and never passed to the
   neighbor search, which ranks by angle
+- `fibre.alpha` and `fibre.tau` ran between ends that share no direction:
+  `byMiller([111],[110])` picked a copy of [110] in (111) that (001)[110] does not share,
+  so the geodesic turned about [0 -8 -11] over 102 degrees (alpha), and about [12 5 12]
+  (tau). alpha runs from (001)[1-10] to (111)[1-10] about [1-10] || RD, tau from
+  (001)[110] to (110)[00-1] about [-110] || TD (found by the Python port)
+- `fibre/symmetrise` built its images with plain rotations and dropped both symmetries,
+  so `plotPDF(f.symmetrise,h)` failed with mismatching symmetries and groups with improper
+  elements warned on every call. The images get the symmetries back
+- `fibre.fit(odf)` failed in a NaN filter meant for orientations (#2648)
+- `eval` of an array of `S1FunHarmonic` sized the NFFT plan by `length(fhat)`, the larger
+  of bandwidth and number of functions; it is `size(fhat,1)`
+- `round2Miller` honours `maxHKL` for n2 of misorientations and uvw of orientations,
+  where indices up to 12 were returned; the named orientation relationships are
+  unchanged. `rotation.fit` errors when the vectors come as four arguments instead of
+  two lists, where the second pair was ignored, and its `'kabsch'` method is right for
+  fewer than three vectors
+- `conv` of two `SO3FunRBF` multiplied the centers without averaging over the symmetry
+  the two functions share, lost the outer symmetries if both are specimen symmetries, and
+  dropped negative weights with the small ones (#2585, item 1). For a unimodal ODF of 20
+  degree halfwidth, m-3m with specimen symmetry mmm, `calcMDF` was off by 91 percent of its
+  maximum, `calcMIndex` gave 0.214 for 0.057, and the error of `conv(odf,inv(odf))` was 24
+  times the maximum. They agree with the harmonic route to 3e-7 now. `calcMDF` of an ODF
+  without specimen symmetry was right, and so were functions of more than 100 centers
+  each, which are convolved by their Fourier coefficients
+- `inv` of a uniform `SO3FunRBF` exchanges the symmetries, so `calcMDF` and `calcMIndex`
+  of a uniform ODF run; they stopped with a frame mismatch
+- The halfwidth of an `SO3Kernel` that never falls to half its maximum is 180 degree, as
+  for `S2Kernel`. It was 0, and an `SO3FunRBF` with such a kernel, e.g.
+  `SO3AbelPoissonKernel(0.1)`, evaluated to 0 everywhere (#2585, item 8)
+- `r.^n` used `*` in place of `.*`: it stopped for a list of rotations and gave wrong ones
+  for a square matrix of them. `-1*r` inverts every rotation of the list; a single
+  rotation came back unchanged and a list as the inversion alone
+- `angle` of `S2VectorField` and `S2VectorFieldTri` took the arccos of the inner product,
+  which is the angle for unit vectors only: 0.02 degree for 41.5 in one direction of a
+  harmonic field. It is computed from the vectors, returns an `S2FunHandle` for a harmonic
+  field in place of an `S2FunHarmonic`, and works for `S2VectorFieldHandle`
+- `S2VectorFieldTri`: `times`, and `dot` and `cross` with a field, read undefined
+  variables, `plus` did with a direction or a field that is not triangulated
+- Calls that could only raise an error run again: `dot_outer(...,'all')` for point groups
+  neither proper nor Laue, `perturbe`, `spinTensor` of a misorientation, `bingham_test`
+  with `'chat'`, `transform2PolarRefernceFrame`, `char` of an `SO3FunComposition` and
+  reading its `antipodal` after setting it, `crystalShape.tourmaline`, `expquat` of skew
+  symmetric matrices, `noverk` with one scalar argument
+
+### Interfaces
+
+- `copper29.h5oina` (Zenodo 16902083) loads with orientations 90 degree off the map about
+  the surface normal. The importer does what the header says; the header states a camera
+  (`Detector Orientation Euler` 29.43, 73.71, 79.15) turned by 88.4 degree against the
+  tilt axis, and AZtec computed the Euler angles with it. The {111} traces of 2227 twin
+  pairs fit after a turn by 90.5 +- 0.4 degree. The `cameraAzimuth` formatter of
+  `loadEBSD_h5` takes this angle from the header into `ebsd.opt.cameraAzimuth`, and
+  `MTEX:turnedCamera` warns above 10 degree and names the turn; an explicit
+  `'EulerCorrection'` skips it. All other Oxford files at hand, local and on Zenodo,
+  stay below 5 degree. The turn is not applied by itself, since a specimen tilted about y
+  under a wrong `Tilt Axis` gives the same header
+- Z1 out of the surface for Oxford maps is verified: the traces of coherent twins in fcc
+  metals, magnesium and calcite follow the twin plane for scan rotation pi and 0, and do
+  not with Z1 into the surface (discussion #2636)
+- An Oxford `.h5oina` phase without a valid space group took the space group of another
+  phase or none. Each phase is read on its own, a valid space group first and the stored
+  Laue class otherwise, with one case-insensitive lookup of the field names; both Ti
+  acquisitions import as 6/mmm. `check_ebsdImportH5` covers the cases with one synthetic
+  file of ten phases
+- An HDF5 file with ten or more phases gave its pixels the wrong ones: HDF5 lists the phase
+  groups by name, 1, 10, 2, ..., and `loadEBSD_h5` numbered them in that order. Entries read
+  once per phase are sorted by the number of their group (mtex-toolbox/pymtex#11)
+- EDAX writes the position -1111111 for a pixel it did not measure, and those rows ruined
+  the unit cell estimate: `h5_edax.h5` loaded as a list of 4666 um spacing. `loadEBSD_h5`
+  leaves them out (their number is `ebsd.opt.unplaced`), keeping the file ids so that
+  `exportEBSD_h5` writes into the right rows; the map loads as an `EBSDhex`
+- A `.ctf` with a tilted acquisition surface imported with its Euler angles in CS0 while
+  the map lies in CS1. `private/ctfCorrection.m` undoes the tilt `AcqE2`, `AcqE3` before
+  the 180 degree about y, `exportEBSD_ctf` applies it again. The AZtec map
+  `MEA_ZrB2_60CR_1`, surface (0,-90,0), now agrees with its `.crc` export within 0.005
+  degree (median 38 degree before) and with pymtex; without a tilt the import is bit
+  identical. Of the bundled files `eclogite.ctf`, surface (0,90,0), changes
+- `loadEBSD_ang` reads ASTAR files with setting 4 instead of 2, as pymtex does. The file
+  does not state the setting, the import still says which one it assumed. Of the bundled
+  files `ACOM.ang` changes
+- An HDF5 map carries a frame with a fixed convention; a `plottingConvention` passed to
+  `EBSD.load` goes into that frame
+- Images in an HDF5 file keep their stored type; an 8 bit SEM image takes an eighth of the
+  memory of a double
+- EMSphInx may leave `MaterialName` empty, and the phases became A, B, C. An unnamed phase
+  takes the name of the master pattern it was indexed with:
+  `Fe(alpha-iron)[A2]{20kV}.sht` gives `Fe(alpha-iron)`
+- `compile-mtex` ships `interfaces/hdf5_config`, without which the compiled MTEX imported
+  no HDF5 map
+- The DREAM.3D loaders named every phase `unknown` on the default cell, and a hexagonal or
+  trigonal phase took the default `X||a*`. `interfaces/tools/dream3dCrystalSymmetry.m` now
+  reads `MaterialName` and `LatticeConstants` beside `CrystalStructures` (SmallIN100:
+  `Nickel`, a = 3.52; the Zircaloy slab of zenodo 3785085: `Zirc-alloy4` and `Zr`), puts
+  the a axis of a hexagonal or trigonal cell along x, as DREAM.3D does, and gives phases
+  of one name a letter each through `ensureCSArray`. The alignment is read off DREAM.3D's
+  own IPF colours: on the Zircaloy slab the voxels it colours green, the corner its key
+  labels <2-1-10>, lie 6.6 degrees from <2-1-10> with `X||a` and 28.4 with `X||a*`
+- `grain3d.load` failed on the surface meshes of DREAM3D-NX 7.4 (simplnx 1.7) with
+  "Expected DATASETNAME to be a non-missing string scalar": the triangle geometry names
+  its arrays `Shared Vertex List` and `Shared Faces List` there, not `SharedVertexList`
+  and `SharedTriList`. Both spellings are read; checked on the Small IN100 pipelines
+  01-07 of that release, 788 grains (#2633)
+- `data/EBSD/SmallIN100_MeshStats.dream3d` (176 MB) is no longer tracked, and with it Git
+  LFS is gone from the repository: every clone with git-lfs installed downloaded the file
+  against the 10 GB a month of LFS bandwidth of the organisation, which blocks all LFS
+  downloads once it is used up. `mtexdatafile('SmallIN100')` gives the path and fetches
+  the file on first use from release `v1` of `mtex-toolbox/mtex-data`, where the Python
+  port reads it from. The six documentation pages, the two thumbnail scripts and the
+  three `tests/slow` checks that read the file call it, so they also run from a release
+  zip, which ships without `data/EBSD`
+- Neper cuts its output path at the first dot, so with `neper.filePath` below a folder like
+  `C:\Users\first.last` the grains went to another file and the import failed. Neper runs in
+  `neper.filePath` with plain file names, and that path may hold dots and spaces
+- `data/cif/olivin.cif` is replaced by `data/cif/olivine.cif`
+
+### Plotting and Desktop
+
+- `import_wizard` shows the map and Euler conventions as pictograms, chosen from the
+  eight in a drop-down, and writes the chosen convention into the map's frame and the
+  session; the import script is shown live next to the phase table, with copy, save and
+  edit; a selection resting 0.5 s imports the file and a status band reports it; dark mode
+  follows the MATLAB theme; pole figures name the Euler axes as the pictogram does, with
+  a title, colorbars and Miller defaults per crystal system. Startup redraws less, pole
+  figure densities take at most 100k orientations, and gridded IPF maps recolour in place
+- `refFrameGeometry` draws the frame pictogram of every map and of the import wizard: the
+  axis along the view is named at the crossing the arrows leave from, the other two are
+  arrows with their names beyond the heads
+- The labels of a key sector in `sphericalPlot` and of a `referenceFrame` take the
+  theme's text colour; labels on a white box are black, so a dark theme keeps them
+  readable
+- R2026b's desktop no longer runs on Java, so `usejava('desktop')` reported none and
+  `startup_mtex` skipped the MTEX menu. `desktop('-inuse')` detects both desktops and is
+  false under `-batch`. `MTEXmenu` reads the branch name from `HEAD`, also in a worktree;
+  `extern/getGitInfo.m` is gone
+- `mapPlot` failed on zooming with widened y-limits: `resizeCanvas` tested x instead of y
+- `mtexTitle` shows `||` as a parallel sign; LaTeX made a long dash of it
+- `showOverbars` and `plot_spectra` ask `desktop('-inuse')`, since `usejava('desktop')`
+  warns from R2027a on
+- `plot(grains,'parent',ax)`, `plotHKL` and `plotUVW` on axes outside an MTEX figure
+  failed after drawing with "Unrecognized field name "drawNow"": `newMtexFigure` returns
+  a struct there, which has a `drawNow` without effect now
+- A fibre or tangent vectors added to existing inverse pole figures, and tangent vectors
+  added to a scatter plot, failed at an undefined variable
+
+### Toolboxes
+
+- MTEX runs without the Statistics and Machine Learning, Image Processing, Optimization
+  and Curve Fitting toolboxes; without the first, `vector3d/find`, `EBSD/interp` and with
+  them six core tests failed on `knnsearch`. Nearest neighbour and
+  range searches go through `tools/math_tools/pointSearch.m`: with the Statistics toolbox
+  it calls `knnsearch`/`rangesearch` at no cost (0.063 vs 0.065 s), without it the
+  nearest neighbour in 2d and 3d comes from a Delaunay triangulation and the rest from a
+  blockwise brute force search - 4.0 s instead of 1.4 s for 2e5 queries on 241000 map
+  points, 5.4 s instead of 0.44 s for 1e4 on 1e5 directions. Callers: `vector3d/find`,
+  `quaternion/find`, `orientation/find`, both `calcCluster`, `S2FunMLS`, `EBSD/interp`,
+  both `hexify`
+- Replaced outright, with identical results: `ordfilt2` by `movmax` in both
+  `weightedBurgersVec`, `imdilate` by `movmax` in `SO3FunHarmonic/max('gradDescent')`
+  (2.3 -> 0.03 s on an 80^3 grid), `pca` by `svd` with the sign rule of `pca` in
+  `embedding/plot`, `mat2gray` and `fnval` by `rescale` and `interp1` in `export_crc`,
+  and `pdist2`/`corr` in four tests. `S2FunBingham.fit` falls back to `fminsearch`
+  without `fsolve`, the same `Z` to six digits
+- Still toolbox only, and listed in the README: `calcCluster(...,'method','matlab')`,
+  the `'lsqlin'` option of the RBF approximation and the optimal subsampling of MLS
+  functions (`findOptimalSubset`). `orientation/calcInvTaylor` is removed, nothing used
+  it; `vector3d/find` drops the undocumented `'distance'` option, which nothing passed
+
+### License
+
+- MTEX is licensed under the GNU General Public License, version 3 or any later version.
+  `COPYING.txt` holds the text. Parts of MTEX are under version 3 already, `PatalaColorKey` and
+  `extern/libDirectional`, and `finufft`, which the Python version needs, is under the Apache
+  License 2.0, which goes together with version 3 of the GPL and not with version 2.
+
+## MTEX 7.2 - 10/2026
+
+Most of these are defects the Python port found in MATLAB, checked against the port or
+an exact value through the MATLAB bridge (the audit is `docs/research/matlab-defects-audit.md` of the
+port).
+
+### Spherical and Orientation Functions
+
 - `S2Fun.unimodal` indexed its coefficients by n^2+n+1 where the degree n was meant,
   giving mean 0.1629 and 9.72 at the centre for 1 and 97.85; and it rotated by
   `rotation.map(v,Z)` where `map(Z,v)` is meant, so a bump about (1,0,1) peaked at
@@ -287,22 +979,9 @@ port).
   DREAM3D-NX. Voxel orientations come from `Quats` where there are no `EulerAngles`.
   Checked on eight files of the simplnx `Data_Archive` release; the two files that
   loaded before give identical grains and voxels
-- The DREAM.3D loaders named every phase `unknown` on the default cell, and a hexagonal or
-  trigonal phase took the default `X||a*`. `interfaces/tools/dream3dCrystalSymmetry.m` now
-  reads `MaterialName` and `LatticeConstants` beside `CrystalStructures` (SmallIN100:
-  `Nickel`, a = 3.52; the Zircaloy slab of zenodo 3785085: `Zirc-alloy4` and `Zr`), puts
-  the a axis of a hexagonal or trigonal cell along x, as DREAM.3D does, and gives phases
-  of one name a letter each through `ensureCSArray`. The alignment is read off DREAM.3D's
-  own IPF colours: on the Zircaloy slab the voxels it colours green, the corner its key
-  labels <2-1-10>, lie 6.6 degrees from <2-1-10> with `X||a` and 28.4 with `X||a*`
 - `grain3d.load` on a DREAM.3D file without a surface mesh raised "The file does not
   contain any grain information". It returns `calcGrains(ebsd,'grainId')` of the voxel
   data
-- `grain3d.load` failed on the surface meshes of DREAM3D-NX 7.4 (simplnx 1.7) with
-  "Expected DATASETNAME to be a non-missing string scalar": the triangle geometry names
-  its arrays `Shared Vertex List` and `Shared Faces List` there, not `SharedVertexList`
-  and `SharedTriList`. Both spellings are read; checked on the Small IN100 pipelines
-  01-07 of that release, 788 grains (#2633)
 - `EBSD3(pos,rot,phaseId,CSList,prop)` failed with "Too many input arguments": the
   `EBSD` constructor passes the grid options to `updateUnitCell`, and the override in
   `@EBSD3` took the unit cell only. The override is gone (#2638)

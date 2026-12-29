@@ -29,7 +29,7 @@ ebsd = ebsd(inpolygon(ebsd,[5 2 10 5]*10^3));
   'minPixel',5,'alpha',10);
 
 % ebsdId is used below, so keep each segment tied to its measured pixel pair
-grains = smoothBoundary(grains,4,'noSimplify','noRefine');
+grains = smoothBoundary(grains,'noSimplify');
 
 %% One colour for every boundary
 %
@@ -206,7 +206,7 @@ mtexdata csl silent
 
 % reconstruct and smooth the grains
 [grains,ebsd] = calcGrains(ebsd);
-grains = smoothBoundary(grains,2);
+grains = smoothBoundary(grains);
 gB = grains.boundary('iron','iron');
 
 % plot image quality beneath a translucent orientation map
@@ -215,11 +215,8 @@ plot(ebsd,log(ebsd.prop.iq),'figSize','large');
 mtexColorMap black2white
 setColorRange([.5,5]);
 
-grainKey = ipfColorKey(grains.meanOrientation);
-grainColor = grainKey.orientation2color(grains.meanOrientation);
-
 hold on
-plot(grains,grainColor,'FaceAlpha',0.4);
+plot(grains,'ipfz','FaceAlpha',0.4);
 
 % colour the boundaries by their full misorientation
 ironKey = PatalaColorKey(gB);

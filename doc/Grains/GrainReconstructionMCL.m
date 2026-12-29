@@ -3,7 +3,7 @@
 %%
 % This page builds on the three reconstruction steps introduced in
 % <GrainReconstruction.html Grain Reconstruction> and the weighted criteria
-% from <GrainReconstructionAdvanced.html Advanced Grain Reconstruction>.
+% from <GrainReconstructionAdvanced.html Grain Boundary Criteria>.
 % A pixel graph has one node for each EBSD measurement and an edge between
 % neighbouring spatial cells. The edge weight measures how strongly the
 % criterion connects the two measurements.
@@ -38,7 +38,9 @@
 %
 % We demonstrate the distinction on the deformed austenite in the |EMSphinx|
 % data set. This is the same region used for the threshold and
-% <gbcFMC.gbcFMC.html |gbcFMC|> comparison on the basic reconstruction page.
+% <gbcFMC.gbcFMC.html |gbcFMC|> comparison in
+% <GrainReconstructionDeformed.html Grain Reconstruction in Deformed
+% Microstructures>.
 
 plottingConvention.default('y↓→x');
 mtexdata EMSphinx silent
@@ -47,8 +49,7 @@ ebsd = ebsd('Iron fcc');
 ebsd = ebsd(inpolygon(ebsd,[40 30 80 60]));
 
 grainsHard = calcGrains(ebsd,'angle',10*degree,'minPixel',10);
-fprintf('hard threshold: %d grains\n',length(grainsHard));
-grainsHard = smoothBoundary(grainsHard,5);
+grainsHard = smoothBoundary(grainsHard);
 
 plot(ebsd,'ipfz')
 hold on
@@ -63,8 +64,7 @@ title('Hard threshold')
 
 grainsHardMCL = calcGrains(ebsd,'mcl',[1.2 4],...
   'angle',10*degree,'minPixel',10);
-fprintf('hard threshold + MCL: %d grains\n',length(grainsHardMCL));
-grainsHardMCL = smoothBoundary(grainsHardMCL,5);
+grainsHardMCL = smoothBoundary(grainsHardMCL);
 
 hold on
 plot(grainsHardMCL.boundary,'lineWidth',3,'lineColor','white')
@@ -81,8 +81,7 @@ title('Hard threshold + MCL')
 % option |'soft'| takes the pair |[angle width]|.
 
 grainsSoft = calcGrains(ebsd,'soft',[1 0.5]*degree,'minPixel',10);
-fprintf('soft threshold: %d grains\n',length(grainsSoft));
-grainsSoft = smoothBoundary(grainsSoft,5);
+grainsSoft = smoothBoundary(grainsSoft);
 
 hold on
 plot(grainsSoft.boundary,'lineWidth',1,'lineColor','gray')
@@ -98,8 +97,7 @@ title('Soft threshold without MCL')
 
 grainsSoftMCL = calcGrains(ebsd,'mcl',[1.2 4],...
   'soft',[1 0.5]*degree,'minPixel',10);
-fprintf('soft threshold + MCL: %d grains\n',length(grainsSoftMCL));
-grainsSoftMCL = smoothBoundary(grainsSoftMCL,5);
+grainsSoftMCL = smoothBoundary(grainsSoftMCL);
 
 plot(ebsd,'ipfz')
 hold on
@@ -121,43 +119,50 @@ title('Soft threshold + MCL')
 % how sharply the walk is forced onto its likely paths. A larger value
 % generally breaks the graph into more and smaller clusters.
 
-for p = [1.1 1.4 1.8]
-
-  grains = calcGrains(ebsd,'mcl',[p 4],...
+p = [1.1 1.4 1.8 2.2];
+newMtexFigure('layout',[2,2])
+for k = 1:4
+  if k > 1, nextAxis, end
+  grains = calcGrains(ebsd,'mcl',[p(k) 4],...
     'soft',[1 0.5]*degree,'minPixel',10);
-  fprintf('inflation %.1f: %d grains\n',p,length(grains));
-
+  plot(ebsd,'ipfz','micronbar','off')
+  hold on
+  plot(smoothBoundary(grains).boundary,'lineWidth',2)
+  hold off
+  mtexTitle(['p = ' num2str(p(k))])
 end
 
 %%
-% The count rises from 45 grains at |p = 1.1| to 52 at |p = 1.8|. This is a
-% parameter check, not a target supplied to MCL. Inspect the boundaries as
-% well as the count, because a finer partition is not automatically a more
-% physical one.
+% A larger power splits a few more small grains off, mostly in the lower
+% middle of the map, while the large grains keep their boundaries. Judge
+% the boundaries rather than the number of grains, because a finer
+% partition is not automatically a more physical one.
 %
 % The second parameter limits the number of MCL iterations and defaults to
-% 4. Raising it changes the result very little and costs a great deal. The
-% transition matrix fills in as the walk expands, so on this map eight
-% iterations take about ten times as long as four and return two grains
-% more.
+% 4. At a small inflation power more iterations change little and cost a
+% great deal, because the transition matrix fills in as the walk expands.
+% At p = 1.2, eight iterations take ten times as long as four and return
+% one grain more. At p = 2.2 the walk collapses onto clusters of one or two
+% pixels after five iterations. |'minPixel'| then removes them all, and
+% eight iterations leave almost no pixel of the map in a grain.
 
 %% When to use it
 %
 % MCL is a global clustering step. It does not decide from one pixel pair in
-% isolation, but from how the weighted graph hangs together. This is useful
-% in deformed material, where no single threshold angle separates every
-% physical boundary without also cutting through bent lattices.
+% isolation, but from how the weighted graph hangs together. On maps with
+% known grains, MCL with a soft criterion found them no better than the
+% best threshold, and it takes several times as long. For deformed
+% material, use the threshold with |'closeInnerBoundary'|, the variational
+% reconstruction or fast multiscale clustering, as described in
+% <GrainReconstructionDeformed.html Grain Reconstruction in Deformed
+% Microstructures>.
 %
-% MCL is not the only global approach in MTEX. The criterion
-% <gbcFMC.gbcFMC.html |gbcFMC|> reaches a comparable segmentation of this
-% map in a fraction of the time and needs no threshold angle. See
-% <GrainReconstruction.html Grain Reconstruction> for that route.
-%
-% MCL remains the more flexible option. It clusters the weights produced by
-% <gbcSoft.html |gbcSoft|>, <gbcCustom.html |gbcCustom|>, or a criterion of
-% your own without needing to know what those weights mean. Since expansion
-% can make the sparse transition matrix much denser, test the method on a
-% representative subregion before applying it to a large map.
+% MCL clusters the weights produced by <gbcSoft.html |gbcSoft|>,
+% <gbcCustom.html |gbcCustom|>, or a criterion of your own without needing
+% to know what those weights mean. That makes it a tool for experimenting
+% with a criterion of your own. Since expansion can make the sparse
+% transition matrix much denser, test the method on a representative
+% subregion before applying it to a large map.
 
 %% References
 %

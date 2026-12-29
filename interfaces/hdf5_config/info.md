@@ -151,22 +151,44 @@ versions of a map must not end up in different frames.
 
 The per pixel `Data/Pattern Center X` and `Data/Detector Distance` say the
 same as the angle (discussion #2636): the pattern centre origin is the bottom
-left corner of the pattern, so PCX falls along X1 and the detector distance
+left corner of the pattern, so PCX grows along X1 and the detector distance
 grows along Y1. In all 13 local files that store them PCX falls from left to
 right and the distance grows from top to bottom when the angle is pi, and
-both reverse for the one file with 0.
+both reverse for the one file with 0. The exception is `copper29.h5oina`, see
+below.
 
 `oli_test.ctf` and `oli_test.h5oina` in `publications/23_JeanSebastian/Archive`
 are the one map that exists in both formats (`AcqE1/2/3 = 0` and `Specimen
 Orientation Euler = 0`, i.e. CS0 = CS1). Their imports agree to 1.1e-4
 degree, the float32 against text precision.
 
-Two things this does **not** settle. Z1 pointing out of the surface is taken
-from the AZtec guide, not measured - that needs a specimen of known
-orientation, see `quartz_orientation_calibration ...h5oina`, or a
-rotation/tilt test. And the sign of the angle is unverified: every value seen
-so far is 0 or pi, which are their own inverses.
-`Header/Detector Orientation Euler` (CS3 -> microscope) plays no role in this.
+Z1 pointing out of the surface is confirmed by the traces of coherent twin
+boundaries, which have to lie in the twin plane: with Z1 into the surface they
+do not, in fcc metals, magnesium and calcite, for the angle pi and for 0. What
+this does **not** settle is the sign of the angle: every value seen so far is
+0 or pi, which are their own inverses. A `Tilt Axis` other than 0 has not been
+seen either.
+
+## A turned camera
+
+AZtec finds the orientation of the crystal against the detector (CS3) and
+turns it into CS1 by `Header/Detector Orientation Euler` (CS3 -> microscope)
+and the tilt of the specimen. If this calibration is wrong, all Euler angles
+of the file are turned by one common rotation, and the scan rotation does not
+show it.
+
+A camera the tilted surface faces has its horizontal axis along the tilt axis.
+`cameraAzimuth` is the angle between the two about Z1. It is below 5 degree in
+all Oxford files at hand, for transmission as well as for reflection, except in
+`copper29.h5oina` (Zenodo 16902083) with 88.4 degree. There the {111} traces
+of the twin boundaries are 90.5 +- 0.4 degree off, the band contrast depends on
+the crystal direction along the stated camera, and PCX varies along the wrong
+map axis, while the electron images show the specimen tilted about the axis
+the header states.
+
+`loadEBSD_h5` reports an angle above 10 degree and does not apply it: a
+specimen tilted about y with a `Tilt Axis` of 0 in the header would give the
+same angle, and its Euler angles would be right.
 
 ## The traditional Oxford formats, ctf and crc/cpr
 
@@ -175,33 +197,29 @@ differ - so they are recorded here next to the h5oina reasoning rather than
 being rediscovered.
 
 `.ctf` states `AcqE1/2/3` and `.cpr` an `[Acquisition Surface]` section with
-`Euler1/2/3`, both in degree. These are one and the same quantity: the
-`EDXLMDTi64_alpha` map is exported both ways and carries `-90, 0, 0` in each.
-It is also the same quantity as h5oina's `Specimen Orientation Euler`, i.e.
-the acquisition surface CS1 against the user's own CS0, which is exactly the
-field that is *not* read for h5oina. So neither loader applies it - doing so
-would reintroduce in `.ctf` and `.crc` the very problem removed from the
-Oxford config. Since MTEX 7 the value is reported when it is not zero, so a
-user at least learns that the acquisition was not set up the way the assumed
-180 degree takes for granted; the note is suppressed for `'wizard'`, for an
-explicit `'EulerCorrection'` and under `generatingHelpMode`. It is not rare -
-non zero in 4 of the 11 `.ctf` and 3 of the 4 `.cpr` files at hand, and
-`niessen/TRWIP_HR_1CC.cpr` puts its `-90` on the *second* angle, so it is not
-a constant either.
+`Euler1/2/3`, both in degree. These are one and the same quantity, the rotation
+from CS1 to CS0, and the same as h5oina's `Specimen Orientation Euler`. What
+differs is the frame of the Euler angles: CS1 for `.crc` and `.h5oina`, CS0 for
+`.ctf`, whose header says *"Euler angles refer to Sample Coordinate system
+(CS0)!"*. Two maps exported both ways show it:
 
-Two reasons not to simply mirror the h5oina fix here:
+| map | surface | `.ctf` against `.crc` |
+| --- | --- | --- |
+| `MEA_ZrB2_60CR_1`, AZtec 2023 | (0, -90, 0) | turned by the surface, -90 degree about x, to 0.005 degree |
+| `EDXLMDTi64_alpha`, AZtec 2019 | (-90, 0, 0) | the same angles to 1e-4 degree |
 
-* a `.ctf` header states *"Euler angles refer to Sample Coordinate system
-  (CS0)!"*. If that is literal the export has already applied the acquisition
-  surface orientation and `AcqE` is a record of what was done, so applying it
-  again would double count.
-* neither format appears to state anything like `Scanning Rotation Angle`.
-  The `.ctf` header carries `TiltAngle` and `TiltAxis` but nothing for the
-  turn of the scan, so the angle of 180 degree has to be assumed there.
+So `loadEBSD_ctf` undoes the tilt, the second and third angle, before the 180
+degree about y, and leaves the first one, a rotation about the surface normal
+(`private/ctfCorrection.m`, which `exportEBSD_ctf` undoes). The two maps also fit
+another reading: only the newer AZtec converts the angles, but by all three. A
+pair from a recent AZtec with a non zero first angle would decide.
+`loadEBSD_crc` applies nothing. Both report a surface other than zero, except
+for `'wizard'`, for an explicit `'EulerCorrection'` and under
+`generatingHelpMode`.
 
-Deciding this needs a `.ctf` with a non zero `AcqE` together with the h5oina
-of the same map. `oli_test` has `AcqE = 0` and cannot distinguish the cases;
-`EDXLMDTi64_alpha` has `-90` but no h5oina twin.
+Neither format appears to state anything like `Scanning Rotation Angle`. The
+`.ctf` header carries `TiltAngle` and `TiltAxis` but nothing for the turn of the
+scan, so the angle of 180 degree has to be assumed there.
 
 Crystal vs. Cartesian Coordinate systeme:
 ??? seems to be default MTEX convention x||a* z||c

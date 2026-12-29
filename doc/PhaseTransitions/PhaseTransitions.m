@@ -4,16 +4,17 @@
 % orientations.
 % The old lattice remains while the new one forms, so a low-energy change keeps
 % as many atomic planes and directions aligned as possible.
-% The result is the fixed angular relation between parent and child lattices
-% developed in <OrientationRelationshipFit.html Fitting the Orientation
-% Relationship>.
+% The result is a fixed angular relation between parent and child lattices,
+% the *orientation relationship* (OR).
 % The same OR applies wherever that transformation occurs.
 %
 % Symmetry turns that one relation into several possible child orientations.
 % A parent lattice with 24 proper rotations can satisfy the same relation in
 % distinct ways.
-% These possibilities are the variants defined on the fitting page, and one
-% parent grain commonly transforms into several variants at once.
+% These possibilities are the *variants*, and one parent grain commonly
+% transforms into several variants at once.
+% <ParentChildVariants.html Parent and Child Variants> introduces both terms
+% step by step.
 
 plottingConvention.default('y↑→x');
 
@@ -89,38 +90,52 @@ plotPDF(oriChild,Miller(0,0,1,csChild),...
 % A variant belongs to one packet and one Bain group, but neither grouping is a
 % subdivision of the other.
 
-%% Follow the chapter
+%% The recommended workflow
 %
-% Begin with <ParentChildVariants.html Parent and Child Variants> for the
-% forward and inverse variant calculations.
-% <MartensiteVariants.html Martensite Variants> then fits a measured OR and
-% assigns variant, packet, and Bain group IDs.
+% A reconstruction takes a map with its child grains and a first guess of
+% the OR.
+% For martensite in steel it reads
 %
-% Two complete reconstructions follow.
-% <TiBetaReconstruction.html Parent Beta Phase Reconstruction> treats titanium,
-% and <MaParentGrainReconstruction.html Parent Austenite Reconstruction> treats
-% steel.
-% Start with the material system closest to your own.
+%   job = parentGrainReconstructor(ebsd,grains);
+%   job.p2c = orientation.KurdjumovSachs(job.csParent,job.csChild);
+%   job.calcParent2Child
+%   job.calcParentFromNeighborEnergy('twin',CSL(3,job.csParent))
+%   job.calcTwinPixels
+%   job.mergeSimilar('threshold',2.5*degree,'minPixel',25)
+%   parentGrains = job.parentGrains;
+%
+% The third line fits the OR to the map.
+% The next two are the transformation: they choose the parent orientations
+% and separate annealing twins.
+% |mergeSimilar| is the merge.
+%
+% <MaParentGrainReconstruction.html Parent Austenite Reconstruction>
+% explains every line on a martensite map and is the page to start with.
+% <TiBetaReconstruction.html Parent Beta Reconstruction> applies the
+% workflow to titanium, where the step for the twins is left out.
+% <OrientationRelationshipFit.html Fitting the Orientation Relationship>
+% explains how the fit works and when to repeat it.
+
+%% Choose a method
+%
+% The methods differ in how they choose the parent orientations.
+%
+% || *method* || *idea* || *when to use it* ||
+% || <MaParentGrainReconstructionAdvanced.html neighbour energy> || neighbouring child grains agree on their parent orientation || first choice, also where the orientation changes within a parent grain ||
+% || <MaParentGrainRegion.html region energy> || every parent grain has one orientation, its twins included || uniform parent grains, twin statistics, a probability for every child grain ||
+% || <MaParentGrainVariant.html variant graph> || candidates of neighbouring child grains vote for each other || control over the single steps, choice of a parent orientation by hand ||
+%
+% The neighbour energy takes seconds on the maps of this chapter.
+% The region energy takes much longer.
+
+%% Before and after the reconstruction
+%
+% <MartensiteVariants.html Martensite Variants> assigns variants, packets
+% and Bain groups in a map where the parent orientation is still known.
+% It is the easiest place to see what an OR does.
 %
 % <TransformationTexture.html Transformation Texture> asks the forward
 % question: given a parent texture and an OR, what child texture results?
-%
-% The remaining pages expose the reconstruction algorithms.
-% <GrainGraphBasedReconstruction.html Grain Graph Based Reconstruction> uses
-% grain-to-grain compatibility.
-% <TriplePointBasedReconstruction.html Triple Point Based Reconstruction> uses
-% the stronger constraint where three grains meet.
-% <LowLevelParentGrainReconstruction.html Low Level Reconstruction> and
-% <MaParentGrainReconstructionAdvanced.html Low Level Reconstruction 2> show the
-% individual steps for cases the automatic workflow handles poorly.
-%
-% The chapter ends with <OrientationRelationshipFit.html Fitting the
-% Orientation Relationship>, which explains the fitting objective and its
-% local and global solutions.
-% In an applied reconstruction, fit the material's OR before committing parent
-% variants; the worked reconstruction pages demonstrate that sequence first.
-% A measured OR may differ from a textbook relation enough to change the
-% reconstructed result visibly.
 
 %% Connect to the prerequisite chapters
 %
@@ -132,6 +147,9 @@ plotPDF(oriChild,Miller(0,0,1,csChild),...
 
 %% References
 %
+% * R. Hielscher, Parent grain reconstruction by energy minimisation,
+% _arXiv_ (2026), introduces the neighbour energy and the region energy and
+% compares them with the variant graph on 249 maps with a known reference.
 % * F. Niessen, T. Nyyssönen, A. A. Gazder, and R. Hielscher,
 % <https://doi.org/10.1107/S1600576721011560 Parent grain reconstruction from
 % partially or fully transformed microstructures in MTEX>, _Journal of Applied
@@ -145,5 +163,8 @@ plotPDF(oriChild,Miller(0,0,1,csChild),...
 
 %% Next
 %
-% Continue with <ParentChildVariants.html Parent and Child Variants> to compute
-% the child variants of one parent and the candidate parents of one child.
+% <ParentChildVariants.html Parent and Child Variants> computes the child
+% variants of one parent and the candidate parents of one child.
+% Readers who know these terms continue with <MartensiteVariants.html
+% Martensite Variants>, or go straight to the reconstruction in
+% <MaParentGrainReconstruction.html Parent Austenite Reconstruction>.

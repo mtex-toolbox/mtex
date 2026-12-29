@@ -133,10 +133,10 @@ end
 if flagOIFormat && isfield(ebsdGrid.prop,'bc') == 1
     grid.bc = fliplr(ebsdGrid.prop.bc.');
 elseif isfield(ebsdGrid.prop,'iq') == 1
-    iq = round(255 * mat2gray(ebsdGrid.prop.iq));
+    iq = round(255 * rescale(ebsdGrid.prop.iq));
     grid.bc = fliplr(iq.');
 elseif isfield(ebsdGrid.prop,'imagequality') == 1
-    imagequality = round(255 * mat2gray(ebsdGrid.prop.imagequality));
+    imagequality = round(255 * rescale(ebsdGrid.prop.imagequality));
     grid.bc = fliplr(imagequality.');
 else
     grid.bc = zeros(size(fliplr(ebsdGrid.isIndexed.')));
@@ -146,10 +146,10 @@ end
 if flagOIFormat && isfield(ebsdGrid.prop,'bs') == 1
     grid.bs = fliplr(ebsdGrid.prop.bs.');
 elseif isfield(ebsdGrid.prop,'ci') == 1
-    ci = round(255 * mat2gray(ebsdGrid.prop.ci));
+    ci = round(255 * rescale(ebsdGrid.prop.ci));
     grid.bs = fliplr(ci.');
 elseif isfield(ebsdGrid.prop,'confidenceindex') == 1
-    confidenceindex = round(255 * mat2gray(ebsdGrid.prop.confidenceindex));
+    confidenceindex = round(255 * rescale(ebsdGrid.prop.confidenceindex));
     grid.bs = fliplr(confidenceindex.');
 else
     grid.bs = zeros(size(fliplr(ebsdGrid.isIndexed.')));
@@ -304,8 +304,7 @@ end
 function out = interpolateNaNs(in)
 in_notNaN = ~isnan(in);
 inLength = (1:numel(in)).';
-pp = interp1(inLength(in_notNaN),in(in_notNaN),'linear','pp');
-out = fnval(pp,inLength);
+out = interp1(inLength(in_notNaN),in(in_notNaN),inLength,'linear','extrap');
 % plot(iLength,in,'ko',iLength,out,'b-');
 % box on; grid on;
 end

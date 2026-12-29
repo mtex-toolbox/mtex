@@ -32,7 +32,7 @@ function plotIPDF(f,varargin)
 % maybe we should call this function with the option add2all
 if ~isNew && ~check_option(varargin,'parent') && ...
     ((((ishold(mtexFig.gca) && nargin > 1 && isa(varargin{1},'vector3d') && length(varargin{1})>1))) || check_option(varargin,'add2all'))
-  plot(ori,varargin{:},'add2all');
+  plot(f,varargin{:},'add2all');
   return
 end
 

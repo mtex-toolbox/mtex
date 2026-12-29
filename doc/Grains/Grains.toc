@@ -1,8 +1,9 @@
 GrainReconstruction                     Grain Reconstruction
-GrainReconstructionAdvanced             Advanced Reconstruction
-GrainReconstructionCracks               Cracks and Pores
-GrainReconstructionMCL                  Markovian Clustering
+GrainReconstructionCracks               Cracks, Pores and Pockets
+GrainReconstructionAdvanced             Boundary Criteria
+GrainReconstructionDeformed             Deformed Microstructures
 GrainSpatialPlots                       Plot
 SelectingGrains                         Select
 GrainNeighbours                         Neighbours
 GrainMerge                              Merge
+GrainReconstructionMCL                  Markovian Clustering

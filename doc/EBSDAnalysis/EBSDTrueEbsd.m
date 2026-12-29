@@ -105,8 +105,8 @@ plot(imgList)
 % The same WC grain network is visible in every panel, but its edges do not
 % yet occupy the same positions. Each hop displaces the map in its own
 % direction, and those directions partly cancel along the chain: the shifts
-% fitted below come to about (3.9, 5.5) pixels for the first hop and
-% (-2.8, -1.9) for the third, which leaves the last panel closer to the
+% fitted below come to about (2.2, 1.8) pixels for the first hop and
+% (-2.7, -1.8) for the third, which leaves the fourth panel closer to the
 % first than the first two panels are to each other.
 
 %% Put Everything on One Pixel Grid

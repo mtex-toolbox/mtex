@@ -19,7 +19,7 @@ if isa(sVF2, 'vector3d')
 elseif isa(sVF1, 'vector3d')
   f = @(v) dot(sVF1, sVF2.eval(v)); 
 else
-  f = @(v) dot(sVF1.eval(v), sVF2.eval(v));  
+  f = @(v) dot(sVF1.eval(v(:)), sVF2.eval(v(:)));
 end
 
 sF = S2FunHandle(f);

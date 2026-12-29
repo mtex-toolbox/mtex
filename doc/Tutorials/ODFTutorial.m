@@ -35,9 +35,8 @@ ori = titanium.orientations;
 % display the number of orientations used in the estimate
 numOrientations = length(ori)
 
-% colour the map with one explicit inverse pole figure key
-ipfKey = ipfColorKey(ori);
-plot(titanium,ipfKey.orientation2color(ori))
+% colour the map by the crystal direction parallel to z
+plot(titanium,'ipfz')
 
 %% Reading the orientation map
 %

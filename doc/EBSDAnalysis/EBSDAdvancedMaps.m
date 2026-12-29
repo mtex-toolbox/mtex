@@ -169,7 +169,7 @@ hold off
 % within 15° of the specimen normal. The black dots are a random sample of
 % the measured inverse pole figure directions.
 %
-% The circle covers 13.5% of the fundamental sector, so 24.8% of the
+% The circle covers 13.6% of the fundamental sector, so 24.8% of the
 % measurements inside it is an enrichment of 1.8 times. That enrichment is
 % what the count reports. Smoothed with the same 7.5° kernel the blue centre
 % reaches 1.8 mrd, while the maximum of the sector, 3.4 mrd, lies about 20°

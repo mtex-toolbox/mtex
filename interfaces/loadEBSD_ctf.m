@@ -9,7 +9,10 @@ function ebsd = loadEBSD_ctf(fname,varargin)
 %  fname - file name
 %
 % Options
-%  EulerCorrection - @rotation that is used to correct the Euler angles
+%  EulerCorrection - @rotation that is used to correct the Euler angles,
+%                    default is 180 degree about y after undoing the tilt
+%                    AcqE2, AcqE3 of the acquisition surface, see
+%                    https://mtex-toolbox.github.io/EBSDReferenceFrame.html
 %  headerOnly - return only phase/header metadata, skip reading the data
 %
 
@@ -86,14 +89,9 @@ ebsd.opt.header = header;
 
 % x||a*, z||c
 
-% change reference frame - AcqE1/2/3 is the acquisition surface orientation,
-% reported but not applied, see applyEulerCorrectionFixed
-acq = [];
-if all(isfield(header,{'AcqE1','AcqE2','AcqE3'}))
-  acq = [header.AcqE1, header.AcqE2, header.AcqE3];
-end
-ebsd = applyEulerCorrectionFixed(ebsd,'.ctf',rotation.byAxisAngle(yvector,pi),...
-  varargin{:},'acquisitionEuler',acq);
+% change reference frame
+[cor,acq] = ctfCorrection(ebsd);
+ebsd = applyEulerCorrectionFixed(ebsd,'.ctf',cor,varargin{:},'acquisitionEuler',acq);
 
 % a file does not change how the session plots, but a convention the caller passed does
 pC = getClass(varargin,'plottingConvention');

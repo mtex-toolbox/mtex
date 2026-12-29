@@ -8,6 +8,382 @@
 % |CHANGELOG.md| in the MTEX folder contains the technical details, numerical
 % checks and related issues.
 %
+%% MTEX 7.3 12/2026
+%
+% *Grain boundaries through cracks and pores*
+%
+% <EBSD.calcGrains.html |calcGrains|> closes |notIndexed| regions narrower
+% than about |2*alpha| pixels. A boundary that runs through such a closed
+% region is not measured. It is now drawn as a straight line between the
+% points where it leaves the measured pixels, the shortest boundary the
+% closed region allows. The option |'straighten',false| draws it along the
+% bisectors between the measured pixels instead:
+%
+%   grains = calcGrains(ebsd,'alpha',10,'straighten',false)
+%
+% A larger |alpha| now joins at least the grains a smaller one joins, and no
+% two grains touch in a single point.
+%
+% *Quadruple points*
+%
+% Four pixels meet at every vertex of a square grid, and where they form a
+% checkerboard of two orientations the two pixels of one orientation touch
+% only at a corner. <EBSD.calcGrains.html |calcGrains|> now resolves every
+% such vertex into two triple points a fraction of a pixel apart, joining the
+% diagonal pair that merges two grains, so a twin lamella one pixel wide that
+% crosses the grid diagonally is one grain with a neck at every step. A
+% vertex where neither diagonal passes the criterion stays a quadruple point.
+% Maps with many single-pixel grains lose some of them; the option
+% |'removeQuadruplePoints',false| keeps every quadruple point:
+%
+%   grains = calcGrains(ebsd,'removeQuadruplePoints',false)
+%
+% *Smoothing keeps the grain areas*
+%
+% <grain2d.smoothBoundary.html |smoothBoundary|> gives every grain its
+% measured area back after smoothing. A grain of a few pixels, which the
+% filter alone shrinks to a fraction of its size, keeps it, and a grain of
+% fewer than 14 boundary vertices is smoothed but not simplified, so two
+% pixels joined at a corner become a lens rather than a bow tie.
+%
+% *Pores, pockets and cracks*
+%
+% <EBSD.calcGrains.html |calcGrains|> tells the |notIndexed| regions that
+% |alpha| leaves open apart by their shape and their surroundings: a pore
+% lies inside one grain, a pocket between several grains, a crack is long
+% and narrow with grains on both sides, and a void touches the edge of the
+% map. Each kind is closed
+% with a radius of its own, |'alphaPore'|, |'alphaPocket'| and
+% |'alphaCrack'|. A pore is filled by default, so that a hole inside a grain
+% belongs to that grain, and a crack is left entirely open, also where it
+% is narrower than |2*alpha|; pockets keep the radius |alpha|. To bridge
+% the cracks of a map where they are narrower than 30 pixels:
+%
+%   grains = calcGrains(ebsd,'alphaCrack',15)
+%
+% <EBSD.classifyNotIndexed.html |classifyNotIndexed|> returns the kind of
+% every pixel and a table of the regions, and the option |'kinds'| hands an
+% edited classification back to |calcGrains|. Grain counts change on maps with
+% pores wider than |2*alpha| pixels; |'alphaPore',0| keeps such pores as
+% |notIndexed| grains. See <GrainReconstructionCracks.html Cracks and Pores>.
+%
+% *Grains in deformed material*
+%
+% In deformed material a threshold low enough for the subgrain walls draws
+% boundaries that stop inside a grain. The option |'closeInnerBoundary'|
+% continues every such boundary along a line of raised misorientation to the
+% next boundary. The parts it cuts apart become grains when the drawn
+% boundary makes up at least a given share of the boundary between them,
+% 0.4 by default:
+%
+%   grains = calcGrains(ebsd,'angle',1.5*degree,'closeInnerBoundary',0.4)
+%
+% The new criterion <gbcVariational.html |gbcVariational|> finds the grains
+% as the minimiser of the boundary length plus the orientation jumps left
+% inside the grains. It finds boundaries smeared over several pixels, and it
+% does not cut a smoothly bent grain into terraces:
+%
+%   grains = calcGrains(ebsd,'variational',1.5*degree,'minPixel',10)
+%
+% <GrainReconstructionDeformed.html Grain Reconstruction in Deformed
+% Microstructures> compares both with fast multiscale clustering and shows
+% how to denoise a noisy map first with <l1TVFilter.l1TVFilter.html
+% |l1TVFilter|>.
+%
+% *Smoother grain boundaries*
+%
+% <grain2d.smoothBoundary.html |smoothBoundary|> removes the pixel staircase
+% while keeping every measured pixel on its side of the boundary. Straight
+% boundaries stay where they were measured, and their directions no longer
+% cluster at the grid axes. The outer boundary of the map is smoothed too.
+% A single call with the default settings is enough for most maps:
+%
+%   grains = smoothBoundary(grains)
+%
+% See <GrainSmoothing.html Grain Boundary Smoothing> for the filters and
+% their settings.
+%
+% *Filling and denoising maps*
+%
+% <EBSD.fill.html |fill|> and <EBSD.smooth.html |smooth|> treat a pixel
+% missing from the map like a |notIndexed| one. Each filled pixel takes the
+% orientation of the nearest measured pixel of its own grain. A mask
+% restricts the filling:
+%
+%   ebsd = fill(ebsd,mask)
+%
+% <l1TVFilter.l1TVFilter.html |l1TVFilter|> denoises all grains of a map at
+% once and is several times faster.
+%
+% *Faster grain reconstruction*
+%
+% <EBSD.calcGrains.html |calcGrains|> computes the cells of the pixels
+% directly on the measurement grid. On a map of 2.5 million pixels it takes
+% less than half the time, 23 instead of 53 seconds at a threshold of 10
+% degrees. The outer boundary of the map lies exactly on the grid, and
+% pixels on a distorted grid keep all their neighbours. Fast multiscale
+% clustering, |calcGrains(ebsd,'fmc',1.5)|, takes about a third of its
+% former time.
+%
+% *Parent grains from the agreement of neighbours*
+%
+% <parentGrainReconstructor.calcParentFromNeighborEnergy.html
+% |calcParentFromNeighborEnergy|> transforms all child grains in one step. Every
+% child grain takes the parent orientation on which it agrees with most of
+% its neighbours, and the parent orientation may turn slowly within a parent
+% grain. Annealing twins of the parent are kept apart with the option
+% |twin|, and the flag |variant| gives every child grain one of its own
+% variants, as <parentGrainReconstructor.calcParentFromVote.html
+% |calcParentFromVote|> does:
+%
+%   job.calcParentFromNeighborEnergy('twin',CSL(3,job.csParent))
+%
+% <parentGrainReconstructor.calcTwinPixels.html |calcTwinPixels|> then lets
+% every pixel choose between the parent orientation of its grain and the
+% twins of that orientation, so a twin boundary can run straight through
+% child grains. A child grain with pixels on both sides is cut there.
+% <parentGrainReconstructor.calcParentEBSD.html |calcParentEBSD|> returns
+% the parent orientation of every pixel:
+%
+%   job.calcTwinPixels
+%   parentEBSD = job.calcParentEBSD
+%
+% <MaParentGrainReconstruction.html Martensite Parent Grain
+% Reconstruction> explains the method on a martensite map.
+% This and the next method are introduced in R. Hielscher, Parent grain
+% reconstruction by energy minimisation, _arXiv_ (2026).
+%
+% *Parent grains with one host orientation*
+%
+% <parentGrainReconstructor.calcParentFromRegionEnergy.html
+% |calcParentFromRegionEnergy|> divides the child grains into regions that
+% share one host orientation of the parent, weighing how well every child
+% grain fits its host against the length of the boundaries between the
+% regions. It suits parent grains of uniform orientation and separates the
+% annealing twins of every host with the option |twin|. Retained parent
+% grains of the map take part with their measured orientation.
+% <parentGrainReconstructor.calcEnergyReliability.html
+% |calcEnergyReliability|> gives every child grain the probability that its
+% parent orientation is right:
+%
+%   job.calcParentFromRegionEnergy('twin',CSL(3,job.csParent))
+%   job.calcEnergyReliability
+%
+% After either energy, |calcTwinPixels| refines host and twin pixel by
+% pixel, and <parentGrainReconstructor.calcParentGrainsPixel.html
+% |calcParentGrainsPixel|> returns the parent grains with their host and
+% twin domains. See <MaParentGrainRegion.html Parent Grain Reconstruction
+% by Regions>.
+%
+% *Cleaning up parent grains*
+%
+% * both energies set misindexed parent grains, measured parent grains
+% that no neighbouring child grain fits, to |notIndexed|
+% * <parentGrainReconstructor.mergeSimilar.html |mergeSimilar|> with
+% |'minPixel'| removes the noise between the parent grains and lets the
+% neighbouring grains grow over it, so a parent grain cut by a scratch
+% becomes one grain, e.g. |job.mergeSimilar('minPixel',25)|
+% * |calcParentEBSD| gives the |notIndexed| pixels inside a merged parent
+% grain the orientation of that grain
+% * <calcParent2Child.html |calcParent2Child|> is 2 to 4.5 times faster
+% and, called after a reconstruction, refits the orientation relationship
+% to the reconstructed parent grains
+%
+% <PhaseTransitions.html Phase Transitions> gives the recommended workflow
+% and a table of the methods. The pages behind it treat martensite and
+% titanium with the neighbour energy, and then every method on its own.
+%
+% *Faster moving least squares functions*
+%
+% The evaluation of |S2FunMLS| and |SO3FunMLS| takes about half the time from
+% degree 4 on. Finding the nearest orientations under a crystal symmetry is
+% much faster as well: an |SO3FunMLS| with cubic crystal symmetry is
+% constructed in a fifth of the time, and one of cubic misorientations in
+% seconds rather than minutes.
+%
+% *No toolboxes needed*
+%
+% MTEX runs without any MATLAB toolbox. Nearest neighbour searches use the
+% Statistics and Machine Learning Toolbox when it is installed and a search
+% of their own otherwise. Only |calcCluster(...,'method','matlab')|, the
+% |'lsqlin'| option of the RBF approximation and the optimal subsampling of
+% MLS functions still need a toolbox.
+%
+% *Importing instrument data*
+%
+% * Oxford |.h5oina| phases stored without a valid space group take their
+% stored Laue class, so titanium maps import as 6/mmm
+% * HDF5 files with ten or more phases give every pixel its own phase; the
+% phases from the second on were interchanged
+% * MTEX warns if the header of an Oxford |.h5oina| file states an EBSD
+% camera that is turned against the tilt axis of the specimen. The Euler
+% angles of such a file, e.g. |copper29.h5oina|, may be turned against the
+% map; see <EBSDVendors.html EBSD Vendors>
+% * EDAX HDF5 maps with unmeasured pixels load as hexagonal maps.
+% |ebsd.opt.unplaced| counts the left out pixels
+% * EMSphInx phases without a material name are named after their master
+% pattern file, e.g. |Fe(alpha-iron)|
+% * DREAM.3D phases take their names and lattice constants from the file,
+% hexagonal and trigonal phases have their a axis along x as in DREAM.3D,
+% and the surface meshes of DREAM3D-NX 7.4 load
+% * images stored in HDF5 files keep their data type, so an 8 bit SEM image
+% takes an eighth of the memory
+% * a |plottingConvention| passed to <EBSD.load.html |EBSD.load|> applies
+% to HDF5 maps as well
+%
+% *The import wizard*
+%
+% |import_wizard| shows the map and Euler angle reference frames as
+% pictograms and offers the eight conventions in a list. The import script
+% appears next to the phase table and can be copied, saved or opened in the
+% editor. Selecting a file imports it after a short pause, and the wizard
+% follows the dark mode of MATLAB.
+%
+% *Plotting*
+%
+% * the scale bar lies in the plane of a map whenever the map is seen face
+% on, also for a section of a 3D volume along any plane, and is hidden in a
+% tilted 3D view
+% * <EBSD3.plot.html |plot|> of a 3D volume or of 3D grains colours every
+% phase by its own IPF key: |plot(ebsd,'ipfz')|
+% * labels in spherical plots stay readable in a dark theme
+% * MATLAB R2026b, whose desktop runs without Java, shows the MTEX menu
+%
+% *Documentation*
+%
+% The help texts of 127 functions and classes have a summary and a Syntax
+% section, and the function reference lists every class.
+%
+% *License*
+%
+% MTEX is now licensed under the GNU General Public License, version 3 or
+% any later version. Earlier releases keep version 2.
+%
+% *Changes that may affect existing scripts*
+%
+% * the second argument of |smoothBoundary| is the number of smoothing
+% steps, by default 20. The options |'noRefine'| and |'moveTriplePoints'|
+% no longer exist. Boundaries, grain shapes and every quantity measured on
+% them differ slightly from earlier versions
+% * |calcGrains| draws boundaries through closed |notIndexed| regions
+% straight. With |'minPixel'| or the option |'delaunay'| the number of
+% grains can change by a few
+% * the options |'extrapolate'| and |'gridify'| of |fill| are gone. Use
+% |fill(ebsd).gridify| for a gridded result
+% * <calcParent2Child.html |calcParent2Child|> fits the orientation
+% relationship to the best half of the child to child misorientations. On
+% maps with small parent grains it lies closer to the measured relationship,
+% on |mtexdata martensite| it moves by 0.6 degree. |'quantile',0.9| restores
+% the previous objective
+% * the global scan of <calcParent2Child.html |calcParent2Child|> finds
+% minima that lie closer together than its grid, at 1.4 to 1.7 times the
+% run time
+% * <EBSD.findByLocation.html |findByLocation|> returns one index per
+% coordinate, in input order, and 0 outside the map
+% * |calcGrains| removes quadruple points and fills pores inside a grain by
+% default, which changes grain numbers and sizes on most maps.
+% |'removeQuadruplePoints',false| keeps the quadruple points, |'alphaPore',0|
+% keeps the pores as |notIndexed| grains
+% * selecting pixels of a gridded map by a matrix of indices or ids, e.g.
+% |ebsd('id',gB.ebsdId)|, returns a list of pixels, as a logical or vector
+% index does. |ebsd(rows,cols)| stays gridded
+% * |S2FunMLS| takes its reference frame from the nodes and has no options
+% |'symmetry'|, |'cs'|, |'s'| or |'ss'|. |SO3FunMLS| takes the symmetries as
+% positional arguments like the other |SO3Fun| constructors, with |'cs'| and
+% |'ss'| as aliases of |'SRight'| and |'SLeft'|. The MLS option
+% |'distance'| no longer exists
+% * EMSphInx phases without a material name and DREAM.3D phases carry the
+% names stored in the file instead of |A|, |B|, ... or |unknown|
+% * Oxford |.ctf| maps with a tilted acquisition surface, i.e. |AcqE2| or
+% |AcqE3| other than zero, are imported with that tilt undone, so that they
+% agree with the |.cpr| export of the same map. Their pole figures and IPF
+% maps change, misorientations do not. See
+% <EBSDReferenceFrame.html Reference Frame Alignment>
+% * NanoMegas ASTAR |.ang| files are read with setting 4, previously 2. This
+% turns their pole figures by 90 degree about z and keeps the IPF colours
+% along z. Pass |'setting',2| for the previous alignment
+% * the DREAM.3D example volume is no longer part of MTEX.
+% |mtexdatafile('SmallIN100')| downloads it on first use and returns its
+% path
+% * the olivine CIF file is |olivine.cif|
+% * |rotation.fit| raises an error when the vectors are given as four
+% arguments instead of two lists
+% * the misorientation distribution <SO3Fun.calcMDF.html |calcMDF|> and the
+% M index <SO3Fun.calcMIndex.html |calcMIndex|> change for ODFs with specimen
+% symmetry that consist of at most 100 radial components, e.g. those of
+% |unimodalODF|, as does |conv| of two such functions that share a symmetry.
+% ODFs with more components, e.g. computed from pole figures or from many
+% orientations, keep their values
+% * |angle| of a harmonic spherical vector field returns an |S2FunHandle|,
+% previously an |S2FunHarmonic|
+%
+% *Corrections to analysis results and data handling*
+%
+% * |calcGrains| no longer returns |notIndexed| grains on the outer boundary
+% of the map
+% * |calcGrains| applied to the map it returned gives the same grains again.
+% Previously every absorbed |notIndexed| pixel became a grain of its own
+% * <grain2d.merge.html |merge|> keeps the first grain of every boundary
+% segment on its left
+% * <grain2d.refineBoundary.html |refineBoundary|> keeps the shape and
+% length of the boundary
+% * |findByLocation| on hexagonal maps with offset -1 returns the right
+% pixels
+% * |calcGrains| with |'minPixel'| no longer fails on some maps, e.g.
+% |mtexdata titanium|, and maps of a single row or column reconstruct
+% * a hole holding both missing and |notIndexed| pixels becomes one
+% |notIndexed| grain
+% * in the map returned by |calcGrains| a |notIndexed| pixel belongs to a
+% grain only when no boundary passes through it
+% * <SO3Fun.volume.html |volume|> about several centres returns the value
+% of each centre also at large radii, and |volume| of a misorientation
+% function with grain exchange symmetry no longer runs out of memory
+% * <SO3Fun.fibreVolume.html |fibreVolume|> includes the copies of the
+% fibre under the specimen symmetry and counts every orientation once.
+% Previously, it left out the specimen copies and was capped at 1
+% * |fibre.alpha| and |fibre.tau| turn about the $\langle 110\rangle$
+% direction their end points share. Previously, the end points lay on
+% different symmetric copies of the fibre
+% * <fibre.angle.html |angle|> between orientations and a fibre returns one
+% angle per orientation and includes the improper symmetry elements.
+% |symmetrise| of a fibre keeps the crystal and specimen symmetry, and
+% |symmetrise(f,'unique')| no longer fails
+% * <fibre.fit.html |fibre.fit|> accepts an ODF again
+% * |radon| of a fibre ODF normalises the specimen direction
+% * MLS functions: |SO3FunMLS| of odd degree with |'centered',false|, a
+% misorientation function with grain exchange symmetry, an antipodal
+% |S2FunMLS| and |'subsample'| with a crystal symmetry return correct
+% values. A function of degree 0 is no longer 0 far from the nodes, a
+% large antipodal |SO3FunMLS| fits in memory, and |S2FunMLS| accepts
+% crystal directions
+% * evaluating an array of |S1FunHarmonic| functions returns the right
+% values
+% * grain boundaries of grains without inner boundaries can be
+% concatenated, and |fillByGrainId| runs again
+% * the compiled MTEX imports HDF5 maps
+% * |calcGrains| gives the same grains for every number of computational
+% threads, and reconstructs distorted maps, square and hexagonal, with
+% every grain boundary closed
+% * <parentGrainReconstructor.calcGBVotes.html |calcGBVotes|> with
+% |'reconsiderAll'| ends in a state that no single grain can improve.
+% Previously, a group of grains could alternate between two variants
+% * |round2Miller| keeps the indices within |maxHKL|
+% * |calcMDF| and |calcMIndex| of an ODF with few radial components include
+% its specimen symmetry. For a cubic unimodal ODF with a halfwidth of 20
+% degrees and specimen symmetry mmm the M index is 0.06, previously 0.21.
+% Both work for a uniform ODF as well
+% * an ODF with a very wide kernel, e.g. |SO3AbelPoissonKernel(0.1)|, no
+% longer evaluates to 0
+% * powers |r.^n| of a list of rotations are right, and |-1*r| inverts every
+% rotation of a list
+% * |angle| of spherical vector fields that are not of unit length returns
+% the angle between the vectors, and triangulated vector fields can be scaled
+% and combined with other fields
+% * |plot(grains,'parent',ax)|, |plotHKL| and |plotUVW| draw into axes
+% outside an MTEX figure, and fibres and tangent vectors can be added to an
+% inverse pole figure
+% * zooming a map with widened y-limits no longer fails
+%
 %% MTEX 7.2 10/2026
 %
 % *Three-dimensional EBSD*

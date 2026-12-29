@@ -19,11 +19,11 @@ function sVF = times(sVF, a)
 if ~isa(sVF,'S2VectorFieldTri'), [sVF,a] = deal(a,sVF); end
 
 if isnumeric(a)
-  sVF.values = sVF.values .* sVF;
+  sVF.values = sVF.values .* a;
 elseif isa(a,'S2FunTri')
-  sVF.values = sVF.values .* b.values;
+  sVF.values = sVF.values .* a.values;
 else
-  sVF.values = sVF.values .* b.eval(sVF.vertices);
+  sVF.values = sVF.values .* a.eval(sVF.vertices(:));
 end
 
 end

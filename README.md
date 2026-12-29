@@ -36,7 +36,11 @@ Installation and requirements
 =============================
 
 MTEX requires MATLAB R2022b or later and comes with binaries from the
-[NFFT](https://www-user.tu-chemnitz.de/~potts/nfft/).
+[NFFT](https://www-user.tu-chemnitz.de/~potts/nfft/). No further toolbox is
+needed. With the Statistics and Machine Learning Toolbox nearest neighbour
+searches run faster, and the options `calcCluster(...,'method','matlab')`,
+`'lsqlin'` of the RBF approximation and the optimal subsampling of `S2FunMLS`
+use the Statistics and Machine Learning and the Optimization Toolbox.
 
 To install proceed as follows:
 
@@ -66,4 +70,10 @@ explained above.
 License
 =======
 
-See `COPYING.txt` for MTEX's licensing information.
+MTEX is free software: you can redistribute it and/or modify it under the terms
+of the GNU General Public License as published by the Free Software Foundation,
+either version 3 of the License, or (at your option) any later version. See
+`COPYING.txt` for the text of the license.
+
+The code in `extern` and a few other files come from other authors and carry
+their own license notice.

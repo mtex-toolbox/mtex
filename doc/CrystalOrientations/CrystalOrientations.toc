@@ -1,13 +1,13 @@
-RotationDefinition                      Definition
-RotationOperations                      Operations
+RotationDefinition                      Defining Rotations
+RotationOperations                      Calculating with Rotations
 RotationImproper                        Improper Rotations
-OrientationDefinition                   Definition
-DefinitionAsCoordinateTransform         Theory
+OrientationDefinition                   Defining Orientations
+DefinitionAsCoordinateTransform         Orientations as Coordinate Transformations
 NotationAndConventions                  Notation and Conventions
 MTEXvsBungeConvention                   MTEX vs. Bunge Convention
-OrientationSymmetry                     Symmetry
+OrientationSymmetry                     Symmetrically Equivalent Orientations
 OrientationFundamentalRegion            Fundamental Region
 SpecimenSymmetry                        Specimen Symmetry
 OrientationStandard                     Standard Orientations
-OrientationFibre                        Fibres
-RotationFibre                           Fibres
+OrientationFibre                        Fibres of Orientations
+RotationFibre                           Fibres in Rotation Space

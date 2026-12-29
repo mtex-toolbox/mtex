@@ -1,13 +1,10 @@
-%% Advanced Grain Reconstruction
+%% Grain Boundary Criteria
 %
 %%
-% <GrainReconstruction.html Grain Reconstruction> introduced the threshold
-% angle, |'alpha'|, and |'minPixel'|. This page shows how to replace parts of
-% the reconstruction rather than tune those three settings.
-%
-% A *grain* is a phase-homogeneous, spatially connected region of EBSD pixels
-% produced by segmentation. This page assumes that definition and the basic
-% reconstruction workflow. If misorientation is new to you, first see
+% <GrainReconstruction.html Grain Reconstruction> separates two neighbouring
+% pixels of one phase when their misorientation exceeds a threshold angle.
+% This page shows how to replace that rule rather than tune its angle. If
+% misorientation is new to you, first see
 % <MisorientationTheory.html Misorientation Theory>.
 %
 % It helps to separate |calcGrains| into three operations:
@@ -16,13 +13,16 @@
 % # assign a connectivity to each pair of neighbouring cells
 % # collect connected cells into grains
 %
-% The first sections replace the second operation. The later sections compare
-% two spatial decompositions used by the first. Denoising orientations and
-% filling missing orientations are separate preprocessing decisions; see
-% <EBSDDenoising.html Denoising Orientation Maps> and
-% <EBSDFilling.html Fill Missing Data in Orientation Maps>.
+% This page replaces the second operation. The first, which also decides
+% how |notIndexed| regions are closed, is the subject of
+% <GrainReconstructionCracks.html Cracks, Pores and Pockets>.
+% <GrainReconstructionMCL.html Markovian Clustering> replaces the third.
+% Denoising orientations and filling missing orientations are separate
+% preprocessing decisions; see <EBSDDenoising.html Denoising Orientation
+% Maps> and <EBSDFilling.html Fill Missing Data in Orientation Maps>.
 %
-% We use the same subregion of the forsterite data set as the basic page.
+% We use the same subregion of the forsterite data set as
+% <GrainReconstruction.html Grain Reconstruction>.
 
 plottingConvention.default('y↑→x');
 mtexdata forsterite silent
@@ -46,25 +46,21 @@ ebsd = ebsd(inpolygon(ebsd,[5 2 10 5]*10^3));
 % this distinction visible.
 %
 % Normally <EBSD.calcGrains.html |calcGrains|> constructs a criterion from its
-% options. It also accepts a criterion object directly. These calls perform
-% the same reconstruction, so their summaries would only repeat one another.
+% options. It also accepts a criterion object directly, so this call is
+% the same as |calcGrains(ebsd,'angle',10*degree,'minPixel',5)|.
 
-[grainsUniform,ebsdUniform] = ...
-  calcGrains(ebsd,'angle',10*degree,'minPixel',5);
-[grainsFromObject,ebsdFromObject] = ...
-  calcGrains(ebsd,gbcAngle(10*degree),'minPixel',5);
-
-fprintf('Option and criterion object give identical grain ids: %d\n',...
-  isequal(ebsdUniform.grainId,ebsdFromObject.grainId));
+grainsUniform = calcGrains(ebsd,gbcAngle(10*degree),'minPixel',5);
 
 %%
 % MTEX supplies <gbcAngle.html |gbcAngle|>, <gbcSoft.html |gbcSoft|>,
-% <gbcCustom.html |gbcCustom|>, <gbcVariants.html |gbcVariants|>, and
-% <gbcFMC.gbcFMC.html |gbcFMC|>. The default is |gbcAngle|.
-% The <GrainReconstruction.html basic page> uses |gbcFMC| for deformed
-% microstructures. The criterion |gbcVariants| separates variant ids during
-% <MaParentGrainReconstruction.html parent grain reconstruction>. The three
-% remaining alternatives are developed here.
+% <gbcCustom.html |gbcCustom|>, <gbcVariants.html |gbcVariants|>,
+% <gbcFMC.gbcFMC.html |gbcFMC|>, and <gbcVariational.html
+% |gbcVariational|>. The default is |gbcAngle|.
+% The criterion |gbcVariants| separates variant ids during
+% <MaParentGrainReconstruction.html parent grain reconstruction>, and
+% |gbcFMC| and |gbcVariational| are the subject of
+% <GrainReconstructionDeformed.html Grain Reconstruction in Deformed
+% Microstructures>. The other alternatives are developed here.
 
 %% Phase-dependent thresholds
 %
@@ -88,13 +84,23 @@ threshold = {10*degree, ...  % notIndexed, never used
 
 grainsPhase = calcGrains(ebsd,'angle',threshold,'minPixel',5);
 
-fprintf('Forsterite grains: uniform 10 degree = %d; phase-dependent = %d\n',...
-  length(grainsUniform('Forsterite')),length(grainsPhase('Forsterite')));
+newMtexFigure('layout',[2,1])
+plot(ebsd,'micronbar','off'), legend off
+hold on
+plot(smoothBoundary(grainsUniform).boundary,'linewidth',1)
+hold off
+mtexTitle('10 degree for every phase')
+nextAxis
+plot(ebsd,'micronbar','off'), legend off
+hold on
+plot(smoothBoundary(grainsPhase).boundary,'linewidth',1)
+hold off
+mtexTitle('5 degree for forsterite')
 
 %%
-% The printed counts show that the lower forsterite threshold splits that
-% phase more finely. The other phases use exactly the same criterion as in
-% the uniform reconstruction and are unchanged.
+% The lower threshold adds boundaries inside the blue forsterite grains and
+% splits them more finely. The other phases use exactly the same criterion
+% as in the uniform reconstruction and are unchanged.
 %
 % An entry may itself be a pair |[highAngle lowAngle]|. The first angle
 % separates grains; the second records internal boundaries. See
@@ -110,30 +116,26 @@ fprintf('Forsterite grains: uniform 10 degree = %d; phase-dependent = %d\n',...
 % parameters are the centre angle and transition width. Connectivity then
 % decreases gradually across the band.
 
-grainsSoft = calcGrains(ebsd,gbcSoft([10 2]*degree),'minPixel',5);
-grainsHard14 = calcGrains(ebsd,'angle',14*degree,'minPixel',5);
+grainsSoft = smoothBoundary(calcGrains(ebsd,gbcSoft([10 2]*degree),'minPixel',5));
 
-softPhaseCounts = accumarray(grainsSoft.phaseId,1,...
-  [length(ebsd.CSList),1]);
-hardPhaseCounts = accumarray(grainsHard14.phaseId,1,...
-  [length(ebsd.CSList),1]);
-
-fprintf('Soft [10 2] and hard 14 degree phase counts agree: %d\n',...
-  isequal(softPhaseCounts,hardPhaseCounts));
-fprintf('Soft-criterion boundary segments inside grains: %d\n',...
-  length(grainsSoft.innerBoundary));
+plot(ebsd,'micronbar','off'), legend off
+hold on
+plot(grainsSoft.boundary,'linewidth',1)
+plot(grainsSoft.innerBoundary,'linewidth',2,'lineColor','red')
+hold off
 
 %%
 % On its own, the soft criterion still forms grains from positive graph
 % connections. The error function reaches numerical zero only after its
 % transition has saturated, so this example merely raises the effective
-% splitting angle. Its phase counts match a hard 14 degree threshold.
+% splitting angle. It returns as many grains of each phase as a hard
+% 14 degree threshold.
 %
 % The fractional values still record the transition band. A pair past the
 % centre can have a boundary drawn while remaining connected inside its
-% grain. Those weights become useful when
-% <GrainReconstructionMCL.html Markovian Clustering> replaces connected
-% components with a weighted graph clustering.
+% grain; these are the red segments ending inside a grain.
+% <GrainReconstructionMCL.html Markovian Clustering> clusters these weights
+% instead of taking the connected components.
 
 %% Segmenting by another per-pixel property
 %
@@ -159,9 +161,6 @@ grainsC = calcGrains(fo,...
   gbcCustom(cAxis,10*degree,'antipodal'),'minPixel',5);
 grainsA = calcGrains(fo,'angle',10*degree,'minPixel',5);
 
-fprintf('Full-orientation grains: %d; c-axis grains: %d\n',...
-  length(grainsA),length(grainsC));
-
 %%
 % The flag |'antipodal'| is passed to <vector3d.angle.html |angle|>. It makes
 % the c-axis an axis rather than a direction. Without it, opposite senses of
@@ -171,19 +170,16 @@ fprintf('Full-orientation grains: %d; c-axis grains: %d\n',...
 % red. Black segments that remain visible mark boundaries across which the
 % c-axes agree but the rotations about them differ.
 
-ipfKey = ipfColorKey(fo.CS);
-ipfColor = ipfKey.orientation2color(fo.orientations);
-
-plot(fo,ipfColor,'micronbar','off')
+plot(fo,'ipfz','micronbar','off')
 hold on
 plot(grainsA.boundary,'linewidth',3,'lineColor','black')
 plot(grainsC.boundary,'linewidth',1,'lineColor','red')
 hold off
 
 %%
-% Only a few black segments remain on this specimen. The printed counts show
-% that 69 full-orientation grains become 66 c-axis grains. Such mergers would
-% be more common in a material with a strong fibre texture.
+% Only a few black segments remain on this specimen, so the c-axis joins
+% hardly any grains. Such mergers would be more common in a material with a
+% strong fibre texture.
 
 %% Writing your own criterion
 %
@@ -230,109 +226,16 @@ hold off
 % this hook automatically. Precompute that information before constructing
 % the criterion, or call an overloaded |prepare| explicitly.
 
-%% The spatial decomposition
+%% Choosing a criterion
 %
-% The option |'alpha'| changes the first reconstruction operation: the
-% spatial support from which cells are built. By default, MTEX closes the
-% indexed region with a raster disk whose radius is |alpha| pixel spacings.
-% A |notIndexed| region narrower than |2*alpha| is crossed by surrounding
-% cells; a wider region remains a separate |notIndexed| grain. The default
-% is |alpha = 3.1|.
-%
-% The work of raster closing grows with the area of the disk. The flag
-% |'delaunay'| instead computes a Delaunay triangulation of the indexed
-% pixels. A triangle is included when its circumradius is at most |alpha|
-% pixel spacings. This is an exact alpha complex rather than a raster
-% approximation, and its cost changes little as |'alpha'| grows. Raster
-% closing is faster near the default; the Delaunay route is intended for
-% maps with gaps wide enough to require a large value.
-
-tic
-grainsRaster = calcGrains(ebsd,'angle',10*degree,...
-  'minPixel',5,'alpha',60);
-toc
-
-tic
-grainsDelaunay = calcGrains(ebsd,'angle',10*degree,...
-  'minPixel',5,'alpha',60,'delaunay');
-toc
-
-%%
-% The elapsed times are machine-dependent; their contrast is the result to
-% notice. The two decompositions also need not agree pixel for pixel at the
-% same value because closing radius and circumradius are different geometric
-% quantities.
-
-%% Diagnose the |notIndexed| regions first
-%
-% Choosing one |'alpha'| for a whole map need not be guesswork.
-% |calcGrains| returns connected |notIndexed| areas as grains, so their size
-% and shape can be inspected with the tools from
-% <ShapeParameters.html Shape Parameters>. Setting |alpha = 0| closes
-% nothing, so narrow |notIndexed| areas stay where they are instead of being
-% absorbed into their neighbours.
-
-[grainsOpen,ebsdOpen] = calcGrains(ebsd,'angle',10*degree,'alpha',0);
-notIndexedGrains = grainsOpen('notIndexed')
-
-%%
-% Pixel counts give a first scale estimate. The equivalent-circle radius of
-% a region with |n| pixels is |sqrt(n/pi)| pixel spacings.
-
-numPixel = notIndexedGrains.numPixel;
-sizeSummary = table(median(numPixel),quantile(numPixel,0.99),...
-  max(numPixel),sqrt(max(numPixel)/pi),...
-  'VariableNames',{'medianPixels','p99Pixels','maxPixels',...
-  'maxEquivalentRadiusPixels'})
-
-%%
-% The table shows that most areas are isolated failed measurements, while a
-% few are regions in their own right. The largest contains 355 pixels and
-% has an equivalent-circle radius of about 10.6 pixels. This radius suggests
-% the scale to inspect; it does not predict the closing value by itself.
-% Closing responds to the narrowest width and therefore also to shape.
-%
-% The ratio below is a quick size-and-compactness diagnostic. It is high for
-% large, compact blobs and low for small or ragged areas. It is not a
-% scale-free compactness measure because the numerator grows with area and
-% the denominator counts boundary segments. Use
-% <grain2d.shapeFactor.html |shapeFactor|> when shape must be compared apart
-% from size.
-
-plot(notIndexedGrains,...
-  log(notIndexedGrains.numPixel ./ notIndexedGrains.boundarySize))
-mtexColorbar('title','log(pixels / boundary segments)')
-
-%%
-% High colours identify the larger, more compact holes that can justify
-% preservation. Low colours mark isolated pixels and ragged indexing
-% failures that a closing may reasonably absorb. The map is a diagnostic,
-% not an automatic choice of |'alpha'|.
-%
-% A |notIndexed| pixel and an absent grid position have different
-% experimental meanings. The first is a real measurement whose pattern
-% could not be indexed; the second has no retained measurement. The spatial
-% decomposition treats both as positions without an indexed orientation, so
-% |'alpha'| acts on both. Deleting measurements therefore creates a gap for
-% segmentation; it does not assign orientations there. To reconstruct
-% orientations, see <EBSDFilling.html Fill Missing Data in Orientation Maps>.
-
-%% Choosing the next step
-%
-% Use a custom criterion when the physical separator is another per-pixel
-% quantity. Use the spatial options when the uncertainty is where the map has
-% support. In either case, repeat the reconstruction over defensible nearby
-% settings before treating a grain count or size distribution as measured.
-%
-% Maps whose |notIndexed| regions are cracks and pores are treated in
-% <GrainReconstructionCracks.html Cracks and Pores>.
-% Continue with <GrainReconstructionMCL.html Markovian Clustering> when
-% fractional criterion weights should influence the grouping itself. The
-% resulting boundaries and their internal boundaries are developed in
-% <GrainBoundaries.html Grain Boundaries> and
-% <SubGrainBoundaries.html Subgrain Boundaries>. Standards for reporting
-% EBSD grain size are listed on the
-% <GrainReconstruction.html basic reconstruction page>.
+% Use a phase-dependent threshold when the phases deform differently, a
+% custom criterion when the physical separator is another per-pixel
+% quantity, and fast multiscale clustering when the lattice bends inside the
+% grains or the variational criterion when the boundaries are smeared over
+% several pixels, as in <GrainReconstructionDeformed.html Grain
+% Reconstruction in Deformed Microstructures>. In every case, repeat the
+% reconstruction over defensible nearby settings before treating a grain
+% count or size distribution as measured.
 
 %% References
 %
@@ -341,15 +244,20 @@ mtexColorbar('title','log(pixels / boundary segments)')
 % and 3d EBSD Data---Specification of the MTEX Algorithm>,
 % _Ultramicroscopy_ 111 (2011), 1720--1733. This paper derives the Voronoi
 % reconstruction used by |calcGrains|.
-% * H. Edelsbrunner, D. G. Kirkpatrick, and R. Seidel,
-% <https://doi.org/10.1109/TIT.1983.1056714 On the Shape of a Set of Points
-% in the Plane>, _IEEE Transactions on Information Theory_ 29 (1983),
-% 551--559. This paper introduces planar alpha shapes.
-% * P. Soille,
-% <https://doi.org/10.1007/978-3-662-05088-0 _Morphological Image Analysis:
-% Principles and Applications_>, 2nd ed., Springer, 2003. The chapters on
-% dilation, erosion, opening, and closing provide the image-processing basis
-% for the raster decomposition.
+% * C. McMahon, B. Soe, A. Loeb, A. Vemulkar, M. Ferry, and L. Bassman,
+% <https://doi.org/10.1016/j.ultramic.2013.04.009 Boundary identification in
+% EBSD data with a generalization of fast multiscale clustering>,
+% _Ultramicroscopy_ 133 (2013), 16--25. This paper introduces the criterion
+% behind |gbcFMC|.
+
+%% Next
+%
+% <GrainReconstructionDeformed.html Grain Reconstruction in Deformed
+% Microstructures> applies the threshold, the variational reconstruction
+% and fast multiscale clustering to a heavily deformed steel. The
+% boundaries and the internal boundaries a criterion draws are developed in
+% <GrainBoundaries.html Grain Boundaries> and <SubGrainBoundaries.html
+% Subgrain Boundaries>.
 
 %#ok<*NASGU>
 %#ok<*ASGLU>

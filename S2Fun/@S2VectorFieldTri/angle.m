@@ -1,4 +1,4 @@
-function sF = angle(varargin)
+function sF = angle(sVF, a, varargin)
 % pointwise angle between a vector field and a field or a direction
 %
 % Syntax
@@ -14,5 +14,16 @@ function sF = angle(varargin)
 % Output
 %  sF - @S2FunTri
 %
-sF = dot(varargin{:});
-sF.values = acos(sF.values);
+
+% first should be S2VectorFieldTri
+if ~isa(sVF,'S2VectorFieldTri'), [sVF,a] = deal(a,sVF); end
+
+if isa(a,'S2VectorFieldTri')
+  a = a.values;
+elseif ~isa(a,'vector3d')
+  a = a.eval(sVF.vertices(:));
+end
+
+sF = S2FunTri(sVF.tri, angle(sVF.values, a, varargin{:}));
+
+end

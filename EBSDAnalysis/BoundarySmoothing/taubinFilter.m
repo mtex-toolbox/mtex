@@ -54,7 +54,7 @@ methods
 
   end
 
-  function V = smooth(F,V,A_V,isFixed,~)
+  function V = smooth(F,V,A_V,isFixed,~,project)
 
     if F.mu >= 0
       error('taubinFilter: mu has to be negative, it is the unshrinking step');
@@ -65,8 +65,8 @@ methods
     move = ~all(~isfinite(V) | V == 0,2) & ~isFixed;
 
     for k = 1:F.iter
-      V = step(V,L,move,F.lambda);
-      V = step(V,L,move,F.mu);
+      V = project(step(V,L,move,F.lambda));
+      V = project(step(V,L,move,F.mu));
     end
 
   end

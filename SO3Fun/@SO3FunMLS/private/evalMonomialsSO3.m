@@ -11,31 +11,21 @@ c = ori.c(:);
 d = ori.d(:);
 if tangent, a = 1 - 2*(a < 0); end
 
-N = numel(a);
-
-% powers of b, c and d
-bpow = ones(N,deg + 1);
-cpow = ones(N,deg + 1);
-dpow = ones(N,deg + 1);
-for k = 1:deg
-  bpow(:,k+1) = bpow(:,k) .* b;
-  cpow(:,k+1) = cpow(:,k) .* c;
-  dpow(:,k+1) = dpow(:,k) .* d;
-end
-
 % the block of b/c/d degree k is d^k, c*d^(k-1), ..., c^k, b*d^(k-1), ..., b^k,
-% times a if its parity differs from the one of deg
-vals = zeros(N,nchoosek(deg + 3,3));
-idx = 1;
-for k = 0:deg
-  for ib = 0:k
-    for ic = 0:k-ib
-      col = bpow(:,ib+1) .* cpow(:,ic+1) .* dpow(:,k-ib-ic+1);
-      if mod(deg + k,2) == 1, col = col .* a; end
-      vals(:,idx) = col;
-      idx = idx + 1;
-    end
-  end
+% i.e. the b-free part of the previous block times d, its last monomial times
+% c, and the whole previous block times b
+blockSize = (1:deg+1) .* (2:deg+2) / 2;
+last = cumsum(blockSize);
+vals = ones(numel(a),last(end));
+for k = 1:deg
+  prev = last(k) - blockSize(k) + (1:blockSize(k));
+  vals(:,last(k) + (1:k)) = vals(:,prev(1:k)) .* d;
+  vals(:,last(k) + k + 1) = vals(:,prev(k)) .* c;
+  vals(:,last(k) + k + 1 + (1:blockSize(k))) = vals(:,prev) .* b;
 end
+
+% a factor a completes the blocks whose parity differs from the one of deg
+isOdd = repelem(mod(deg + (0:deg),2) == 1,blockSize);
+vals(:,isOdd) = vals(:,isOdd) .* a;
 
 end

@@ -1,8 +1,8 @@
 function flag = get_flag(option_list,flag_list,default)
 % extract flag from option list
 %
-% In case the option occurs more than one time in the option list the first
-% value that meets the type condition is returned.
+% In case several of the flags occur in the option list the last one is
+% returned.
 %
 % Syntax
 %   flag = get_flag(option_list,flag_list,default_flag)

@@ -25,6 +25,10 @@ classdef parentGrainReconstructor < handle
 %  mergeId   - connection between prior and reconstructed grains
 %  graph     - grain graph with edges representing probabilities of adjecent grains to form a parent grain
 %  votes     - table of of votes with as many rows as job.grains
+%  familyId    - family of every grain, computed by calcParentFromRegionEnergy
+%  familyHost  - host orientation of every family
+%  familyScale - scale of the misfit the families were computed at
+%  familyTwin  - twin of the families, empty for none
 %  numChilds     - number of child grains for each parent grain
 %  isTransformed - child grains that have been reverted from child to parent phase
 %  isChild       - child grains that have been reverted from child to parent phase
@@ -35,6 +39,8 @@ classdef parentGrainReconstructor < handle
 %
 % References
 %
+% * R. Hielscher, Parent grain reconstruction by energy minimisation, arXiv,
+% 2026
 % * <https://arxiv.org/abs/2201.02103 The variant graph approach to
 % improved parent grain reconstruction>, arXiv, 2022,
 % * <https://doi.org/10.1107/S1600576721011560 Parent grain reconstruction
@@ -58,6 +64,11 @@ classdef parentGrainReconstructor < handle
 
     votes          % votes computed by calcGBVotes or calcTPVotes
     graph          % graph computed by calcGraph
+
+    familyId       % family of every grain, computed by calcParentFromRegionEnergy or calcTwinPixels
+    familyHost     % host orientation of every family
+    familyScale    % scale of the misfit the families were computed at
+    familyTwin     % twin of the families, empty for none
 
     useBoundaryOrientations = false
     reportFit = true
@@ -96,6 +107,10 @@ classdef parentGrainReconstructor < handle
   properties (Hidden=true, Dependent=true)
     hasVariantGraph
     hasGraph
+  end
+
+  properties (Hidden=true, Transient=true)
+    familyModel    % regions, members and scale of the energies, for calcTwinPixels
   end
 
   methods

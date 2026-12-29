@@ -17,6 +17,15 @@ function [grains,ebsd] = calcGrains(ebsd,varargin)
 %   % thresholds follow the same order as ebsd.CSList and should have the same length
 %   grains = calcGrains(ebsd,'angle',{angl_1 angle_2 angle_3})
 %
+%   % bridge cracks up to 30 pixels wide
+%   grains = calcGrains(ebsd,'alphaCrack',15)
+%
+%   % keep the pores as notIndexed grains instead of filling them
+%   grains = calcGrains(ebsd,'alphaPore',0)
+%
+%   % split grains that are connected through a gap in a subgrain boundary
+%   grains = calcGrains(ebsd,'angle',1.5*degree,'closeInnerBoundary')
+%
 %   % Markovian clustering algorithm
 %   p = 1.5;    % inflation power (default = 1.4)
 %   maxIt = 10; % number of iterations (default = 4)
@@ -36,8 +45,33 @@ function [grains,ebsd] = calcGrains(ebsd,varargin)
 %             smaller than this is returned; the pixels of one that would be
 %             are marked notIndexed
 %  alpha    - fill distances into not indexed regions
+%  alphaPore, alphaPocket, alphaCrack - the fill distance for the notIndexed
+%             regions of that kind, in place of alpha, see classifyNotIndexed.
+%             alphaPore defaults to inf, so a pore is part of its grain;
+%             alphaCrack to 0, so a crack stays open where alpha would
+%             close it; alphaPocket to alpha
+%  kinds    - the kind of every pixel, from classifyNotIndexed, edited or not
+%  straighten - true (default) draws the grain boundaries through filled
+%             regions as straight lines, false along the bisectors between
+%             the measured pixels around them
+%  removeQuadruplePoints - true (default) splits every vertex where four
+%             boundary segments meet into two triple points a quarter of a
+%             pixel apart, joining the diagonal pair of pixels that merges
+%             two grains along the neck between them, else the pair the
+%             criterion connects best; a vertex where neither diagonal passes
+%             the criterion stays a quadruple point; false keeps them all
+%  closeInnerBoundary - continue every inner boundary that stops inside a
+%             grain along the cell edges to the next boundary, by the path
+%             that is short, runs along edges of larger misorientation
+%             than the edges next to them and keeps the direction of the
+%             boundary. The value is the least share of the boundary between
+%             the two grains this separates (default 0.4), where an inner
+%             boundary counts in full and a closing edge by that excess
+%             relative to the threshold; below it they stay one grain
 %  soft     - [angle delta] soft threshold instead of a hard one
 %  fmc       - fast multiscale clustering method
+%  variational - jump at which a boundary pays for its length, the grains
+%             minimise boundary length against orientation jumps, see gbcVariational
 %  mcl       - Markovian clustering algorithm
 %  custom    - use a custom property for grain separation
 %
@@ -49,8 +83,7 @@ function [grains,ebsd] = calcGrains(ebsd,varargin)
 %  delaunay - use a true circumradius-based alpha-complex (exact, not a
 %             raster approximation) instead of the default morphological
 %             closing to partition the spatial domain - see
-%             spatialDecompositionAlpha.m. Useful for large alpha, where
-%             the default's disk structuring element gets slow.
+%             alphaComplexMask. Slower than the default closing.
 %
 % References
 %
@@ -64,52 +97,58 @@ function [grains,ebsd] = calcGrains(ebsd,varargin)
 %   Ultramicroscopy, 2013, 133:16-25>.
 %
 % See also
-% GrainReconstruction GrainReconstructionAdvanced GrainReconstructionMCL
+% GrainReconstruction GrainReconstructionCracks EBSD/classifyNotIndexed
 
 % TODO: we have to rotate everything to xy plane to do the reconstruction
 
 gbc = grainBoundaryCriterion.byOptions(varargin{:});
 
+% an indexed pixel without rotation is notIndexed, e.g. one a previous calcGrains absorbed
+ebsd.phaseId(isnan(ebsd.rotations) & ebsd.isIndexed) = 1;
+
 % a stored grainId of 0 means no grain, as it does for the output
 if check_option(varargin,'grainId'), ebsd.phaseId(ebsd.grainId == 0) = 1; end
 
-% first pass:
-% mark pixels that would become grains smaller than minPixel as notIndexed
-% a criterion enforcing minPixel itself is handed the value and this pass is skipped
-if gbc.handlesMinPixel
+% the lattice depends on the positions alone, every decomposition below shares it
+lat = ebsd.lattice;
 
+% a criterion enforcing minPixel itself is handed the value, otherwise the
+% loop below culls, after a cheap first cull with 'minPixelMethod','grid'
+if gbc.handlesMinPixel
   minPixel = get_option(varargin,'minPixel',[]);
   if ~isempty(minPixel), gbc = gbc.setMinPixel(minPixel); end
-
 else
-
-  removed = minPixelMask(ebsd,gbc,varargin{:});
-  ebsd.phaseId(removed) = 1;
-
+  ebsd.phaseId(minPixelMask(ebsd,gbc,varargin{:})) = 1;
 end
 
-% second pass: Voronoi decomposition
+% Voronoi decomposition
 % V - list of vertices
 % F - list of faces
 % D - cell array of cells
 % I_FD - incidence matrix faces to vertices
-if check_option(varargin,'delaunay')
-  out = spatialDecompositionAlpha(ebsd,varargin{:});
-else
-  out = spatialDecompositionGrid(ebsd,varargin{:});
+% culling changes the map the closing runs on, so repeat until nothing re-fragments (#2574)
+while true
+  out = spatialDecompositionGrid(ebsd,lat,varargin{:});
+  V = out.V;
+  F = out.F;
+  I_FD = remapIFD(out,ebsd);
+  [V,F,I_FD] = splitPinches(V,F,I_FD,out);
+
+  % determine which cells to connect
+  [Dl,Dr] = find(triu(I_FD'*I_FD,1));
+  [A_Db,I_DG] = gbc.segment(ebsd,Dl,Dr,varargin{:});
+  % A_db - neighboring cells with (inner) grain boundary
+  % I_DG - incidence matrix cells to grains
+
+  if ~enforceMinPixel, break; end
 end
-V = out.V;
-F = out.F;
-I_FD = remapIFD(out,ebsd);
 
-% determine which cells to connect
-[Dl,Dr] = find(triu(I_FD'*I_FD==1,1));
-[A_Db,I_DG] = gbc.segment(ebsd,Dl,Dr,varargin{:});
-% A_db - neighboring cells with (inner) grain boundary
-% I_DG - incidence matrix cells to grains
-
-% culling changes the map the closing runs on, so mop up what re-fragmented (#2574)
-enforceMinPixel
+% inner boundaries that stop inside a grain are closed
+if check_option(varargin,'closeInnerBoundary')
+  [A_Db,I_DG] = closeInnerBoundary(V,F,I_FD,A_Db,I_DG,ebsd, ...
+    get_option(varargin,'closeInnerBoundary',0.4,'double'), ...
+    get_option(varargin,'minPixel',1));
+end
 
 % now we remove all empty grains
 notEmpty = full(any(I_FD * I_DG,1)).';
@@ -117,6 +156,12 @@ I_DG = I_DG(:,notEmpty);
 
 % compute grain ids
 grainId = full(I_DG * (1:size(I_DG,2)).');
+
+% boundaries straight through the filled cells, V0 the vertices before
+V0 = V;
+if get_option(varargin,'straighten',true) && ~isempty(out.inFill)
+  [V,F,I_FD,V0] = straightenInFill(V,F,I_FD,grainId,out);
+end
 
 % phaseId of each grain
 phaseId = full(max(I_DG' * ...
@@ -128,16 +173,13 @@ phaseId(phaseId==0) = 1; % why this is needed?
 % I_FDint - faces × cells internal grain boundaries
 [I_FDext, I_FDint, Fext, Fint] = calcBoundary;
 
-if check_option(varargin,'removeQuadruplePoints')
-  [qAdded,qPairs,qF] = removeQuadruplePoints;
+qAdded = 0;
+if gbc.evaluatesPairs && get_option(varargin,'removeQuadruplePoints',true)
+  [qAdded,qF] = removeQuadruplePoints;
 end
 
 % setup grains
-try
-  [poly,inclusionId] = calcPolygonsC(I_FDext * I_DG,Fext,V);
-catch
-  [poly,inclusionId] = calcPolygons(I_FDext * I_DG,Fext,V);
-end
+[poly,inclusionId] = calcPolygonsC(I_FDext * I_DG,Fext,V);
 grains = grain2d( makeBoundary(Fext,I_FDext), ...
   poly, [], ebsd.CSList, phaseId, ebsd.phaseMap, varargin{:}, 'inclusionId', inclusionId);
 
@@ -149,10 +191,18 @@ grains.scanUnit = ebsd.scanUnit;
 % vertices were computed as bare coordinates and know nothing about it
 grains.frame = ebsd.pos.frame;
 
-% merge quadruple grains
-if check_option(varargin,'removeQuadruplePoints') && qAdded > 0
-  mergeQuadrupleGrains;
+% every grain's boundary closes: within a grain, every vertex is met by an
+% even number of segments
+g = repmat(grains.boundary.grainId(:),2,1);
+v = reshape(repmat(grains.boundary.F,2,1),[],1);
+[u,~,k] = unique(v(g > 0) + (g(g > 0) - 1) * size(V,1));
+notClosed = unique(floor((u(mod(accumarray(k,1),2) == 1) - 1) / size(V,1)) + 1);
+if ~isempty(notClosed)
+  error('calcGrains:openBoundary','the boundary of grain %d does not close',notClosed(1));
 end
+
+% merge quadruple grains
+if qAdded > 0, mergeQuadrupleGrains; end
 
 % rotate grains back
 grains = inv(ebsd.rot2Plane) * grains; %#ok<MINV>
@@ -193,7 +243,7 @@ end
 % assign a grainId to pixels entirely within a grain, 0 stays for those on a boundary
 if nargout > 1
   wasNotIndexed = ~ebsd.isIndexed(:);
-  ebsd.grainId = absorbInteriorPixels(grains,ebsd,grainId);
+  ebsd.grainId = absorbInteriorPixels(ebsd,grains,grainId,lat);
 
   absorbed = wasNotIndexed & ebsd.grainId(:) > 0;
   if any(absorbed)
@@ -252,6 +302,7 @@ end
     % remove vertices that are not needed anymore
     [inUse,~,F] = unique(F(isExt | isInt,:));
     V = V(inUse,:);
+    V0 = V0(inUse,:);
     F = reshape(F,[],2);
     Fext = F(isExt(isExt | isInt),:); % external boundary segments
     Fint = F(isInt(isExt | isInt),:); % internal boundary segments
@@ -283,17 +334,16 @@ end
     % ebsdPos lets the constructor orient every chain so that the grain in
     % grainId(:,1) lies to the left of the walk direction
     gB = grainBoundary(V,F,ebsdInd,grainId,ebsd.phaseId,mori,ebsd.CSList,...
-      ebsd.phaseMap,ebsd.id,'ebsdPos',ebsd.pos);
+      ebsd.phaseMap,ebsd.id,'ebsdPos',ebsd.pos,'V0',V0);
     gB.frame = ebsd.pos.frame;
 
   end
 
 
-  function [qAdded,qPairs,qF] = removeQuadruplePoints
+  function [qAdded,qF] = removeQuadruplePoints
 
     quadPoints = accumarray(reshape(Fext(full(any(I_FDext,2)),:),[],1),1) == 4;
     qAdded = 0;
-    qPairs = zeros(0,2);
     qF = zeros(0,2);
 
     if ~any(quadPoints), return; end
@@ -312,17 +362,15 @@ end
     qV = qV(qV ~= reshape(repmat(quadPoints.',8,1),2,[]));
     qV = reshape(qV,4,[]).';
         
-    % compute angle with respect to quadruple point
-    qOmega = reshape(atan2(V(qV,1) - V(repmat(quadPoints,1,4),1),...
-      V(qV,2) - V(repmat(quadPoints,1,4),2)),[],4);
+    % the angles about the quadruple point on the lattice, before the straightening moved it
+    qOmega = reshape(atan2(V0(qV,1) - V0(repmat(quadPoints,1,4),1),...
+      V0(qV,2) - V0(repmat(quadPoints,1,4),2)),[],4);
       
     % sort the angles
     [~,qOrder] = sort(qOmega,2);
       
     % pair the four edges - the two pairings pick out the two diagonals of the
-    % four pixels meeting here. Take the pair the criterion connects most, then
-    % the smaller misorientation, then the pixel positions - all read the
-    % measurements, so the outcome does not depend on the measurement order
+    % four pixels meeting here, ranked by qpRank
     s = size(iqF);
     pairOf = @(o) I_FDext(iqF(sub2ind(s,(1:s(1)).',o(:,1))),:) .* ...
                   I_FDext(iqF(sub2ind(s,(1:s(1)).',o(:,4))),:) + ...
@@ -339,14 +387,13 @@ end
 
     useB = ~okA & okB;
 
+    % B wins on the first key the two pairings differ in
     both = okA & okB;
     if any(both)
-      [cA,omA,keyA] = qpRank(iqDA,both);
-      [cB,omB,keyB] = qpRank(iqDB,both);
-      % criterion first, then the smaller misorientation angle, then the
-      % canonical position key
-      useB(both) = cB(both) > cA(both) | (cB(both) == cA(both) & ...
-        (omB(both) < omA(both) | (omB(both) == omA(both) & keyB(both) < keyA(both))));
+      KA = qpRank(iqDA,both); KB = qpRank(iqDB,both);
+      d = (KB(both,:) > KA(both,:)) - (KB(both,:) < KA(both,:));
+      [~,j] = max(d ~= 0,[],2);
+      useB(both) = d(sub2ind(size(d),(1:size(d,1)).',j)) > 0;
     end
 
     qOrder(useB,:) = orderB(useB,:);
@@ -354,19 +401,33 @@ end
     iqD(useB,:) = iqDB(useB,:);
 
 
-    % some we will not be able to remove
+    % a pair the criterion separates stays a quadruple point, so every added
+    % segment is merged away and none of zero length remains
     ignore = full(sum(iqD,2)) ~= 2;
+    [p,~] = find(iqD(~ignore,:).'); p = reshape(p,2,[]).';
+    ignore(~ignore) = gbc.eval(ebsd,p(:,1),p(:,2)) <= 0;
     iqD(ignore,:) = [];
     quadPoints(ignore) = [];
     iqF(ignore,:) = [];
-    %qV(ignore,:) = [];
+    qV(ignore,:) = [];
     qOrder(ignore,:) = [];
+    if isempty(quadPoints), return; end
     s = size(iqF);
     orderSub = @(i) sub2ind(s,(1:s(1)).',qOrder(:,i));
   
     % add an additional vertex (with the same coordinates) for each quad point
     newVid = (size(V,1) + (1:length(quadPoints))).';
     V = [V;V(quadPoints,:)];
+    V0 = [V0;V0(quadPoints,:)];
+
+    % the two vertices a quarter of a pixel apart, each an eighth toward the cell between its
+    % two edges, so the joined cells meet along a neck of a quarter pixel
+    u = V(qV(sub2ind(s,repmat((1:s(1)).',1,4),qOrder)),:) - repmat(V(quadPoints,:),4,1);
+    u = reshape(u ./ vecnorm(u,2,2),[],4,2);
+    b = @(i) reshape(u(:,i(1),:) + u(:,i(2),:),[],2);
+    w = @(i) fillmissing(b(i) ./ vecnorm(b(i),2,2),"constant",0);
+    V(newVid,:) = V(quadPoints,:) + out.dxy/8 * w([1 2]);
+    V(quadPoints,:) = V(quadPoints,:) + out.dxy/8 * w([3 4]);
   
     % include new vertex into face list, i.e. replace quadpoint -> newVid
     % element-wise, since two adjacent quadruple points share an edge and a
@@ -393,10 +454,6 @@ end
     Fext = [Fext; qF];
     qAdded = sum(newBd);
 
-    % pixel pairs adjacent to each newly added boundary edge, in the same
-    % order as the rows appended to Fext / I_FDext above
-    qPairs = iqD(newBd,:);
-
     % new rows to I_FDext
     I_FDext = [I_FDext; ...
       sparse(repmat((1:qAdded).',1,2), iqD(newBd,:), 1, ...
@@ -407,36 +464,28 @@ end
       
   end
 
-  function [c,omega,key] = qpRank(M,mask)
+  function K = qpRank(M,mask)
     % rank one candidate pairing of a quadruple point
     %
-    % Every row of M selects the two pixels that pairing would separate.
-    % Returns, for the rows in mask, three keys compared in this order:
+    % Every row of M selects the two pixels that pairing joins. Returns,
+    % for the rows in mask, the keys compared in this order, larger first:
     %
-    %  c     - the grain boundary criterion on that pixel pair. The pairing
-    %          with the LARGER value offers the pair the criterion connects
-    %          most, i.e. the one mergeQuadrupleGrains can actually join.
-    %  omega - the misorientation angle of the pair, SMALLER first. The
-    %          criterion answers on three levels only, so it is indifferent
-    %          at most quadruple points; the angle it is derived from
-    %          separates them further and in the same direction - join the
-    %          pair that matches better, which yields fewer and larger
-    %          grains. Inf where no angle is defined (a notIndexed pixel,
-    %          or two different phases), so those never win.
-    %  key   - a last tie break that depends only on where the pixels are:
-    %          the y coordinate of the lexicographically first of the two.
-    %          The two candidate pairings are the two diagonals of the same
-    %          four pixels, so they share a centroid and cannot be told
-    %          apart by a sum - but they do differ in the sign of their
-    %          slope, which is exactly what this reads off.
+    %  - whether the criterion connects the pair and it lies in two grains,
+    %    so that joining it merges them
+    %  - the grain boundary criterion on the pair
+    %  - the misorientation angle of the pair, smaller first; Inf where none
+    %    is defined (a notIndexed pixel, or two different phases)
+    %  - the y coordinate of the lexicographically first of the two pixels,
+    %    smaller first - the two diagonals of four pixels share a centroid
+    %    and differ in the sign of their slope, which this reads off
     %
-    % All three are properties of the measurements. None of them moves when
-    % the same measurements are handed over in a different order, which is
-    % the whole point - see the header of the pairing code above.
+    % All of them read the measurements, so the outcome does not depend on
+    % the order the measurements are handed over in
 
     c     = -inf(size(M,1),1);
     omega =  inf(size(M,1),1);
     key   =  inf(size(M,1),1);
+    K = [c c -omega -key];
     if ~any(mask), return; end
 
     [qpD,~] = find(M(mask,:).');
@@ -464,13 +513,13 @@ end
     qpKey(qpSecond) = qpP2(qpSecond,2);
     key(mask) = qpKey;
 
+    m = c;
+    m(mask) = c(mask) > 0 & grainId(qpD(:,1)) ~= grainId(qpD(:,2));
+    K = [m c -omega -key];
+
   end
 
   function mergeQuadrupleGrains
-
-    % merge a new boundary away when the segmentation criterion sees none
-    connect = gbc.eval(ebsd,qPairs(:,1),qPairs(:,2));
-    toMerge = connect > 0;
 
     % find the added segments by their vertex pair, the constructor reorders them
     gB = grains.boundary;
@@ -481,7 +530,7 @@ end
       'in the grain boundary - the merge step cannot identify them'], ...
       nnz(~found),numel(found));
 
-    [grains, parentId] = merge(grains,gB(loc(toMerge)));
+    [grains, parentId] = merge(grains,gB(loc));
 
     % update I_DG
     I_PC = sparse(1:length(parentId),parentId,1);
@@ -491,22 +540,12 @@ end
     grainId = full(I_DG * (1:size(I_DG,2)).');
   end
 
-  function enforceMinPixel
-    % indexed grains that came out below minPixel despite the cull before
-    % the decomposition - mark their pixels notIndexed, which is what that
-    % pass does to everything it removes
-    %
-    % Reads I_DG only, so it needs no second decomposition. Note this leaves
-    % the cells exactly as the decomposition drew them: a pixel the closing
-    % stranded keeps its oversized cell and simply becomes notIndexed, the
-    % same way the pixels culled before the decomposition do.
-    %
-    % Merging the offenders into a neighbour instead was measured and
-    % dropped: they are stranded in notIndexed regions by construction, so
-    % 14 of 15 across forsterite and small had no neighbour of their own
-    % phase to merge into and fell back to this anyway.
+  function culled = enforceMinPixel
+    % mark the pixels of the indexed grains below minPixel notIndexed, and
+    % report whether there were any
 
     mp = get_option(varargin,'minPixel',1);
+    culled = false;
     if mp <= 1, return; end
 
     szG = full(sum(I_DG,1)).';
@@ -515,7 +554,7 @@ end
 
     % notIndexed grains are not subject to minPixel
     under = szG < mp & szG > 0 & phG > 1;
-    if ~any(under), return; end
+    culled = any(under);
 
     ebsd.phaseId(full(any(I_DG(:,under),2))) = 1;
 

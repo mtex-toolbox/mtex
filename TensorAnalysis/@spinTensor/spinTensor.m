@@ -34,7 +34,7 @@ classdef spinTensor < velocityGradientTensor
         
         Omega = logm(varargin{1});
 
-        if isa(varargin{1},'orientation') && M.CS == M.SS, Omega.CS = M.CS; end
+        if isa(varargin{1},'orientation') && in.CS == in.SS, Omega.CS = in.CS; end
         
       elseif isa(in,'vector3d')
         

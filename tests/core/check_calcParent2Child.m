@@ -65,7 +65,7 @@ opt = {'searchResolution',10*degree,'numLocal',1,'maxSample',300,'scanSample',10
 p = calcParent2Child(mori,p2c0,opt{:});
 q = calcParent2Child(mori,p2c0,opt{:});
 
-assert(angle(p,q) == 0,'calcParent2Child gave two different answers for the same input, by %.4f degree',angle(p,q)/degree);
+assert(isequal([p.a p.b p.c p.d],[q.a q.b q.c q.d]),'calcParent2Child gave two different answers for the same input, by %.4f degree',angle(p,q)/degree);
 
 r = calcParent2Child(mori(randperm(length(mori))),p2c0,opt{:});
 assert(angle(p,r) < 1e-3*degree,'the subsample depends on the input order, by %.4f degree',angle(p,r)/degree);

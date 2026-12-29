@@ -208,15 +208,13 @@ switch name
 
   case 'EBSDAnalysis'
     ebsd = forsteritePatch;
-    key = ipfColorKey(ebsd('Forsterite'));
-    colors = key.orientation2color(ebsd('Forsterite').orientations);
     mtexCanvas;
-    plot(ebsd('Forsterite'),colors,'micronbar','off');
+    plot(ebsd('Forsterite'),'ipfz','micronbar','off');
     polishMTEX;
 
   case 'Grains'
     [~,grains] = forsteriteGrains;
-    grains = smoothBoundary(grains,4);
+    grains = smoothBoundary(grains);
     mtexCanvas;
     plot(grains,grains.area,'micronbar','off');
     hold on
@@ -231,7 +229,7 @@ switch name
     ebsd = mtexdata('csl');
     ebsd = ebsd(inpolygon(ebsd,[170 55 160 160]));
     [grains,ebsd] = calcGrains(ebsd,'minPixel',3);
-    grains = smoothBoundary(grains,5);
+    grains = smoothBoundary(grains);
     gB = grains.boundary('iron','iron');
     twinBoundary = gB(gB.isTwinning(CSL(3,ebsd('iron').CS),3*degree));
     mtexCanvas;
@@ -243,8 +241,7 @@ switch name
     polishMTEX;
 
   case 'EBSD3Analysis'
-    grains = grain3d.load(fullfile(mtexDataPath,'EBSD', ...
-      'SmallIN100_MeshStats.dream3d'));
+    grains = grain3d.load(mtexdatafile('SmallIN100'));
     mtexCanvas;
     plot(grains,grains.meanOrientation,'LineStyle','none','micronbar','off');
     view(132,24); axis tight equal vis3d

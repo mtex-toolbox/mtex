@@ -30,7 +30,7 @@ csAus = ebsd('Aus').CS;
 
 % Segment and smooth the grains.
 [grains,ebsd] = calcGrains(ebsd,'angle',5*degree,'minPixel',2);
-grains = smoothBoundary(grains,4);
+grains = smoothBoundary(grains);
 
 %% Inspect the retained parent phase
 %
@@ -138,7 +138,7 @@ mori = inv(childOri) * parentOri;
 fitKS = mean(angle(mori,KS)) ./ degree
 
 %%
-% The ideal KS relationship has a mean deviation of 3.93 degrees from the
+% The ideal KS relationship has a mean deviation of 3.94 degrees from the
 % measured rotations.
 
 %% Fit the orientation relationship from a known parent
@@ -189,7 +189,7 @@ fitIter = mean(angle(mori,p2cIter)) ./ degree
 
 %%
 % The OR computed only from child-to-child misorientations fits the measured
-% parent-to-child rotations with a mean deviation of 2.49 degrees. It fits
+% parent-to-child rotations with a mean deviation of 2.52 degrees. It fits
 % about as well as the robust mean.
 %
 % This agreement is the important check before the OR is used for
@@ -319,6 +319,6 @@ plot(grains('Fe'),bainColor)
 
 %% Next
 %
-% Continue with <TiBetaReconstruction.html Parent Beta Reconstruction> to
-% use a fitted orientation relationship and variant consistency to recover
-% a parent-grain map when only the child phase remains.
+% Continue with <MaParentGrainReconstruction.html Parent Austenite
+% Reconstruction> to recover the parent grains of a steel in which only the
+% child phase remains.

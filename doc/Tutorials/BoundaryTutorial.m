@@ -30,22 +30,18 @@ grains
 
 %% See the grains before measuring their boundaries
 %
-% The displayed summary reports 121 magnesium grains. The 15 degree
+% The displayed summary reports 95 magnesium grains. The 15 degree
 % reconstruction threshold is an example parameter, not a universal grain
 % definition. <GrainReconstruction.html Grain Reconstruction> explains how
 % to choose and report it.
 %
-% <grain2d.smoothBoundary.html |smoothBoundary|> simplifies, refines, and
-% smooths the pixel staircase by default. This improves trace geometry but
+% <grain2d.smoothBoundary.html |smoothBoundary|> smooths the pixel staircase
+% and then merges the straightened segments. This improves trace geometry but
 % changes the number and length of segments.
 % <GrainSmoothing.html Grain Smoothing> develops that choice.
 
-% create one explicit inverse pole figure colour key
-ipfKey = ipfColorKey(grains.CS);
-grainColor = ipfKey.orientation2color(grains.meanOrientation);
-
 % plot one mean orientation colour per grain
-plot(grains,grainColor)
+plot(grains,'ipfz')
 
 %% Reading the orientation map
 % The narrow lamellae crossing the larger grains have colours that differ
@@ -61,8 +57,8 @@ plot(grains,grainColor)
 gB = grains.boundary
 
 %% Reading the boundary summary
-% The summary reports 3359 segments after smoothing. Of these, 2751 lie
-% between two magnesium grains and 608 form the outer rim, which appears in
+% The summary reports 1415 segments after smoothing. Of these, 1368 lie
+% between two magnesium grains and 47 form the outer rim, which appears in
 % the |notIndexed| row because there is no grain on its other side.
 %
 % In a general map the same row can also contain boundaries next to
@@ -103,7 +99,7 @@ mtexColorbar('title','minimum misorientation angle (degree)')
 %% Measure the dominant angle population
 %
 % The next two displayed values summarize segments, not whole physical
-% interfaces. The median angle is 84.7 degrees, and 58 percent of the
+% interfaces. The median angle is 85.5 degrees, and 64 percent of the
 % segments have angles above 80 degrees.
 
 medianAngle = median(misorientationAngle)

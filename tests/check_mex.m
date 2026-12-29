@@ -344,6 +344,33 @@ out = isequal(c1,c2) && isequal(p1,p2) && isequal(e1,e2);
 
 end
 
+function out = check_expansionMoveC
+
+% three pixels in a row, the middle one far cheaper in member 2: it alone takes 2
+u = [0 1; 0 -5; 0 1]; W = [0 0.5 0.5]; code = [0 1; 2 0];
+[mv,better,Enew] = expansionMoveC(2,true,[1;1;1],[0;0;0],u,[1;1;1],[1;1],[1;2],[2;3],[1;1],W,code,0);
+out = isequal(mv,2) && better && Enew == -4;
+
+end
+
+function out = check_agreementC
+
+% the candidate of the second grain turned by the second symmetry is that of the first
+c = cos(pi/4); S = [1 0 0 0; c 0 0 c].'; Q = cat(3,[1;0;0;0],[c;0;0;-c]);
+[i,j,k] = agreementC(Q,[1 2],3,0,S,zeros(4,0),zeros(3,0),5*degree,0.25,20*degree);
+out = i == 1 && j == 2 && abs(k - 3) < 1e-12;
+
+end
+
+function out = check_pageMaxC
+
+% the dot products of the columns, the largest per column of B and the position of the largest of all
+A = [1 0 0 0; 0 1 1 0].'; B = [0 2 -3 0; NaN NaN NaN NaN].'; F = 2*ones(2);
+V = pageMaxC(A,B); D = pageMaxC(A,1,B,1,F,1); j = pageMaxC(A,1,B,1,F,0);
+out = isequaln(V,repmat([0 NaN; -1 NaN],1,1,9)) && isequaln(D,[1 NaN]) && j == 2;
+
+end
+
 function out = check_jcvoronoi2_mex
 
 % a unit square of sites framed by a ring of dummies
@@ -357,25 +384,6 @@ XY = [[X(:) Y(:)]; [Xd(~isReal) Yd(~isReal)]];
 % every site must keep a cell, and every segment must have two endpoints
 out = size(V,2) == 2 && size(F,2) == 2 && size(I_FD,2) == 16 && ...
   all(sum(I_FD,1) > 0) && all(F(:) >= 1 & F(:) <= size(V,1));
-
-end
-
-function out = check_jcvoronoiDelaunayOnly_mex
-
-[X,Y] = meshgrid(1:4,1:4);
-[Xd,Yd] = meshgrid(0:5,0:5);
-isReal = Xd(:)>=1 & Xd(:)<=4 & Yd(:)>=1 & Yd(:)<=4;
-XY = [[X(:) Y(:)]; [Xd(~isReal) Yd(~isReal)]];
-
-I_fast = jcvoronoiDelaunayOnly_mex(XY,16,0.01);
-[~,~,I_full] = jcvoronoi2_mex(XY,16,0.01);
-
-% the fast path may add adjacencies but must never miss one - see
-% check_jcvoronoiDelaunayOnly
-A_fast = triu((I_fast.'*I_fast)==1,1);
-A_full = triu((I_full.'*I_full)==1,1);
-
-out = ~any(A_full(:) & ~A_fast(:));
 
 end
 

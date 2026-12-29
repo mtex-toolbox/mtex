@@ -35,6 +35,7 @@ classdef (Abstract) grainBoundaryCriterion
 %  @gbcAngle    - threshold on the misorientation angle
 %  @gbcSoft     - a smooth transition instead of a threshold
 %  @gbcFMC      - fast multiscale clustering
+%  @gbcVariational - minimiser of boundary length against orientation jumps
 %  @gbcVariants - boundaries between variants of a parent grain
 %  @gbcCustom   - criterion given by a function handle
 %
@@ -90,6 +91,15 @@ methods
     % regions internally answers true, and that pass - a second complete
     % evaluation of the criterion - is skipped.
     tf = false;
+  end
+
+  function tf = evaluatesPairs(obj) %#ok<MANU>
+    % Does eval on a list of pixel pairs answer for each pair on its own?
+    %
+    % calcGrains asks the criterion about the diagonal pairs of pixels at the
+    % quadruple points. A criterion that clusters the whole map answers false,
+    % and the quadruple points are left as they are.
+    tf = true;
   end
 
   function obj = setMinPixel(obj,minPixel) %#ok<INUSD>
@@ -159,6 +169,8 @@ methods (Static)
       gbc = getClass(varargin,'grainBoundaryCriterion',gbcFMC(varargin{:}));
     elseif check_option(varargin,'soft')
       gbc = getClass(varargin,'grainBoundaryCriterion',gbcSoft(varargin{:}));
+    elseif check_option(varargin,'variational')
+      gbc = getClass(varargin,'grainBoundaryCriterion',gbcVariational(varargin{:}));
     elseif check_option(varargin,'variants')
       gbc = getClass(varargin,'grainBoundaryCriterion',gbcVariants(varargin{:}));
     elseif check_option(varargin,'grainId')

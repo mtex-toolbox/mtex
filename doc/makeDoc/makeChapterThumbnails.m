@@ -257,7 +257,7 @@ switch name
     mtexdata twins silent
     ebsd = evalin('base','ebsd');
     grains = calcGrains(ebsd,'threshold',5*degree);
-    grains = smoothBoundary(grains,5);
+    grains = smoothBoundary(grains);
     plot(grains,grains.meanOrientation,'micronbar','off','faceAlpha',0.45)
     hold on
     plot(grains.boundary,grains.boundary.misorientation.angle./degree,'linewidth',6)
@@ -280,14 +280,14 @@ switch name
     mtexdata forsterite silent
     ebsd = evalin('base','ebsd');
     ebsd = ebsd(inpolygon(ebsd,[5 2 10 5]*10^3));
-    plot(ebsd('Forsterite'),ebsd('Forsterite').orientations,'micronbar','off')
+    plot(ebsd('Forsterite'),'ipfz','micronbar','off')
 
   case 'Grains'
     mtexdata forsterite silent
     ebsd = evalin('base','ebsd');
     ebsd = ebsd(inpolygon(ebsd,[5 2 10 5]*10^3));
     grains = calcGrains(ebsd,'threshold',10*degree);
-    plot(ebsd('Forsterite'),ebsd('Forsterite').orientations,'micronbar','off')
+    plot(ebsd('Forsterite'),'ipfz','micronbar','off')
     hold on
     plot(grains.boundary,'lineWidth',1.5)
     hold off
@@ -298,14 +298,14 @@ switch name
     ebsd = evalin('base','ebsd');
     ebsd = ebsd(inpolygon(ebsd,[5 2 10 5]*10^3));
     grains = calcGrains(ebsd,'threshold',10*degree);
-    grains = smoothBoundary(grains,5);
+    grains = smoothBoundary(grains);
     plot(grains.boundary,'lineWidth',4,'lineColor',[0.1 0.1 0.1])
     hold on
     plot(grains.triplePoints,'color','r','MarkerSize',9)
     hold off
 
   case 'EBSD3Analysis'
-    grains = grain3d.load(fullfile(mtexDataPath,'EBSD','SmallIN100_MeshStats.dream3d'));
+    grains = grain3d.load(mtexdatafile('SmallIN100'));
     plot(grains,grains.meanOrientation,'LineStyle','none','micronbar','off')
     % seen from straight above a volume looks like a map, which defeats the point
     view(135,25); axis vis3d

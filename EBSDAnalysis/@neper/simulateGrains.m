@@ -31,25 +31,17 @@ else
   numGrains=length(ori);
 end
 
-if check_option(varargin,'silent')
-  screenOutput = ['>> ' this.filePath 'neper.log'];
-else
-  screenOutput = '';
-end
-
 morpho = char(this.morpho);
 if check_option(varargin,'aspectRatio')
   morpho = [morpho,',aspratio (' ...
     xnum2str(get_option(varargin,'aspectRatio'),'delimiter',',') ')'];
 end
 
-com  = [this.cmdPrefix ' neper -T -n ' num2str(numGrains) ' -id ' num2str(this.id) ...
+runNeper(this,['-T -n ' num2str(numGrains) ' -id ' num2str(this.id) ...
   ' -morpho "' morpho '"' ...
   ' -morphooptistop "iter=' num2str(this.iterMax) '"' ...
   ' -domain "' char(this.geometry) '"' ...
-  ' -o ' this.filePathUnix this.fileName3d screenOutput];
-
-system(com);
+  ' -o ' this.fileName3d],varargin{:});
 
 grains = grain3d.load([this.filePath this.fileName3d '.tess'],'CS',ori.CS);
 

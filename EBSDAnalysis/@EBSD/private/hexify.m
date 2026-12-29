@@ -54,7 +54,7 @@ assert(numel(unique(newId)) == numel(newId), ...
 % deformation aware, and the measured nodes are put back exactly afterwards
 isIndexed = ebsd.isIndexed(:);
 if ~any(isIndexed), isIndexed = true(size(pos2d,1),1); end
-reconstructPos = latticeModel(pos2d,ij,isIndexed,mean(vecnorm(A,2,1)));
+reconstructPos = latticeModel(pos2d,ij,isIndexed,A);
 
 [allRow,allCol] = ndgrid(1:sGrid(1),1:sGrid(2));
 allJ = allRow(:) - 1;
@@ -87,7 +87,7 @@ else
     reshape(ebsd.id,[numel(ebsd.id),1]),pos.x,pos.y,'nearest');
 
   % no interpolation further than one unit cell
-  [~,dist] = knnsearch(pos2d,[pos.x(:),pos.y(:)],'K',1,'Distance','euclidean');
+  [~,dist] = pointSearch(pos2d,[pos.x(:),pos.y(:)],1);
   toIgnore = reshape(dist,sGrid) >= mean(norm(unitCell));
 
   phaseId = nan(sGrid);

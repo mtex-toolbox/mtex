@@ -28,10 +28,7 @@ mtexdata olivine silent
 [grains,ebsd] = calcGrains(ebsd,'minPixel',5);
 olivine = ebsd('olivine');
 
-ipfKey = ipfColorKey(olivine);
-ipfColors = ipfKey.orientation2color(olivine.orientations);
-
-plot(olivine,ipfColors);
+plot(olivine,'ipfz');
 hold on
 plot(grains.boundary,'lineWidth',1.5);
 hold off

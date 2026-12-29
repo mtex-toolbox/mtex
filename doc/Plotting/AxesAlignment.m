@@ -189,17 +189,14 @@ cs = crystalSymmetry('321','X||a')
 
 mtexdata titanium silent
 
-ipfKey = ipfColorKey(ebsd.orientations);
-ipfColor = ipfKey.orientation2color(ebsd.orientations);
-
-plot(ebsd,ipfColor,'how2plot','y↑→x','refFrame','on','figSize','small')
+plot(ebsd,'ipfz','how2plot','y↑→x','refFrame','on','figSize','small')
 
 %%
 % The indicator shows y north and x east, matching the explicit convention.
 % Changing the plotting convention turns the indicator with the map.
 
 figure
-plot(ebsd,ipfColor,'how2plot','y←↑x','refFrame','on','figSize','small')
+plot(ebsd,'ipfz','how2plot','y←↑x','refFrame','on','figSize','small')
 
 %%
 % In the second map y points west and x points north. The colours remain
@@ -207,7 +204,7 @@ plot(ebsd,ipfColor,'how2plot','y←↑x','refFrame','on','figSize','small')
 % The indicator can be disabled for one plot with |'refFrame','off'| or for
 % the entire session with |setMTEXpref('showRefFrame','off')|.
 
-plot(ebsd,ipfColor,'how2plot','y↑→x','refFrame','off','figSize','small')
+plot(ebsd,'ipfz','how2plot','y↑→x','refFrame','off','figSize','small')
 
 %%
 % The final map keeps the first alignment but omits only the indicator.

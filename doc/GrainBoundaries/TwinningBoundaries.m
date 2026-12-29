@@ -27,12 +27,9 @@ mtexdata twins silent
 
 % reconstruct and smooth the grains
 [grains,ebsd] = calcGrains(ebsd,'angle',5*degree,'minPixel',3);
-grains = smoothBoundary(grains,5);
+grains = smoothBoundary(grains);
 
-% compute the colours explicitly to keep the published output quiet
-colorKey = ipfColorKey(grains);
-grainColor = colorKey.orientation2color(grains.meanOrientation);
-plot(grains,grainColor)
+plot(grains,'ipfz')
 
 % store the crystal symmetry of magnesium
 CS = grains.CS;
@@ -171,7 +168,7 @@ candidateTracePercent = 100 * sum(twinBoundary.segLength) ./ ...
 % the test. They account for about half of the total trace length.
 
 close all;
-plot(grains,grainColor)
+plot(grains,'ipfz')
 hold on
 plot(twinBoundary,'linecolor','w','linewidth',4,...
   'displayName','candidate twin boundary')

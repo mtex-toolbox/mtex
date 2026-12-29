@@ -47,7 +47,7 @@ ebsd = ebsd('indexed');
 
 % reconstruct and smooth the grains
 [grains,ebsd] = calcGrains(ebsd,'angle',5*degree,'minPixel',5);
-grains = smoothBoundary(grains,5);
+grains = smoothBoundary(grains);
 mapGrains = grains;
 
 % plot forsterite orientations and the reconstructed boundary network
@@ -121,7 +121,7 @@ largestForsteriteArea = max(forsteriteArea)
 largestForsteriteFraction = largestForsteriteArea ./ sum(grains.area)
 
 %%
-% The largest forsterite section covers 2.805 mm² and accounts for 15.31
+% The largest forsterite section covers 2.942 mm² and accounts for 11.84
 % percent of the analysed interior-grain area. The many small grains have
 % not gone away; area weighting has changed how much each one counts.
 
@@ -142,8 +142,8 @@ sum(grains(9).boundary.segLength)
 
 %%
 % The two pairs react differently to processing. |numPixel| remains tied to
-% the measurements, whereas smoothing resamples the outline and can change
-% both |boundarySize| and |perimeter|. By default, |perimeter| measures only
+% the measurements, whereas smoothing moves and merges the boundary segments
+% and can change both |boundarySize| and |perimeter|. By default, |perimeter| measures only
 % the outer loop. The option |'withInclusion'| adds the loops around grains
 % enclosed inside it.
 
@@ -184,7 +184,7 @@ plot(grains,grains.shapeFactor)
 mtexColorbar('title','shape factor')
 
 %%
-% The minimum, median, and maximum are 1.058, 1.221, and 1.662. In the map,
+% The minimum, median, and maximum are 1.049, 1.192, and 1.832. In the map,
 % the high-value yellow grains are visibly lobed or elongated, while compact
 % grains are dark blue. The measure cannot tell those causes apart: a smooth
 % ellipse and a round grain with a frayed boundary can have the same value.
@@ -227,13 +227,12 @@ plot(grains,grains.paris)
 mtexColorbar('title','paris')
 
 %%
-% The median |paris| is 2.77 percent, its maximum is 43.30, and its
-% correlation with |shapeFactor| is 0.472. Among the complete grains, both
-% measures select the same extreme grain. In the full plotted map, including
-% truncated edge grains, they select different extremes. Their partial
-% agreement is the point: |shapeFactor| counts elongation as a departure
-% from a circle, whereas |paris| does not. The changed selection also shows
-% why the edge-grain rule belongs in a reported method.
+% The median |paris| is 2.96 percent, its maximum is 44.31, and its
+% correlation with |shapeFactor| is 0.465. The two measures select
+% different extreme grains, among the complete grains and in the full
+% plotted map with its truncated edge grains alike. Their partial agreement
+% is the point: |shapeFactor| counts elongation as a departure from a
+% circle, whereas |paris| does not.
 
 %% Perimeter-area fractal dimension
 %
@@ -254,8 +253,8 @@ mtexdata forsterite silent
 rawGrains = calcGrains(ebsd);
 rawGrains = rawGrains(~rawGrains.isBoundary);
 
-% use five smoothing iterations for the main estimate
-grains = smoothBoundary(rawGrains,5);
+% smooth the boundaries for the main estimate
+grains = smoothBoundary(rawGrains);
 
 close all
 scatter(grains.equivalentRadius,grains.perimeter)
@@ -274,7 +273,7 @@ hold off
 
 %%
 % The points scatter around the fitted line because individual grains are
-% not scaled copies of one shape. The fitted slope, 1.010, is the estimated
+% not scaled copies of one shape. The fitted slope, 1.078, is the estimated
 % perimeter-area fractal dimension.
 
 fractalDimension = ab(1)
@@ -284,27 +283,22 @@ fractalDimension = ab(1)
 % feature, small grains provide very few boundary samples, and smoothing
 % removes exactly the excursions that the measure is intended to count.
 % The next comparison reuses one reconstruction so that only the boundary
-% processing changes. The zero-iteration case is the actual pixel
-% staircase; calling |smoothBoundary(rawGrains,0)| would still simplify and
-% resample it.
+% processing changes. With zero steps |smoothBoundary| moves no vertex and
+% only merges segments that lie within a tenth of a pixel of a straight line,
+% so the first case is the pixel staircase itself.
 
 for iter = [0 5 25]
-  if iter == 0
-    g = rawGrains;
-  else
-    g = smoothBoundary(rawGrains,iter);
-  end
+  g = smoothBoundary(rawGrains,iter);
   ab = polyfit(log(g.equivalentRadius),log(g.perimeter),1);
-  fprintf('%2d smoothing iterations: fractal dimension %.3f\n',iter,ab(1));
+  fprintf('%2d smoothing steps: fractal dimension %.3f\n',iter,ab(1));
 end
 
 %%
-% The pixel staircase gives 1.127 because grid corners add artificial
-% length. Five iterations give 1.010, while 25 iterations push the estimate
-% to 0.964, below the range of a self-similar plane curve. That is a
-% diagnostic that the estimator's assumptions have failed, not a physical
-% property of the rock. Compare specimens only after matching the pixel
-% resolution, grain-size cutoff, segmentation, and smoothing procedure.
+% The pixel staircase gives 1.116 because grid corners add artificial
+% length. Five steps give 1.086 and 25 steps 1.077. The estimate thus
+% measures the smoothing as much as the rock.
+% Compare specimens only after matching the pixel resolution, grain-size
+% cutoff, segmentation, and smoothing procedure.
 
 %% Further reading
 %

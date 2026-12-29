@@ -265,7 +265,7 @@ copy; only what is still open is summarised here.
 | O35 | Antipodal `SO3FunMLS` gave wrong values for every symmetry, relative error 0.17 for 222/222 where the same data without the flag gives 1.5e-3 — **fixed 2026-10-16**: `eval` adds the inverted nodes as nodes of their own, as `orientation/find` does since aa49c21d1; doing without stored copies is O38, the memory use at degree 4 is O39 | 3 | 1 | done | — | [→](#o35) |
 | O36 | Degree-0 `S2FunMLS` and `SO3FunMLS` with range search returned 0 at a center with no node within `delta` — **fixed 2026-10-16**: such a center takes a minimal KNN neighborhood, as at degree 1 and higher, checked in `core/check_MLSFun` | 1 | 0 | done | — | [→](#o36) |
 | O37 | The `distance` property of the MLS functions was set and never read — **done 2026-10-16**: property, option and help lines deleted | 0 | 0 | done | — | [→](#o37) |
-| O38 | MLS follow-ups of the `MLSFun` refactor: no symmetrisation in `SO3FunMLS/eval` (O35 for good, no auxiliary grid rebuilt per call), QR for unregularized local systems, a faster search for SO3 nodes - with 432 on both sides `orientation/find` dominates construction, 24 s at degree 2 and 274 s at degree 4 for 1500 nodes | 1 | 1 | planned | — | docs/agents/mlsfun-refactor.md |
+| O38 | MLS follow-ups of the `MLSFun` refactor: no symmetrisation in `SO3FunMLS/eval` (O35 for good, no auxiliary grid rebuilt per call) and QR for unregularized local systems | 1 | 1 | planned | — | docs/agents/mlsfun-refactor.md |
 | O39 | `orientation/find` with two nontrivial symmetries held k × \|G\| candidates per query for all queries at once: constructing an antipodal 432/432 `SO3FunMLS` from 1500 nodes at degree 4 exceeded 12 GB — **fixed 2026-10-16**: both k-nearest loops take the queries in batches of about 2 GB and share one KD tree; peak 2.4 GB for the whole MATLAB, construction 300 s. A single query point with symmetry failed before and works now | 2 | 0 | done | — | [→](#o39) |
 
 ---
@@ -383,7 +383,7 @@ copy; only what is still open is summarised here.
 | B13 | The 5.6.0 download link on the website is broken | 1 | 0 | bug | — | #687 |
 | B14 | Better advertisement of the toolbox | 1 | 1 | idea | — | — |
 | B15 | Add a `CITATION.cff` so GitHub shows how to cite MTEX. A draft (authors Hielscher, Bachmann, Kilian, Niessen, Nyyssönen, ...) is stashed in the repository as "CITATION.cff for MTEX, to add later (TODO B15)": `git stash list`, then `git checkout stash@{N}^3 -- CITATION.cff` | 1 | 0 | planned | — | — |
-| B16 | Host large data files as assets of a GitHub release `data` on `mtex-toolbox/mtex` instead of Git LFS: upload `SmallIN100_MeshStats.dream3d` (176 MB), let `mtexdata` fetch it from `releases/download/data/<file>` and cache it in `data/`, point its six callers at `mtexdata`, `git rm` the file and drop the `*.dream3d` LFS rule. The twinTree `.mat` files of `br/latticeDeformation` (18/32/93 MB) go to the same release once they may be public | 1 | 0 | planned | — | tools/mtexdata.m, .gitattributes |
+| B16 | Large data files out of Git LFS — **done 2026-12-02**: `SmallIN100_MeshStats.dream3d` (176 MB) is untracked and the `*.dream3d` LFS rule dropped; `mtexdatafile('SmallIN100')` fetches it on first use from release `v1` of `mtex-toolbox/mtex-data`. The twinTree `.mat` files of `br/latticeDeformation` (18/32/93 MB) go to a release of `mtex-data` once they may be public | 1 | 0 | done | — | tools/mtexdatafile.m, .gitattributes |
 
 ---
 
@@ -795,9 +795,8 @@ Profiled on `$HOME/mtex/data/1C_1.ctf` (2.5 M pixels) 2026-07-22.
 single biggest cost. `br/analytic-voronoi-grid` holds a rolled-back
 `analyticGridDecomposition` helper for `spatialDecompositionGrid.m` that
 skips the sweep entirely on gap-free regular grids, where every real cell
-keeps exactly its own pixel. Not re-verified against current code. The
-adjacency-only first pass was closed separately by the `'delaunayOnly'` flag
-(commit `13db5772a`). Second lead: `gbc.eval` inside `doSegmentation` costs
+keeps exactly its own pixel. The grid path no longer runs the sweep:
+`latticeVoronoi` clips every cell against its lattice neighbours. Second lead: `gbc.eval` inside `doSegmentation` costs
 0.71 s of 1.47 s — unclear whether there is real redundancy there or just
 inherent per-pair cost.
 
@@ -857,7 +856,7 @@ Kept verbatim from the old file as the list to review together:
 
 `EBSDsquare/gridBoundary` and `EBSDhex/gridBoundary` were also on this list;
 both were deleted 2026-08-10 as dead code. Nothing called them —
-`spatialDecompositionAlpha` builds its own dummy ring in index space.
+`alphaComplexMask` builds its own dummy ring in index space.
 
 `gradientX`/`gradientY` are **done**: they now live on `@EBSD`, are computed
 on `ebsd.lattice`, and the three `error('Todo')` for grids not aligned with

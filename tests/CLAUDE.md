@@ -101,6 +101,7 @@ budget, trim from outside these first.
 | quadruple point merging | `slow/check_removeQuadruplePoints` |
 | 3d grains, face orientation | `slow/check_orientFaces` |
 | convolution, all type pairs | `core/check_convolution` |
+| S2 vector fields — `dot` and `angle` in every representation | `core/check_S2VectorField` |
 | SO3 vector fields — tangent spaces, curl, div, antiderivative, rotate, quadrature | `core/check_SO3TangentVectors` |
 | SO3 vector field approximation — `interpolate`, `SO3VectorFieldRBF` | `slow/check_SO3VectorFieldApprox` |
 | `rotate` on `SO3Fun` subclasses | `core/check_SO3FunRotate` |
@@ -116,7 +117,7 @@ budget, trim from outside these first.
 | S2 kernel normalization | `core/check_S2KernelNormalization` |
 | `S1Fun` arithmetic | `core/check_S1Fun` |
 | `S1Fun/plot` options | `plotting/check_S1FunPlot` |
-| MLS functions (`S2FunMLS`, `SO3FunMLS`, their base `MLSFun`): every evaluation mode, construction routes, the variable-size local solver | `core/check_MLSFun` |
+| MLS functions (`S2FunMLS`, `SO3FunMLS`, their base `MLSFun`): every evaluation mode, construction routes, neighborhoods of strongly varying size | `core/check_MLSFun` |
 | MLS subsampling, on S2 and on SO(3) with crystal symmetry | `slow/check_MLSSubsample` |
 | `radon` options | `core/check_radonOptions` |
 | RBF approximation, every route into it | `slow/check_SO3FunRBFApproximation` |

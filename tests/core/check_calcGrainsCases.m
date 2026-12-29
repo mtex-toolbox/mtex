@@ -50,7 +50,7 @@ end
 checkTransformCommutation(ebsdHex, grains0Hex, thr, 'hex, transformed');
 checkRotateCommutation(ebsdHex, grains0Hex, thr, 'hex, rotated');
 
-%% 'delaunay' flag: true alpha-complex backend (spatialDecompositionAlpha)
+%% 'delaunay' flag: true alpha-complex backend (alphaComplexMask)
 % a regular grid is cocircular everywhere, which is what the alpha complex has to handle
 
 grains0SqD = calcGrains(ebsdSq,'threshold',thr,'delaunay');
@@ -96,7 +96,7 @@ ebsdQP1 = buildQuadPointGrid(cs, 3, [orientation.id(cs), ...
   orientation.byAxisAngle(yvector,3*degree,cs), ...
   orientation.byAxisAngle(zvector,3*degree,cs)]);
 
-gPlain = calcGrains(ebsdQP1,'threshold',qpThr);
+gPlain = calcGrains(ebsdQP1,'threshold',qpThr,'removeQuadruplePoints',false);
 gQP    = calcGrains(ebsdQP1,'threshold',qpThr,'removeQuadruplePoints');
 
 if length(gPlain) ~= 4 || length(gQP) ~= 4
@@ -113,7 +113,7 @@ ebsdQP2 = buildQuadPointGrid(cs, 3, [orientation.id(cs), ...
   orientation.byAxisAngle(yvector,90*degree,cs), ...
   orientation.byAxisAngle(zvector,1*degree,cs)]);
 
-gPlain2 = calcGrains(ebsdQP2,'threshold',qpThr);
+gPlain2 = calcGrains(ebsdQP2,'threshold',qpThr,'removeQuadruplePoints',false);
 [gQP2,ebsdQP2] = calcGrains(ebsdQP2,'threshold',qpThr,'removeQuadruplePoints');
 
 if length(gPlain2) ~= 4 || length(gQP2) ~= 3
@@ -174,7 +174,7 @@ checkMinPixel(calcGrains(ebsdMPhex,'threshold',thr,'minPixel',2), 2, 1, ...
   'hex, single stray pixel');
 
 % #2574: culling elsewhere moves the closing raster and strands a pixel across a gap
-checkMinPixel(calcGrains(mtexdata('small','silent'),'minPixel',3), 3, 24, ...
+checkMinPixel(calcGrains(mtexdata('small','silent'),'minPixel',3), 3, 23, ...
   'stranded pixel, mtexdata small');
 
 %% every grain polygon must be a closed ring enclosing a positive area
@@ -185,10 +185,10 @@ rng(3);
 ebsdRing = EBSDsquare([],rotation.rand(30,30),2*ones(30,30),[0 1], ...
   {'notIndexed',csRing},'dxy',[0.3 0.3]);
 
-for optRing = {{}, {'removeQuadruplePoints'}}
+for optRing = {{'removeQuadruplePoints',false}, {}}
 
   what = 'calcGrains';
-  if ~isempty(optRing{1}), what = 'calcGrains + removeQuadruplePoints'; end
+  if ~isempty(optRing{1}), what = 'calcGrains without removeQuadruplePoints'; end
 
   gRing = calcGrains(ebsdRing,'threshold',thr,optRing{1}{:});
 
@@ -237,7 +237,7 @@ gQPa = calcGrains(qpIn,  'threshold',thr,'removeQuadruplePoints');
 gQPb = calcGrains(qpShuf,'threshold',thr,'removeQuadruplePoints');
 
 % the test is vacuous unless the option actually does something here
-gQPplain = calcGrains(qpIn,'threshold',thr);
+gQPplain = calcGrains(qpIn,'threshold',thr,'removeQuadruplePoints',false);
 if length(gQPa) == length(gQPplain)
   error(['removeQuadruplePoints changed nothing on this map (%d grains ' ...
     'either way), so the order invariance below is not being tested'], ...
@@ -308,8 +308,141 @@ end
 
 checkInsideEmptyQuery(cs, thr);
 checkGrainIdRoundTrip(ebsdSq, thr);
+checkResegmentOutput(ebsdSq, thr);
+checkAbsorbDistorted(cs, thr);
+checkNotIndexedKinds(cs, thr);
+checkWideCrack(cs, thr);
+checkVariational();
+checkDistortedHex(cs, thr);
+checkDistortedHoles(cs, thr);
 
 disp('calcGrains cases: all checks passed');
+
+end
+
+% ===========================================================================
+function checkNotIndexedKinds(cs, thr)
+% a pore, a pocket and a crack, each closed by its own radius alone
+%
+% 4 x 4 blocks of 12 pixels; the crack cuts the second block column, the
+% pore sits inside block (2,3), the pocket where four blocks meet
+
+n = 48;
+blockId = kron(reshape(1:16,4,4),ones(12));
+rot = rotation.id(n,n);
+oris = orientation.byAxisAngle(zvector,(1:16)*7*degree,cs);
+for k = 1:16, rot(blockId == k) = oris(k); end
+[c,r] = meshgrid(1:n,1:n);
+inCrack = c >= 15 & c <= 21;
+inPore = hypot(r-18.5,c-30.5) <= 4.3;
+inPocket = hypot(r-36.5,c-36.5) <= 4.3;
+phaseId = 2 - (inCrack | inPore | inPocket);
+ebsd = EBSDsquare([],rot,phaseId,[0 1],{'notIndexed',cs},'dxy',[1 1]);
+
+kinds = reshape(classifyNotIndexed(ebsd,'threshold',thr),n,n);
+if ~isequal(kinds == "pore",inPore) || ~isequal(kinds == "pocket",inPocket) || ...
+    ~isequal(kinds == "crack",inCrack)
+  error('classifyNotIndexed: %d pore, %d pocket, %d crack pixels, expected %d, %d, %d', ...
+    nnz(kinds == "pore"),nnz(kinds == "pocket"),nnz(kinds == "crack"), ...
+    nnz(inPore),nnz(inPocket),nnz(inCrack));
+end
+
+% 16 grains, 4 of them cut in two by the crack, plus the pocket; the pore
+% is filled by default and kept by a radius below alpha
+expected = {{},21; {'alphaPore',0},22; {'alphaPocket',inf},20; {'alphaCrack',inf},17; ...
+  {'alphaPocket',inf,'alphaCrack',inf},16; ...
+  {'alphaCrack',inf,'delaunay'},17; ...
+  {'alphaCrack',inf,'kinds',mergecats(kinds,["crack" "pocket"],"pocket")},21};
+for k = 1:size(expected,1)
+  grains = calcGrains(ebsd,'threshold',thr,expected{k,1}{:});
+  if length(grains) ~= expected{k,2}
+    opt = expected{k,1}(cellfun(@ischar,expected{k,1}));
+    error('calcGrains with %s: expected %d grains, got %d', ...
+      strjoin(opt,','),expected{k,2},length(grains));
+  end
+end
+
+end
+
+% ===========================================================================
+function checkWideCrack(cs, thr)
+% a crack far wider than 2*alpha, bridged whole: every pixel lies in the
+% polygon of its grain and the polygons tile the crack, so the Voronoi cells
+% reached across the fill; 150 rows make a 25 wide crack elongated enough
+
+blockId = kron(reshape(1:40,10,4),ones(15));
+rot = rotation.id(150,60);
+oris = orientation.byAxisAngle(zvector,(1:40)*7*degree,cs);
+for k = 1:40, rot(blockId == k) = oris(k); end
+[c,~] = meshgrid(1:60,1:150);
+phaseId = 2 - (c >= 23 & c <= 47);
+ebsd = EBSDsquare([],rot,phaseId,[0 1],{'notIndexed',cs},'dxy',[1 1]);
+
+[grains,ebsd] = calcGrains(ebsd,'threshold',thr,'alphaCrack',inf);
+if any(~grains.isIndexed)
+  error('wide crack: %d notIndexed grains', nnz(~grains.isIndexed));
+end
+x = ebsd.x(:); y = ebsd.y(:); gId = ebsd.grainId(:);
+covered = false(size(x));
+for id = grains.id.'
+  Vp = grains.V(grains('id',id).poly{1});
+  in = inpolygon(x, y, Vp.x, Vp.y);
+  if ~all(in(gId == id))
+    error('wide crack: a pixel of grain %d lies outside its polygon', id);
+  end
+  covered = covered | in;
+end
+% where the fill meets the map edge the exterior takes a notch, so the
+% tiling is tested away from the edge
+away = y > min(y) + 15 & y < max(y) - 15;
+if ~all(covered(away))
+  error('wide crack: %d pixel centres away from the map edge lie in no polygon', ...
+    nnz(~covered & away));
+end
+
+end
+
+% ===========================================================================
+function checkVariational()
+% gbcVariational on three stripes of a bent lattice, the 3.6 degree steps
+% between them smeared over three pairs of 1.2 degree: the threshold at delta
+% sees one grain, the criterion three, and the same three whichever
+% symmetric equivalent each pixel stores
+
+cs = crystalSymmetry('m-3m','mineral','test');
+S = rotation(cs.properGroup);
+o0 = orientation.byEuler(20*degree,35*degree,10*degree,cs);
+n = 24;
+[c,r] = meshgrid(0:n-1,0:n-1);
+
+for hex = [false true]
+
+  if hex, x = c + mod(r,2)/2; y = r*sqrt(3)/2; else, x = c; y = r; end
+  w = 1.2*degree*(min(max(x-6.5,0),3) + min(max(x-14.5,0),3)) + 0.4*degree*y;
+  rng(1);
+  rot = rotation.byAxisAngle(zvector,w(:) + 0.1*degree*randn(n^2,1)) .* o0;
+  ebsd = gridify(EBSD(vector3d(x(:),y(:),0),rot,ones(n^2,1),{cs},struct()));
+
+  if length(calcGrains(ebsd,'angle',1.5*degree)) ~= 1
+    error('%s: the threshold finds the smeared steps, the check is vacuous', ...
+      class(ebsd));
+  end
+
+  [grains,ebsd1] = calcGrains(ebsd,'variational',1.5*degree);
+  if length(grains) ~= 3 || any(abs(grains.numPixel - n^2/3) > n)
+    error('%s, gbcVariational: expected three stripes of about %d pixels, got [%s]', ...
+      class(ebsd), n^2/3, num2str(grains.numPixel.'));
+  end
+
+  sym = S(randi(length(S),length(ebsd),1));
+  ebsd.rotations = ebsd.rotations .* reshape(sym,size(ebsd.rotations));
+  [~,ebsd2] = calcGrains(ebsd,'variational',1.5*degree);
+  if ~isequal(ebsd1.grainId,ebsd2.grainId)
+    error(['%s, gbcVariational: the grains depend on which symmetric ' ...
+      'equivalent a pixel stores'], class(ebsd));
+  end
+
+end
 
 end
 
@@ -332,6 +465,44 @@ n1 = accumarray(ebsd.grainId(isIn),1);
 n2 = accumarray(ebsd2.grainId(ebsd2.grainId(:) > 0),1);
 if ~isequal(sort(n1), sort(n2))
   error('grains from grainId own different pixels than the stored grainId');
+end
+
+end
+
+% ===========================================================================
+function checkResegmentOutput(ebsd, thr)
+% calcGrains on its own returned map gives the same grains, absorbed notIndexed pixels included
+
+isHole = false(size(ebsd));
+isHole(3,3) = true;
+ebsd.phaseId(isHole) = 1;
+[grains,ebsd] = calcGrains(ebsd,'threshold',thr);
+if ~any(isnan(ebsd.rotations(:)) & ebsd.isIndexed(:))
+  error('re-segmenting the returned map: the hole was not absorbed, the check is vacuous');
+end
+grains2 = calcGrains(ebsd,'threshold',thr);
+if length(grains2) ~= length(grains)
+  error('calcGrains on its own returned map gives %d grains instead of %d', ...
+    length(grains2), length(grains));
+end
+
+end
+
+% ===========================================================================
+function checkAbsorbDistorted(cs, thr)
+% a notIndexed pixel takes the same grain on a map stretched by up to 2 % along x
+
+ebsd = buildSquareBlockGrid(cs, 12, 4, ...
+  orientation.byAxisAngle(zvector,(1:16)*7*degree,cs));
+ebsd.phaseId(3:5:end) = 1;
+yMax  = max(ebsd.pos.y(:));
+ebsdT = transform(ebsd, @(p) vector3d(p.x .* (1 + 0.02*p.y/yMax), p.y, p.z));
+
+[~,ebsd]  = calcGrains(ebsd,'threshold',thr);
+[~,ebsdT] = calcGrains(ebsdT,'threshold',thr);
+if ~isequal(ebsd.grainId, ebsdT.grainId)
+  error('distorted map: %d of %d pixels take another grain', ...
+    nnz(ebsd.grainId ~= ebsdT.grainId), numel(ebsd.grainId));
 end
 
 end
@@ -385,6 +556,31 @@ if length(filled) ~= length(ebsd)
   error('fill of a complete map changed its length from %d to %d', ...
     length(ebsd), length(filled));
 end
+
+end
+
+% ===========================================================================
+function checkDistortedHex(cs, thr)
+% a hex map wide enough for its distortion to add up to several cells keeps its grains
+
+ebsd = buildHexBlockGrid(cs, 15, 4, orientation.byAxisAngle(zvector,(1:16)*7*degree,cs));
+yMax = max(ebsd.pos.y(:));
+grains = calcGrains(transform(ebsd, @(p) vector3d(p.x.*(1 + 0.05*p.y/yMax),p.y,p.z)),'threshold',thr);
+if length(grains) ~= 16 || any(grains.numPixel ~= 15^2)
+  error('distorted hex map: expected 16 grains of 225 pixels, got %d of %d to %d pixels', ...
+    length(grains), min(grains.numPixel), max(grains.numPixel));
+end
+
+end
+
+% ===========================================================================
+function checkDistortedHoles(cs, thr)
+% the cells around notIndexed pixels of a slightly distorted map close
+
+n = 48; rng(10);
+ebsd = EBSDsquare([],rotation.id(n,n),2 - (rand(n) < 0.3),[0 1],{'notIndexed',cs},'dxy',[1 1]);
+ebsd = transform(ebsd, @(p) vector3d(p.x.*(1 + 0.005*p.y/n),p.y,p.z));
+checkClosedBoundary(calcGrains(ebsd,'threshold',thr),'distorted map with holes');
 
 end
 

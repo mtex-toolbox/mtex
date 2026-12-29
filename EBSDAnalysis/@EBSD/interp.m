@@ -44,7 +44,7 @@ newPos = ebsd.rot2Plane .* newPos;
 % that a gridded source works too
 % the nearest measurement - the padding of a grid, phase NaN, is none
 measured = find(~isnan(ebsd.phaseId(:)));
-[idNearest,dist] = knnsearch([pos.x(measured),pos.y(measured)],[newPos.x,newPos.y]);
+[idNearest,dist] = pointSearch([pos.x(measured),pos.y(measured)],[newPos.x,newPos.y],1);
 idNearest = measured(idNearest);
 
 % the circumradius of the unit cell, i.e. how far a pixel reaches at most

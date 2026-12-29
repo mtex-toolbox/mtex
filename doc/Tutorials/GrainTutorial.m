@@ -98,9 +98,9 @@ ipfKey = ipfColorKey(quartzEbsd);
 % plot the non-quartz grains as context
 plot(grains({'Andesina','Biotite','Orthoclase'}),'FaceAlpha',0.4)
 
-% add the quartz measurements using one explicit colour key
+% add the quartz measurements coloured by their orientations
 hold on
-plot(quartzEbsd,ipfKey.orientation2color(quartzEbsd.orientations))
+plot(quartzEbsd,'ipfz')
 plot(grains.boundary,'LineColor','black')
 legend off
 hold off
@@ -127,7 +127,7 @@ plot(grains({'Andesina','Biotite','Orthoclase'}),'FaceAlpha',0.4)
 
 % colour each quartz grain by its mean orientation
 hold on
-plot(quartzGrains,ipfKey.orientation2color(quartzGrains.meanOrientation))
+plot(quartzGrains,'ipfz')
 legend off
 hold off
 

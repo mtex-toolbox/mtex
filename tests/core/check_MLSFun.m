@@ -19,7 +19,8 @@ checkOddDegree
 checkConstruction
 checkAntipodalSearch
 checkAntipodalMisorientation
-checkVariableSizeSolver
+checkVariableSize
+checkCrystalDirections
 
 disp('check_MLSFun: everything ok!')
 
@@ -171,6 +172,29 @@ w = vector3d.rand(20); w = w(w.z < 0);
 [~,d] = F.nodes.find(w,5);
 dRef = sort(angle(w(:),v(:).'),2);
 assertAlmostEqual(d,dRef(:,1:5),'antipodal neighbors from the other hemisphere')
+[ind,d] = F.nodes.find(w,20*degree);
+assert(isequal(size(ind),size(d)),'check_MLSFun: antipodal neighbors and distances differ in size')
+
+end
+
+% -------------------------------------------------------------------------
+function checkCrystalDirections
+% crystal directions are fitted as plain directions, equivalent ones stay apart
+
+cs = crystalSymmetry('m-3m',[3 3 3]);
+v = vector3d.rand(500);
+w = vector3d.rand(30);
+p = @(x) x.x.^2 + 2*x.y.*x.z - 0.3*x.z.^2 + 0.5;
+
+F = S2FunMLS(Miller(v,cs),p(v),'degree',2,'regularize',false);
+assertAlmostEqual(F.eval(Miller(w,cs)),p(w),'S2FunMLS, crystal directions')
+
+for k = {5,20*degree}
+  [ind,d] = find(Miller(v,cs),Miller(w,cs),k{1});
+  [indRef,dRef] = find(v,w,k{1});
+  assert(isequal(ind,indRef),'the neighbors depend on the crystal symmetry')
+  assertAlmostEqual(d,dRef,'distances of crystal directions')
+end
 
 end
 
@@ -194,14 +218,14 @@ assert(errAntipodal < 2 * err, ...
 end
 
 % -------------------------------------------------------------------------
-function checkVariableSizeSolver
-% neighborhoods of strongly varying size are solved in groups of similar size,
-% and a group may hold a single neighborhood
+function checkVariableSize
+% neighborhoods of about 16 to 750 nodes in one evaluation, solved in blocks of similar size
 
-sizes = [12;40];
-G = rand(sum(sizes),3);
-c = solve_lsq_book_varsize(ones(sum(sizes),1),G,G*[1;2;3],sizes);
-assertAlmostEqual(c,repmat([1;2;3],[1 1 2]),'solve_lsq_book_varsize, one neighborhood per group')
+v = [vector3d.rand(500);normalize(vector3d.Z + 0.1*vector3d.rand(700))];
+w = [vector3d.rand(200);vector3d.Z];
+f = @(x) x.x.^2 + 2*x.y.*x.z - 0.3*x.z.^2 + 0.5;
+F = S2FunMLS(v,f(v),'degree',2,'regularize',false,'delta',30*degree,'ofmax',200);
+assertAlmostEqual(F.eval(w),f(w),'S2FunMLS, neighborhoods of varying size')
 
 end
 

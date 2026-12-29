@@ -22,7 +22,8 @@ function out = calcGBVotes(job,varargin)
 %  threshold - threshold fitting angle between job.p2c and the boundary OR
 %  tolerance - range over which the probability increases from 0 to 1 (default 1.5)
 %  numFit    - number of fits to be computed
-%  reconsiderAll - reconsider also already reconstructed grains
+%  reconsiderAll - reconsider also already reconstructed grains, minimising the
+%    boundary length of disagreeing neighbours
 %
 
 numFit = get_option(varargin,'numFit',2);
@@ -45,58 +46,80 @@ end
 
 % if we reconsider all grains we need a separate algorithm
 if check_option(varargin,'reconsiderAll')
-  
-  % the original child orientation
-  ori = job.grainsPrior('id',id(wasChild)).meanOrientation;
 
-  % all variants
-  oriV = variants(job.p2c, ori);
+  % all variants of the original child orientations
+  r = job.grains.id2ind(id(wasChild));
+  oriV = variants(job.p2c, job.grainsPrior('id',id(wasChild)).meanOrientation);
   numV = size(oriV,2);
 
-  % fit with neighboring grains
-  % TODO: this can be done better
-  A = job.grains('id',id(wasChild)).neighbors('matrix','maxId',max(job.grains.id));
-  A = A(id(wasChild),:);
-  [grainInd,nId] = find(A);
-  grainInd = grainInd(:); nId = nId(:);
+  % current parent orientations, NaN for child grains
+  oriG = repmat(orientation.nan(job.csParent),length(job.grains),1);
+  oriG(job.isParent) = job.grains(job.isParent).meanOrientation;
 
-  % compute boundary weights
-  if check_option(varargin,'curvatureFactor')
-    w = calcBndWeights(job.grains.boundary, [id(grainInd),nId],varargin{:});
-  else
-    w = 1;
-  end
-  
-  % some neighbors correspond to parent and some to child grains
-  nInd = job.grains.id2ind(nId);
-  isParent = job.grains.phaseId(nInd) == job.parentPhaseId;
-  oriP = job.grains(nInd(isParent)).meanOrientation;
-
-  % this is if we want to check fit towards childs as well
-  %isChild = job.grains.phaseId(nInd) == job.childPhaseId;
-  %oriChildV = variants(job.p2c,job.grains(nInd(isChild)).meanOrientation);
-
-  % compute fits to all neighbors
-  fit = nan(length(nId),numV);
-  % fit is a [grainInd,nId] × numV table
+  % the variant closest to the current orientation, 0 for child grains
+  lab = zeros(size(r)); d = inf(size(r));
   for iV = 1:numV
- 
-    % parent - parent fit
-    fit(isParent,iV) = angle(oriV(grainInd(isParent),iV), oriP);
-  
-    % parent - child fit
-    %fit(isChild,iV) = min(angle(oriV(grainInd(isChild),iV), oriChildV),[],2);
-  
+    a = angle(oriV(:,iV),oriG(r)); lab(a<d) = iV; d = min(d,a);
   end
 
-  
-  i2i = cumsum(~wasChild); i2i = i2i(wasChild);
-  grainInd = grainInd + i2i(grainInd);
+  % directed neighbour pairs k -> n with their common boundary length L
+  gB = job.grains.boundary;
+  isIn = all(gB.grainId,2) & gB.grainId(:,1) ~= gB.grainId(:,2);
+  [pairs,~,j] = unique(sort(gB.grainId(isIn,:),2),'rows');
+  L = accumarray(j,gB.segLength(isIn));
+  if check_option(varargin,'curvatureFactor')
+    L = L .* calcBndWeights(gB,pairs,varargin{:});
+  end
+  pairs = [pairs; fliplr(pairs)]; L = [L;L];
+  [isR,k] = ismember(pairs(:,1),id(wasChild));
+  k = k(isR); L = L(isR); n = job.grains.id2ind(pairs(isR,2));
+  [~,kN] = ismember(n,r);
+  M = sparse(k,1:numel(k),L,numel(r),numel(k));
 
-  % accumulate votes, i.e. compute a probability for each grain / parentId
-  % combination
-  votes = accumVotes(repmat(grainInd,1,numV), repmat(1:numV,length(grainInd),1), fit,...
-    length(id), 'weights', repmat(w,1,numV), varargin{:},'numFit',numV);
+  thr = get_option(varargin,'threshold',2*degree);
+  tol = get_option(varargin,{'tol','tolerance'},thr);
+
+  % minimise sum L * (1 - prob) by moving non-neighbouring grains to their best variant
+  fit = nan(numel(k),numV); upd = true(size(k));
+  while true
+
+    for iV = 1:numV
+      fit(upd,iV) = angle(oriV(k(upd),iV), oriG(n(upd)));
+    end
+    if check_option(varargin,'bestFit'), break; end
+    prob = 1 - 0.5 * (1 + erf(2*(fit - thr)./tol));
+    prob(~(prob >= 1e-2)) = 0;
+
+    % S(k,v) - boundary length agreeing with variant v of grain k
+    S = full(M * prob);
+    [best,newLab] = max(S,[],2);
+    gain = best - S((max(lab,1)-1)*numel(r) + (1:numel(r)).') .* (lab>0);
+
+    % a grain moves only if it gains more than every gaining neighbour
+    move = gain > 1e-9;
+    gN = [0; gain .* move]; gN = gN(kN+1);
+    move(k(gN > gain(k) | (gN == gain(k) & kN < k))) = false;
+    if ~any(move), break; end
+
+    lab(move) = newLab(move);
+    oriG(r(move)) = oriV((newLab(move)-1)*numel(r) + find(move));
+    upd = kN > 0; upd(upd) = move(kN(upd));
+
+  end
+
+  if check_option(varargin,'bestFit')
+    wC = find(wasChild);
+    votes = accumVotes(repmat(wC(k),1,numV), repmat(1:numV,numel(k),1), fit,...
+      length(id), varargin{:},'numFit',numV);
+  else
+    % the chosen variant first, probability the agreeing share of the boundary
+    key = S; key((lab(lab>0)-1)*numel(r) + find(lab)) = inf;
+    [~,pId] = sort(key,2,'descend');
+    S = S ./ max(full(sum(M,2)),eps);
+    votes = table(zeros(length(id),numV),zeros(length(id),numV),'VariableNames',{'parentId','prob'});
+    votes.parentId(wasChild,:) = pId;
+    votes.prob(wasChild,:) = S((pId-1)*numel(r) + (1:numel(r)).');
+  end
   
 else
   

@@ -62,10 +62,6 @@ properties
   cmdPrefix                   % contains char 'wsl' for windows systems
 end
 
-properties (Dependent = true, Access = private)
-  filePathUnix                % differs from filePath for Windows systems
-end
-
 methods (Access = private)
 
   function this = neper()
@@ -83,7 +79,7 @@ methods (Access = private)
     end
 
     % assert Neper is installed
-    out = system([this.cmdPrefix 'neper']);
+    [out,~] = system([this.cmdPrefix 'neper']);
     if out~=0
       warning('Could not find Neper.')
     end
@@ -148,11 +144,6 @@ methods
       mkdir(this.filePath);
     end
   end
-  
-  function path = get.filePathUnix(this)
-    path = path2unix(this.filePath);
-  end
-
 end
 end
 

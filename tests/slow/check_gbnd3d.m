@@ -17,15 +17,7 @@ function check_gbnd3d
 % See also
 % grain3Boundary/calcGBND grainBoundary/calcGBND check_gbnd check_orientFaces
 
-fname = fullfile(mtexDataPath,'EBSD','SmallIN100_MeshStats.dream3d');
-
-% skip rather than hard fail: it is an LFS asset, so a clone without LFS
-% pulled would otherwise die inside HDF5. Same guard as check_orientFaces.
-if ~isfile(fname)
-  fprintf(['check_gbnd3d: %s is not present, skipping.\n' ...
-    '  It is an LFS asset - run "git lfs pull" to fetch it.\n'], fname);
-  return
-end
+fname = mtexdatafile('SmallIN100');
 
 [grains,gB] = loadInnerBoundary(fname);
 

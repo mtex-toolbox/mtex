@@ -48,51 +48,35 @@ if ~all(eqTol(v.CS,w.CS)) || ~all(eqTol(v.SS,w.SS))
   error('MTEX:find:symmetryMismatch','The symmetries have to coincide.')
 end
 
-% Only one symmetry can be used in the find-method. If both are non trivial
-% fold the smaller one into the data set v and search with the larger one.
-if v.CS.numSym>1 && v.SS.numSym>1
-  [ind,d] = findFold(v,w,epsilon_or_k,varargin{:});
-  return
+nV = numel(v);
+isK = (floor(epsilon_or_k) == epsilon_or_k);
+if isK && epsilon_or_k > nV
+  error('MTEX:find:tooManyNeighbours',...
+    'Cannot search for the %d nearest points out of only %d.',epsilon_or_k,nV)
 end
 
-v = orientation(v.subSet(':'));
-w = orientation(w);
-nV = length(v);   % keep it, v is overwritten by its symmetrisation below
-
-% compute fundamental Region
-ap ={};
-if v.antipodal
-  ap={'antipodal'};
-end
-fR = fundamentalRegion(v.CS,v.SS,ap{:});
+% search among copies of v with a single symmetry, id is the point of every copy
+v0 = v; w0 = w;     % as given, needed for the fallback below
+[v,w,id] = foldSymmetry(orientation(v),orientation(w));
 
 % decide for tolerance epsilon
-isK = (floor(epsilon_or_k) == epsilon_or_k);
-if isK
-  if epsilon_or_k > nV
-    error('MTEX:find:tooManyNeighbours',...
-      'Cannot search for the %d nearest points out of only %d.',epsilon_or_k,nV)
-  end
-  if check_option(varargin,'worstCaseError')
-    epsilon = fR.maxAngle/2;
-  else
-    % expected epsilon for uniform distributed points
-    V = 1/v.CS.numSym/v.SS.numSym/(1+v.antipodal);
-    epsilon = (6*pi*epsilon_or_k*V/length(v))^(1/3);
-    epsilon = 2*epsilon; % use slightly greater range
-  end
-else
+fR = fundamentalRegion(v.CS,v.SS);
+if ~isK
   epsilon = epsilon_or_k;
+elseif check_option(varargin,'worstCaseError')
+  epsilon = fR.maxAngle/2;
+else
+  % twice the expected epsilon for uniform distributed points
+  epsilon = 2 * (6*pi*epsilon_or_k / v.CS.numSym / v.SS.numSym / numel(v))^(1/3);
 end
 
 % project v to fundamental region with some band of tolerance omega
-v0 = v;             % the unsymmetrised points, needed for the fallback below
 v = v.symmetrise;
-id = fR.checkInside(v,'tolerance',epsilon+1e-4);
-v = v.subSet(id);
+isIn = fR.checkInside(v,'tolerance',epsilon+1e-4);
+v = v.subSet(isIn);
 v = v.subSet(':');
-[~,id] = find(id);  % x = id.*(1:10000); x(id);
-id = id(:);         % a column, so that id(ind) keeps the shape of ind
+[~,j] = find(isIn);
+id = reshape(id(j),[],1);     % a column, so that id(ind) keeps the shape of ind
 
 % w project to fundamental region
 wq = quaternion(project2FundamentalRegion(w));
@@ -100,33 +84,18 @@ vq = quaternion(v);
 
 if isK
 
-  % ask for enough candidates so that k distinct points remain after folding
-  if isempty(id), mult = 1; else, mult = max(accumarray(id,1)); end
-  kSub = min(epsilon_or_k * mult, numel(id));
-
-  % find points on fundamental region, in batches of bounded memory that
-  % share one KD tree of the points quaternion/find searches
-  ind = zeros(numel(wq),epsilon_or_k);
-  d = inf(numel(wq),epsilon_or_k);
-  searched = [-vq;vq];
-  searcher = createns(searched.abcd);
-  nb = batchSize(kSub);
-  for first = 1:nb:numel(wq)
-    I = first:min(first + nb - 1,numel(wq));
-    [indB,dB] = find@quaternion(vq,wq.subSet(I),kSub,'searcher',searcher,varargin{:});
-    % for a single query the indices come as a row and the distances as a column
-    [ind(I,:),d(I,:)] = collapseK(reshape(id(indB),size(indB)), ...
-      reshape(dB,size(indB)),epsilon_or_k);
-  end
+  % find points on fundamental region
+  [ind,d] = findDistinct(vq,wq,epsilon_or_k,id,varargin{:});
 
   % determine not correctly classified points and search again for them
   nCC = max(d,[],2) > min(pi-angle(wq,fR.N) + epsilon,[],2);
   % nCC is empty when the fundamental region is unbounded, i.e. fR.N is empty
   if any(nCC(:)) && ~check_option(varargin,'worstCaseError')
     if nnz(nCC)<100
-      [d2,ind2] = mink(angle(w.subSet(nCC),v0.'),epsilon_or_k,2);
+      % angle() takes both symmetries and the antipodal flag of v into account
+      [d2,ind2] = mink(angle(w0.subSet(nCC),v0.'),epsilon_or_k,2);
     else
-      [ind2,d2] = find(v0,w.subSet(nCC),epsilon_or_k,'worstCaseError');
+      [ind2,d2] = find(v0,w0.subSet(nCC),epsilon_or_k,'worstCaseError');
     end
     ind(nCC,:) = ind2;
     d(nCC,:) = d2;
@@ -143,84 +112,70 @@ end
 end
 
 % -------------------------------------------------------------------------
-function [ind,d] = findFold(v,w,epsilon_or_k,varargin)
-% Fold the smaller of the two symmetry groups into the data set v, so that
-% the actual search has to deal with a single non trivial symmetry only.
+function [v,w,id] = foldSymmetry(v,w)
+% The search deals with a single non trivial symmetry. The inversion of
+% antipodal points and the smaller of two non trivial symmetries become copies
+% of the points v, id is the point of every copy.
 
-N = length(v);
 cs = v.CS; ss = v.SS;
-ws = w;
+id = 1:numel(v);
+if ~v.antipodal && (numSym(cs) == 1 || numSym(ss) == 1), return; end
 
-% antipodal requires CS == SS, so fold the inverted points into the data set instead
-vi = v;
-if v.antipodal
-  vi = inv(v); vi.CS = v.CS; vi.SS = v.SS; vi.antipodal = false;
-end
-
+% each case gives copies × points; not the default symmetries, these are
+% singletons the user may have changed
 if numSym(cs) >= numSym(ss)
-  % fold the specimen symmetry into the data, search with the crystal one
-  nRep = numSym(ss);
-  vs = ss*v;                     % numSym(ss) × N
-
-  if v.antipodal
-    vs = [vs; ss*vi];            % 2*numSym(ss) × N
-    nRep = 2*nRep;
+  copies = ss*v;
+  if v.antipodal    % requires CS == SS
+    vi = inv(v); vi.CS = cs; vi.SS = ss;
+    copies = [copies; ss*vi];
   end
-
-  triv = specimenSymmetry;       % not specimenSymmetry.default - that one
-  vs.SS = triv; ws.SS = triv;    % is a singleton the user may have changed
-  vs.antipodal = false; ws.antipodal = false;
+  copies.SS = specimenSymmetry; w.SS = copies.SS;
 else
-  % fold the crystal symmetry into the data, search with the specimen one
-  nRep = numSym(cs);
-  vs = (v*cs).';                 % (N × numSym(cs)).' = numSym(cs) × N
-  triv = crystalSymmetry('1');
-  vs.CS = triv; ws.CS = triv;
+  copies = (v*cs).';
+  copies.CS = crystalSymmetry('1'); w.CS = copies.CS;
 end
 
-% both branches are numSym × N, so the column major linearisation groups the
-% nRep copies of each point of v together
-assert(numel(vs) == nRep*N && size(vs,1) == nRep,'MTEX:find:layout',...
-  'unexpected layout of the symmetrised orientations')
-vs = reshape(vs,[],1);
-origIdx = repelem((1:N).',nRep,1);
-
-if floor(epsilon_or_k) == epsilon_or_k
-
-% the k nearest distinct points of v are among the k*nRep nearest copies
-  kSub = min(epsilon_or_k * nRep, numel(vs));
-
-  ind = zeros(numel(ws),epsilon_or_k);
-  d = inf(numel(ws),epsilon_or_k);
-  nb = batchSize(kSub);
-  for first = 1:nb:numel(ws)
-    I = first:min(first + nb - 1,numel(ws));
-    [indB,dB] = find(vs,ws.subSet(I),kSub,varargin{:});
-    [ind(I,:),d(I,:)] = collapseK(reshape(origIdx(indB),size(indB)),dB,epsilon_or_k);
-  end
-
-  % rows that did not yield k distinct points - fall back to brute force.
-  % angle() takes the antipodal flag of v into account by itself.
-  bad = any(~isfinite(d),2);
-  if any(bad)
-    [d(bad,:),ind(bad,:)] = mink(angle(w.subSet(bad),v.'),epsilon_or_k,2);
-  end
-
-else
-
-  [ind,d] = find(vs,ws,epsilon_or_k,varargin{:});
-  [ind,d] = collapseEps(ind,d,origIdx,N);
-
-end
+id = repmat(id,size(copies,1),1);
+v = reshape(copies,[],1);
+v.antipodal = false; w.antipodal = false;
 
 end
 
 % -------------------------------------------------------------------------
-function n = batchSize(kSub)
-% queries per batch for about 2 GB, at roughly 200 bytes per candidate: the
-% indices, the distances, the candidates themselves and the sort in collapseK
+function [ind,d] = findDistinct(vq,wq,k,id,varargin)
+% The k nearest distinct points, id(i) is the point vq(i) is a copy of. Copies
+% are seldom among the nearest, so only queries with fewer than k distinct
+% candidates ask for more.
 
-n = max(1,floor(2 * 2^30 / (200 * kSub)));
+M = numel(wq);
+ind = zeros(M,k);
+d = inf(M,k);
+if isempty(id), return; end
+
+% one KD tree of the points quaternion/find searches
+searched = [-vq;vq];
+searcher = pointSearch(searched.abcd);
+
+% k * the largest number of copies always holds k distinct points
+kMax = min(k * max(accumarray(id,1)), numel(id));
+kSub = min(k, kMax);
+open = (1:M).';
+while ~isempty(open)
+
+  % queries per batch for about 2 GB, at roughly 200 bytes per candidate: the
+  % indices, the distances, the candidates themselves and the sort in collapseK
+  nb = max(1,floor(2 * 2^30 / (200 * kSub)));
+  for first = 1:nb:numel(open)
+    I = open(first:min(first + nb - 1,numel(open)));
+    [indB,dB] = find(vq,wq.subSet(I),kSub,'searcher',searcher,varargin{:});
+    % for a single query the indices come as a row and the distances as a column
+    [ind(I,:),d(I,:)] = collapseK(reshape(id(indB),[],kSub),reshape(dB,[],kSub),k);
+  end
+
+  if kSub == kMax, break; end
+  open = open(~isfinite(d(open,k)));
+  kSub = min(2 * kSub, kMax);
+end
 
 end
 

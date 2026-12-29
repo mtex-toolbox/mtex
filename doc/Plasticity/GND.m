@@ -23,18 +23,14 @@ ebsd = EBSD.load([mtexDataPath filesep 'EBSD' filesep ...
   'DC06_2uniax.ang'],'setting',2);
 
 [grains,ebsd] = calcGrains(ebsd,'angle',2.5*degree,'minPixel',6);
-grains = smoothBoundary(grains,5);
+grains = smoothBoundary(grains);
 
 %%
 % An inverse pole figure (IPF) key colors each indexed orientation by the
 % crystal direction parallel to specimen $y$. The boundaries provide the
 % spatial context for the orientation changes used below.
 
-ipfKey = ipfHSVKey(ebsd);
-ipfKey.ipfDirection = yvector;
-
-plot(ebsd,ipfKey.orientation2color(ebsd.orientations), ...
-  'refFrame','on','figSize','medium')
+plot(ebsd,'ipfy','refFrame','on','figSize','medium')
 hold on
 plot(grains.boundary,'linewidth',2)
 hold off

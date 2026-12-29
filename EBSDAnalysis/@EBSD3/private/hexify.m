@@ -98,7 +98,7 @@ else
     reshape(ebsd.id,[numel(ebsd.id),1]),x,y,'nearest');
   
   %enforce no interpolation to points further than 1 unitcell
-  [~,DistTmp] = knnsearch([ebsd.pos.x,ebsd.pos.y],[x(:),y(:)],'K',1,'Distance','euclidean');
+  [~,DistTmp] = pointSearch([ebsd.pos.x,ebsd.pos.y],[x(:),y(:)],1);
   dist=reshape(DistTmp,size(x));
   toIgnore=dist>=dHex;
   

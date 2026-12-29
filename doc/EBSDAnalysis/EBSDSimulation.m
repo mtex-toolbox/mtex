@@ -49,8 +49,7 @@ eS.ori0 = orientation.byEuler([0,pi/4,0]*degree,eS.CS);
 eS.makeMap;
 eS.EBSDsim
 
-ipfKey = ipfColorKey(eS.CS);
-plot(eS.EBSDsim,ipfKey.orientation2color(eS.EBSDsim.orientations));
+plot(eS.EBSDsim,'ipfz');
 
 %%
 % The summary reports 20,000 measurements of one indexed phase. The map has

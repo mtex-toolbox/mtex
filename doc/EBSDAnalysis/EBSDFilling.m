@@ -37,10 +37,10 @@ plottingConvention.default('y↓→x');
 mtexdata ferrite
 
 % reconstruct the grain structure
-[grains,ebsd] = calcGrains(ebsd,'angle',10*degree,'minPixel',5);
+grains = calcGrains(ebsd,'angle',12*degree,'minPixel',10);
 
 % smooth the pixel staircase of the grain boundaries
-grains = smoothBoundary(grains,5);
+grains = smoothBoundary(grains);
 
 % plot the orientation map and its reconstructed grain boundaries
 plot(ebsd,'ipfz')
@@ -49,9 +49,8 @@ plot(grains.boundary,'linewidth',1.5)
 hold off
 
 %%
-% The boundary overlay supplies the geometric constraint used below. It
-% separates missing positions in grain interiors from unresolved corridors
-% along grain boundaries.
+% These boundaries come from the complete map. They are the reference for
+% the boundaries reconstructed from sparse data below.
 
 %% A very sparse measured data set
 %
@@ -80,16 +79,25 @@ plot(ebsdSub,'ipfz')
 [grainsSub,ebsdSub] = calcGrains(ebsdSub,'angle',9*degree, ...
   'minPixel',2,'alpha',15);
 
-grainsSub = smoothBoundary(grainsSub,5);
+grainsSub = smoothBoundary(grainsSub);
 
 hold on
-plot(grainsSub.boundary,'linewidth',1.5)
+% full data grain boundaries 
+plot(grains.boundary,'linewidth',1.5,'LineColor','gray')
+
+% sparse data grain boundaries 
+plot(grainsSub.boundary,'linewidth',2.5)
 hold off
 
 %%
-% The boundaries recover the main grain outlines despite the sparse input.
-% They also divide the map into interiors that may be filled and boundary
-% corridors that should remain unresolved.
+% The black boundaries come from the sparse data, the grey ones from the
+% complete map. Almost everywhere the black line covers the grey one, so
+% the sparse data recover the grain outlines. The sparse reconstruction
+% also produces small extra grains, most visibly in the fine-grained region
+% at the lower left.
+%
+% The boundaries also divide the map into interiors that may be filled and
+% boundary corridors that should remain unresolved.
 
 %% Filling by nearest-neighbour interpolation
 %
@@ -107,8 +115,7 @@ hold off
 %
 % Without the grains, a missing lattice site takes the grain of its nearest
 % pixel instead, which fills most of the corridors along the boundaries as
-% well. The flag |'gridify'| returns the completed scan lattice as a
-% matrix-shaped map; it does not change which values are assigned.
+% well.
 
 ebsdSub_filled = fill(ebsdSub,grainsSub);
 
@@ -160,7 +167,7 @@ hold off
 % per-pixel properties keep what the pixel had. The ferrite map carries
 % these properties:
 
-fieldnames(ebsdSub_filled.prop)
+string(fieldnames(ebsdSub_filled.prop)).'
 
 %%
 % The properties |ci|, |fit|, and |iq| describe the recorded pattern or its
@@ -225,7 +232,7 @@ hold on
 % compute and smooth grains
 [grains,ebsd] = calcGrains(ebsd,'angle',10*degree, ...
   'minPixel',3,'alpha',3);
-grains = smoothBoundary(grains,5);
+grains = smoothBoundary(grains);
 
 % plot the boundary of all grains
 plot(grains.boundary,'linewidth',2)
@@ -234,10 +241,10 @@ hold off
 %%
 % The printed fraction is 29.0 percent, and most of that white is speckle
 % inside the grains. Some grains are peppered with it while their
-% neighbours are almost clean, and 48 percent of all white pixels sit more
+% neighbours are almost clean, and 73 percent of all white pixels sit more
 % than one 50 micrometre step from any boundary between two indexed grains.
-% The two large white patches are areas that could not be indexed at all,
-% which segmentation kept as notIndexed grains of their own.
+% The large white patch is an area that could not be indexed at all, which
+% segmentation kept as a notIndexed grain of its own.
 %
 % Each phase is drawn with its own IPF key, so a colour identifies an
 % orientation within a phase and not the phase itself. The figure shows
@@ -252,8 +259,8 @@ hold off
 %
 % The command |smooth| fills every |notIndexed| pixel that |calcGrains|
 % assigned to an indexed grain. The |notIndexed| measurements on grain
-% boundaries belong to no grain, and the two large patches are |notIndexed|
-% grains; both remain |notIndexed|.
+% boundaries belong to no grain, and the large patch is a |notIndexed|
+% grain; both remain |notIndexed|.
 
 F = l1TVFilter;
 F.alpha = 1.25;

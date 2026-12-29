@@ -32,14 +32,10 @@ mtexdata ferrite silent
 ebsd = ebsd.project2FundamentalRegion;
 
 % smooth only the outlines used in the figures
-grains = smoothBoundary(grains,5);
-
-% use one colour key for the measurement and grain-mean maps
-ipfKey = ipfColorKey(ebsd.CS);
-ebsdColor = ipfKey.orientation2color(ebsd.orientations);
+grains = smoothBoundary(grains);
 
 % plot the measured orientations and reconstructed grain boundaries
-plot(ebsd,ebsdColor)
+plot(ebsd,'ipfz')
 hold on
 plot(grains.boundary,'lineWidth',2)
 hold off
@@ -68,8 +64,7 @@ ori = ebsd(grainSel).orientations
 % |calcGrains| has already stored this result as
 % |grains.meanOrientation|. There is no reason to compute it again.
 
-meanColor = ipfKey.orientation2color(grains.meanOrientation);
-plot(grains,meanColor,'micronbar','off')
+plot(grains,'ipfz','micronbar','off')
 
 %%
 % The map assigns one mean orientation colour to each grain. It therefore

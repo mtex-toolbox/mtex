@@ -11,25 +11,17 @@ y = v.y(:);
 z = v.z(:);
 if tangent, z = 1 - 2*(z < 0); end
 
-N = numel(x);
-
-% powers of x and y
-xpow = ones(N,deg + 1);
-ypow = ones(N,deg + 1);
+% the block of x/y degree k is y^k, x*y^(k-1), ..., x^k, i.e. the previous
+% block times y, and its last monomial times x
+vals = ones(numel(x),(deg + 1) * (deg + 2) / 2);
 for k = 1:deg
-  xpow(:,k+1) = xpow(:,k) .* x;
-  ypow(:,k+1) = ypow(:,k) .* y;
+  prev = k*(k-1)/2 + (1:k);
+  vals(:,prev + k) = vals(:,prev) .* y;
+  vals(:,prev(k) + k + 1) = vals(:,prev(k)) .* x;
 end
 
-% the block of x/y degree k is y^k, x*y^(k-1), ..., x^k, times z if its
-% parity differs from the one of deg
-vals = zeros(N,(deg + 1) * (deg + 2) / 2);
-idx = 0;
-for k = 0:deg
-  block = xpow(:,1:k+1) .* ypow(:,k+1:-1:1);
-  if mod(deg + k,2) == 1, block = block .* z; end
-  vals(:,idx+1:idx+k+1) = block;
-  idx = idx + k + 1;
-end
+% a factor z completes the blocks whose parity differs from the one of deg
+isOdd = repelem(mod(deg + (0:deg),2) == 1,1:deg+1);
+vals(:,isOdd) = vals(:,isOdd) .* z;
 
 end

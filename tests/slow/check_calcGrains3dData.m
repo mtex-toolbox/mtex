@@ -8,15 +8,7 @@ function check_calcGrains3dData
 % See also
 % EBSD3square/calcGrains check_calcGrains3d check_gbnd3d
 
-fname = fullfile(mtexDataPath,'EBSD','SmallIN100_MeshStats.dream3d');
-
-% skip rather than hard fail: it is an LFS asset, so a clone without LFS
-% pulled would otherwise die inside HDF5. Same guard as check_gbnd3d.
-if ~isfile(fname)
-  fprintf(['check_calcGrains3dData: %s is not present, skipping.\n' ...
-    '  It is an LFS asset - run "git lfs pull" to fetch it.\n'], fname);
-  return
-end
+fname = mtexdatafile('SmallIN100');
 
 ebsd = loadEBSD_dream3d(fname);
 assert(isa(ebsd,'EBSD3square') && isequal(size(ebsd),[100 100 100]),'voxel grid')

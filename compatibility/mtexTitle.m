@@ -28,6 +28,7 @@ end
 s = ['\bf{' regexprep(s,'\$([^\$]*)\$','\$\\mathbf{$1}\$') '}'];
 s = strrep(s,'$$','');
 s = strrep(s,'%','\%');
+s = strrep(s,'||','\ensuremath{\|}');
 
 if check_option(varargin,'global') && ~verLessThan('matlab','9.5')
   h = optiondraw(sgtitle(s,...
