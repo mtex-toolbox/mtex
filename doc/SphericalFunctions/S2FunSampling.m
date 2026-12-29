@@ -154,15 +154,12 @@ ylabel('L^2 error of the recovered density')
 %%
 % At every equal point count, an optimized sample recovers the density more
 % accurately than the random sample. Two hundred optimized points have an
-% error of 1.51, compared with 1.76 for 800 random points. At 100 points the
-% weighted optimization reduces the unweighted error from 2.28 to 1.82.
+% error of about 1.6, compared with 1.9 for 800 random points. At 100 points
+% the weighted optimization reduces the unweighted error from about 2.3 to 1.9.
 %
-% An earlier result reported that 100 optimized points beat 800 random ones,
-% that weights added 12 percent, and that all curves reached a floor near
-% 1.13. The deterministic table above does not reproduce those values. The
-% optimized curves instead flatten below 1.0, while the random curve is
-% still descending. Their flattening shows that the 5 degree kernel is
-% becoming a limiting source of error for this sharp function.
+% The optimized curves flatten below 1.0, while the random curve is still
+% descending. Their flattening shows that the 5 degree kernel is becoming a
+% limiting source of error for this sharp function.
 
 close all
 loglog(M,momRnd,'-o',M,momOpt,'-s',M,momWgt,'-d', ...
