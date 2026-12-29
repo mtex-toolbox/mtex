@@ -18,6 +18,7 @@ checkHoldOnOverlays
 checkSelectionIsConsumed
 checkUnselectedPlotReplacesFigure
 checkHemispheresDoNotSelect
+checkPolePlotsShareTheFigure
 
 disp('check_nextAxis: passed');
 
@@ -88,6 +89,29 @@ plot(vector3d(1,1,2),'doNotDraw');
 f = gcm;
 if numel(f.children) ~= 2
   error('check_nextAxis: a second full sphere plot left %d axes',numel(f.children));
+end
+
+end
+
+% =========================================================================
+function checkPolePlotsShareTheFigure
+% a pole figure plotted into the next axes lies beside the first one
+
+ori = orientation.byEuler(0.1,0.2,0.3,crystalSymmetry('m-3m'));
+h = Miller(1,0,0,ori.CS);
+cmd = {@() plotPDF(ori,h),@() plotIPDF(ori,xvector), ...
+  @() plotPDF(unimodalODF(ori),h),@() plotIPDF(unimodalODF(ori),xvector), ...
+  @() plotPDF(fibre(h,zvector),h),@() plotIPDF(fibre(h,zvector),xvector)};
+
+for k = 1:numel(cmd)
+  close all
+  cmd{k}(); nextAxis; cmd{k}();
+
+  f = gcm;
+  p1 = getpixelposition(f.children(1)); p2 = getpixelposition(f.children(2));
+  if p2(1) < p1(1) + p1(3)
+    error('check_nextAxis: %s overlaps the plot before it',func2str(cmd{k}));
+  end
 end
 
 end

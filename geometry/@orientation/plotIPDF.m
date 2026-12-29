@@ -44,7 +44,7 @@ end
 
 % every plot command below lays the figure out and the next throws that
 % away - hold it until the figure is finished, see layoutHold
-layoutRelease = layoutHold(mtexFig); %#ok<NASGU>
+if isNew, layoutRelease = layoutHold(mtexFig); end %#ok<NASGU>
 
 % extract data
 if check_option(varargin,'property')
