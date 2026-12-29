@@ -570,6 +570,14 @@ including 6.1 have one combined list there and no entry here.
   another of its equivalents
 - The third output of `quaternion/calcVoronoi`, the edges, joined the wrong vertices, 784 of
   1286 for 60 random rotations, since a vertex was on a random one of its two lifts
+- Products, inverses and powers of a `quadratureSO3Grid` kept the class of the grid, and
+  `eval` of an `SO3FunHarmonic` or a harmonic vector field takes the values at the nodes for
+  that class: `F.eval(R.*x)` was `F.eval(x)`. They are plain orientations now.
+  `SO3FunHarmonic.quadrature` of such a function ignored the rotation or the inversion, and
+  so did `SO3FunHarmonic(rotate(f,R))` and `SO3FunHarmonic(inv(f))` of an `SO3FunHandle`
+  `f` that evaluates a harmonic function. For 200 random radial components of
+  20 degree halfwidth and symmetry 432 the rms error was 1.0 to 1.2 times the standard
+  deviation of the function, now 3e-6 times
 - `S2FunMLS` and `SO3FunMLS` were the same algorithm written twice, and a fix reached
   one of them at a time. Both derive from `tools/math_tools/@MLSFun` now and supply
   their domain through hidden hooks: dimension, basis, local coordinates, grids.

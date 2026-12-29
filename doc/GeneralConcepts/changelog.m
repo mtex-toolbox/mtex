@@ -351,6 +351,10 @@
 % whose results change slightly with such symmetries
 % * |calcVoronoiVolume| is also right for few orientations, for dense clusters
 % and for symmetric sets of rotations, e.g. rotations and their inverses
+% * |SO3FunHarmonic.quadrature| of a harmonic function evaluated at rotated
+% or inverted orientations returns the right function, as does
+% |SO3FunHarmonic| of an |SO3FunHandle| that was rotated or inverted.
+% Previously, the rotation or the inversion was ignored
 % * |fibre.alpha| and |fibre.tau| turn about the $\langle 110\rangle$
 % direction their end points share. Previously, the end points lay on
 % different symmetric copies of the fibre
