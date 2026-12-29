@@ -223,6 +223,23 @@ end
 planes(sB, ax, 'with crystal shapes')
 close all
 
+% a printed map shows the bar as large as the screen does, at any resolution
+plottingConvention.default('y↑→x');
+plot(ebsd);
+drawnow
+file = [tempname '.png'];
+brightness = zeros(1,2);
+for k = 1:2
+  print(gcf,file,'-dpng',sprintf('-r%d',k^2*96));
+  brightness(k) = mean(imread(file),'all');
+end
+delete(file);
+if abs(diff(brightness)) > 0.03 * brightness(1)
+  error('check_scaleBar: at four times the resolution the map is %.0f bright instead of %.0f', ...
+    brightness(2), brightness(1));
+end
+close all
+
 disp('check_scaleBar: ok')
 
 end

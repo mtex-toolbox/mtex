@@ -448,9 +448,10 @@ methods
     end
 
     function [w,h] = labelSize
-      % the label's footprint on screen, in data units
-      set(sB.txt,'Units','pixels'); px = get(sB.txt,'Extent'); set(sB.txt,'Units','data');
-      w = s*px(3); h = s*px(4);
+      % the label's footprint on screen, in data units - as a share of the
+      % axes, since pixels are those of the paper while the figure is printed
+      set(sB.txt,'Units','normalized'); e = get(sB.txt,'Extent'); set(sB.txt,'Units','data');
+      w = s*axPos(3)*e(3); h = s*axPos(4)*e(4);
     end
 
     function pos = mapRF(pos)
