@@ -44,7 +44,7 @@ mtexColorbar('title','mrd');
 [peakValue,peakOri] = max(odf)
 
 %%
-% The maximum is 110 multiples of a random distribution (mrd).
+% The maximum is 107 multiples of a random distribution (mrd).
 % This is a density, not a percentage of material. The black marker sits in
 % the brightest region of the section plot.
 
@@ -61,7 +61,7 @@ localValue
 annotate(localOri(2:end),'MarkerFaceColor','red');
 
 %%
-% The three modes reach 110, 47, and 32 mrd.
+% The three modes reach 107, 48, and 31 mrd.
 % The black marker is the global mode and the red markers are the next two.
 % Each lies in a bright neighbourhood; the markers locate peaks but do not
 % define the extent of a component.
@@ -98,7 +98,7 @@ uniformPercent = 100 * volume(uniformODF(odf.CS),localOri(1),delta)
 enrichment = ballPercent ./ uniformPercent
 
 %%
-% The enrichments are 67, 31, and 24. Every
+% The enrichments are 66, 31, and 23. Every
 % value in this section depends on |delta|. Choosing it too large makes
 % neighbouring balls overlap.
 
@@ -107,7 +107,7 @@ overlapPercent = 100 * volume(odf,localOri,delta)
 overlapTotal = sum(overlapPercent)
 
 %%
-% At $40^\circ$ the three balls sum to 137 percent. The same
+% At $40^\circ$ the three balls sum to 138 percent. The same
 % orientations are counted in several balls, so the total can exceed 100
 % percent. These are three separate neighbourhood measurements, not volume
 % fractions of disjoint components.
@@ -131,10 +131,9 @@ componentPercent = 100 * componentFraction
 retainedPercent = sum(componentPercent)
 
 %%
-% The four modes contain 48, 22, 21, and
-% 7 percent. They sum to 99 percent because nearly all
-% positive seed weight reaches a retained mode. By default, very small modes
-% may be discarded; use |'exact'| when retaining them matters.
+% The four modes contain 48, 22, 22, and 7 percent. They sum to 100 percent
+% because all positive seed weight reaches a retained mode. By default, very
+% small modes may be discarded; use |'exact'| when retaining them matters.
 %
 % The open white circles show the modal centres. The leading centres agree
 % with the maxima located by |max|, while the fourth circle appears because

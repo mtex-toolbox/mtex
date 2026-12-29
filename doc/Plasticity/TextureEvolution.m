@@ -55,7 +55,7 @@ rotationAngle = angle(oriSingle,oriNew) ./ degree
 
 %%
 % One percent strain gives a Taylor factor of 2.3153 and rotates this
-% crystal by 0.4975 degrees. Spin depends on orientation, so crystals in a
+% crystal by 0.5027 degrees. Spin depends on orientation, so crystals in a
 % polycrystal follow different paths and this example develops texture.
 
 %% Compute an orientation-dependent spin field

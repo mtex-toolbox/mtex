@@ -39,11 +39,8 @@ mtexColorbar
 quadratureMean = mean(bingFun)
 
 %%
-% MTEX scales a Bingham density toward a mean value of one over the sphere.
-% Its normalization constant uses a saddle-point approximation. The
-% independent quadrature check above gives 1.0377 rather than exactly one
-% for these parameters, so the remaining 3.8 percent is normalization error.
-% Sampling and the locations of the contours are unchanged by this constant.
+% MTEX scales a Bingham density to a mean value of one over the sphere, which
+% the independent quadrature check above confirms.
 
 %% How the concentration parameters change the shape
 % The next grid uses |Z = [-k1,-k2,0]| with nonnegative magnitudes
@@ -126,9 +123,9 @@ hold off
 % The red marker selects |bingFunEst.a(3)| as one representative of the
 % antipodal modal axis. The black ellipse is the default 95 percent
 % confidence region for that fitted axis, not the spread of the density.
-% From this sample, the fit estimates |Z| as [-11.95,-3.80,0], close to the
-% generating values [-10,-4,0]. Its ellipse semi-axes are 5.48 and 9.58
-% degrees.
+% The sample is random, so the estimate of |Z| printed above scatters around
+% the generating values [-10,-4,0], and the semi-axes of the ellipse, here
+% several degrees, change with every draw.
 %
 % The method documentation calls this the confidence ellipse of the mean
 % direction. For an antipodally symmetric distribution the vector mean

@@ -155,7 +155,7 @@ fprintf(['Default: %.2f s, peak %.1f mrd, mean RP %.2f; ',...
 
 %%
 % The 15 degree result keeps the main maxima but broadens them. The timing
-% printed above shows the speed-up. Its peak is 27.5 mrd instead of
+% printed above shows the speed-up. Its peak is 27.4 mrd instead of
 % 92.9 mrd, and the mean RP error rises from 0.58 to 0.75.
 % A coarse grid cannot represent a sharp texture. A finer grid costs more
 % time and, once it exceeds the information in the measurements, can give a

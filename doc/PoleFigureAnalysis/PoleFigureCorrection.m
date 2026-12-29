@@ -108,7 +108,7 @@ fprintf(['Normalized mrd: min %.2f, max %.2f; ',...
 
 %%
 % The pattern has not moved; only the colour scale has changed. Values now
-% run from 0.03 to 2.15 mrd, and both pole figures have mean 1. They can
+% run from 0.03 to 2.27 mrd, and both pole figures have mean 1. They can
 % therefore be compared with normalized measurements from another specimen.
 
 %% Incomplete pole figures
@@ -135,7 +135,7 @@ fprintf('Largest ODF-based scale difference: %.2f percent\n',...
 
 %%
 % These pole figures are complete, so the direct and ODF-based scales differ
-% by at most 0.33 percent. Their plots are consequently almost
+% by at most 0.02 percent. Their plots are consequently almost
 % indistinguishable. On incomplete data the two procedures need not agree.
 
 %% Outliers

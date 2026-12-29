@@ -120,8 +120,8 @@ meanRotation = [mean(angle(ori,oriCold)),...
   mean(angle(ori,oriWarm))] ./ degree
 
 %%
-% The mean orientation changes are 8.3179 degrees at room temperature and
-% 15.4162 degrees at 250 degrees Celsius. The larger warm value reflects
+% The mean orientation changes are about 8 degrees at room temperature and
+% about 15 degrees at 250 degrees Celsius. The larger warm value reflects
 % both its larger imposed strain and its different CRSS ratios.
 
 %% One-step approximation
