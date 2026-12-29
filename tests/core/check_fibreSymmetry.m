@@ -37,6 +37,11 @@ for k = 1:numel(pairs)
     '%s: %d distinct fibres for %d',name,multiplicity(f),pairs{k}{3});
 end
 
+% a point without orientation has no distance to the fibre
+omega = angle(f,[o1;orientation.nan(1,1,cs,ss)]);
+assert(isequal(isnan(omega),[false;true]),'check_fibreSymmetry:nan', ...
+  'the angle of a NaN orientation is %g degree',omega(2)/degree);
+
 % the Laue group made from 432 is m-3m
 f = fibre(Miller(1,2,4,crystalSymmetry('432').Laue,'uvw'),vector3d(1,2,3));
 assert(multiplicity(f) == 48,'check_fibreSymmetry:Laue', ...

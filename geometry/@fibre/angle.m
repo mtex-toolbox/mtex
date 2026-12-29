@@ -53,7 +53,7 @@ v = inv(g) .* vector3d(R(br,1),R(br,2),R(br,3));
 V = [v.x(:),v.y(:),v.z(:)];
 Hb = H(bh,:);
 if ap, Hb = Hb .* sign(sum(V .* Hb,2) + (sum(V .* Hb,2)==0)); end
-omega = reshape(2*asin(min(1,vecnorm(V - Hb,2,2)/2)),size(ori));
+omega = reshape(2*asin(min(1,vecnorm(V - Hb,2,2)/2,'includenan')),size(ori));
 
 if nargout == 2 % the nearest orientation, on the fibre of that pair
   rotH = rotation.map(vector3d(Hb(:,1),Hb(:,2),Hb(:,3)),v);
