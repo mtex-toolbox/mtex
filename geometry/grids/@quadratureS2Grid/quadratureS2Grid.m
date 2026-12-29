@@ -43,6 +43,10 @@ properties (SetAccess = immutable)
   bandwidth
 end
 
+properties (SetAccess = immutable, Hidden = true)
+  nodes % the coordinates of the Clenshaw Curtis grid
+end
+
 methods
 
   function S2G = quadratureS2Grid(varargin)
@@ -130,6 +134,7 @@ methods
     rho = (0:2*N+1)*pi/(N+1);
     nodes = vector3d.byPolar(theta,rho);
     S2G.x = nodes.x; S2G.y = nodes.y; S2G.z = nodes.z;
+    S2G.nodes = {S2G.x,S2G.y,S2G.z};
     
     % W =   phi-weights   *   theta-weights
     % W =   2*pi/(2*N+2)  *        w_j
@@ -144,11 +149,7 @@ methods
 
   function out = isEquispaced(S2G)
     % whether the nodes are the Clenshaw Curtis grid - e.g. a rotated grid keeps class and scheme
-    N = S2G.bandwidth;
-    theta = (0:2*N)'*pi/(2*N);
-    rho = (0:2*N+1)*pi/(N+1);
-    out = strcmp(S2G.scheme,'ClenshawCurtis') && isequal(size(S2G.x),[2*N+1,2*N+2]) && ...
-      max(abs([S2G.x-sin(theta).*cos(rho), S2G.y-sin(theta).*sin(rho), S2G.z-cos(theta)]),[],'all') < 1e-10;
+    out = strcmp(S2G.scheme,'ClenshawCurtis') && isequal({S2G.x,S2G.y,S2G.z},S2G.nodes);
   end
 
 end

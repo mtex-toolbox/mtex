@@ -3,9 +3,8 @@ function f = evalEquispacedFFT(sF,v,varargin)
 %     $$(\theta_a,\rho_b) = (\frac{\pi a}{Htheta-1},\frac{2\pi b}{Hrho})$$
 % where $a=0,...,Htheta-1$ and $b=0,...,Hrho-1$.
 %
-% Therefore we transform the Harmonic series to an ordinary Fourier series
-% equivalent as in the function <S2FunHarmonic.eval.html |eval|>.
-% Afterwards, we use an equispaced FFT instead of the NFFT.
+% Therefore we sum the harmonic series over the degrees on every ring of the
+% grid and use an equispaced FFT along the rings.
 %
 % Syntax
 %   f = evalEquispacedFFT(sF,v)
@@ -37,48 +36,21 @@ if ~strcmp(v.scheme,'ClenshawCurtis')
          'for quadratureS2Grid with ClenshawCurtis scheme.'])
 end
 
-% multivariate functions
-if length(sF)>1
-  f = zeros([length(v) size(sF)]);
-  for k=1:length(sF)
-    F = sF.subSet(k);
-    g = F.evalEquispacedFFT(v,varargin{:});
-    f(:,k) = g(:);
-  end
-  return
-end
-
-
 N = sF.bandwidth;
-isReal = sF.isReal;
-isAntipodal = sF.antipodal;
+H = 2*v.bandwidth+2;
 
-
-% 1) Get lattice size on [0,2pi]^2 (2-Torus) of the Clenshaw-Curtis grid
-Htheta = 4*v.bandwidth;
-Hrho = 2*v.bandwidth+2;
-
-
-% 2) Transform spherical coefficients to Fourier coefficients
-% create ghat -> k × j
-% flags: 2^0 -> use L_2-normalized Wigner-D functions
-%        2^2 -> fhat are the spherical coefficients of a real valued function
-%        2^3 -> fhat are the spherical coefficients of a antipodal function
-flags = 2^0;
-if isReal
-  flags = flags+2^2;
+% the function is f = F_0 + 2 Re sum_k F_k(theta) exp(i k rho) with F on the
+% rings theta = (0:2*v.bandwidth)*pi/(2*v.bandwidth) of the grid
+F = sphericalHarmonicTrafomex(N,double(reshape(sF.fhat,size(sF.fhat,1),[])),2*v.bandwidth);
+if N <= v.bandwidth
+  f = H*ifft(F,H,2,'symmetric');
+else % orders that coincide on the grid are summed
+  F(:,1,:) = F(:,1,:)/2;
+  f = 2*H*real(ifft(circFold(F,[0 0 0],[size(F,1) H size(F,3)]),[],2));
 end
-if isAntipodal
-  flags = flags+2^3;
-end
-ghat = sphericalHarmonicTrafo(sF,flags,'bandwidth',N).';
 
-
-% 3) Do FFT
-% every frequency goes to the index mod(frequency,H) of its FFT, summed where
-% the lattice is too small for all of them; theta first and cut to [0,pi]
-f = fft(circFold(ghat,[-N,0],[Htheta,size(ghat,2)]),[],1);
-f = fft(circFold(f(1:Htheta/2+1,:),[0,-N*~isReal],[Htheta/2+1,Hrho]),[],2);
-if isReal, f = 2*real(f); end
+% real and imaginary part of complex valued functions
+if size(f,3) > numel(sF), f = complex(f(:,:,1:end/2),f(:,:,end/2+1:end)); end
+if ~isscalar(sF), f = reshape(f,[size(f,1)*H size(sF)]); end
 
 end

@@ -2,10 +2,10 @@ function f = eval(sF,v,varargin)
 % point-wise evaluation 
 %
 % Description
-% Evaluates the spherical function $f$ on a given set of points using a
-% representation based coefficient transform, that transforms 
-% a series of spherical harmonics into a bivariate Fourier series and using
-% NFFT at the end.
+% Evaluates the spherical function $f$ on a given set of points by summing the
+% series of spherical harmonics at every point. For high bandwidth and many
+% points the series is transformed into a bivariate Fourier series and
+% evaluated by the NFFT.
 %
 % Syntax
 %   f = eval(sF,v)
@@ -19,15 +19,15 @@ function f = eval(sF,v,varargin)
 %
 % Options
 %  bandwidth - cut bandwidth of the harmonic series in evaluation process
+%  cutoffParameter - NFFT window cutoff m (default: 6)
+%  oversampling - NFFT oversampling factor sigma (default: 2)
 %
 % Flags
 %  nfsft - use Nonequispace Fast Fourier Transform of the NFFT3 Toolbox (expensive precomputations)
-%  noNFFT - do direct evaluation of the harmonic series for every vector3d (Works for very high bandwidth if the nfft runs out of memory, but gets expensive for many vector3ds. Hence number of vector3ds should be less than 100)
+%  noNFFT - always sum the series
 %
 % See also
 % S2FunHarmonic/evalNFSFT
-
-% TODO: adjoint method and quadrature
 
 if check_option(varargin,'nfsft')
   f = evalNFSFT(sF,v,varargin{:});
@@ -40,20 +40,11 @@ if isa(v,'quadratureS2Grid') && isEquispaced(v)
   return
 end
 
-% Do direct computation for small number of vector3d's
-maxBW = 3*getMTEXpref('maxS2Bandwidth');
-if sF.bandwidth<maxBW && (length(v)<50 || check_option(varargin,'noNFFT'))
-  varargin{end+1} = 'direct';
-elseif sF.bandwidth>maxBW || check_option(varargin,'noNFFT')
-  f = directEval(sF,v,varargin{:});
-  return
-end
-
 persistent keepPlanNFFT;
 
 % kill plan
 if check_option(varargin,'killPlan')
-  nfftmex('finalize',keepPlanNFFT);
+  if ~isempty(keepPlanNFFT), nfftmex('finalize',keepPlanNFFT); end
   keepPlanNFFT = [];
   f=[];
   return
@@ -63,146 +54,71 @@ if isempty(v), f = []; return; end
 
 v = v(:);
 M = length(v);
-
-if sF.bandwidth == 0
-  f = ones(size(v)) .* sF.fhat /sqrt(pi)/2;
-  return;
-end
-
-% extract bandwidth
 N = min(sF.bandwidth,get_option(varargin,'bandwidth',inf));
+fhat = double(reshape(sF.fhat,size(sF.fhat,1),[]));
 
-% theta, rho / (2 pi); a non finite node makes nfft write outside its buffers
-% and crash MATLAB, so it becomes 0 and its function value NaN afterwards
-[tr,isBadNode,shift] = nfftNodesmex(double(v.x),double(v.y),double(v.z),-ceil(N/2));
+if check_option(varargin,{'noNFFT','direct'}) || sumAtNodes(M,N)
 
-% create plan
-if check_option(varargin,'keepPlan')
-  plan = keepPlanNFFT;
+  % sum the series at every node
+  if check_option(varargin,'createPlan'), f = []; return; end
+  f = sphericalHarmonicTrafomex(N,fhat,double(v.x),double(v.y),double(v.z));
+
 else
-  plan = [];
-end
 
-% a real valued function needs only half the lattice, but a plan that is kept
-% for later functions has to take complex ones
-realF = sF.isReal;
-isReal = realF && ~check_option(varargin,{'createPlan','keepPlan'});
-direct = check_option(varargin,'direct');
+  % theta, rho / (2 pi); a non finite node makes nfft write outside its buffers
+  % and crash MATLAB, so it becomes 0 and its function value NaN afterwards
+  [tr,isBadNode,shift] = nfftNodesmex(double(v.x),double(v.y),double(v.z),-ceil(N/2));
 
-if isempty(plan)
+  % the lattice of a real valued function, orders k2 >= 0 (-1 for even N)
+  N1 = 2*N+2;
+  N2 = N+1+mod(N+1,2);
 
-  % nfft size
-    N1 = 2*N+2;
-    N2 = 2*N+2;
-    if isReal
-      N2 = N+1+mod(N+1,2); 
-    end
-  % {FFTW_ESTIMATE} or 64 - Specifies that, instead of actual measurements of different algorithms, 
-  %                         a simple heuristic is used to pick a (probably sub-optimal) plan quickly. 
-  %                         It is the default value
-  % {FFTW_MEASURE} or 0   - tells FFTW to find an optimized plan by actually computing several FFTs and 
-  %                         measuring their execution time. This can take some time (often a few seconds).
+  if check_option(varargin,'keepPlan')
+    plan = keepPlanNFFT;
+  else
+    % {FFTW_ESTIMATE} or 64 - plan by a heuristic instead of measurements
     fftw_flags = int8(64);
     nfft_flags = 1+2^12+2^10+2^13; % PRE_PHI_HUT | NFFT_OMP_BLOCKWISE_ADJOINT | FFTW_INIT | NFFT_PRUNED_FFT
-  % nfft_cutoff parameter 
     m = get_option(varargin,'cutoffParameter',6);
-  % oversampling factor
-    sigma = 2;
-    fftw_size1 = fftLength(sigma*N1);
-    fftw_size2 = fftLength(sigma*N2);
-  % initialize nfft plan
-  if direct
-    plan = nfftmex('init_2d',N1,N2,M);
-  else
-    plan = nfftmex('init_guru',{2,N1,N2,M,fftw_size1,fftw_size2,m,nfft_flags,fftw_flags});
+    sigma = get_option(varargin,'oversampling',2);
+    plan = nfftmex('init_guru',{2,N1,N2,M,fftLength(sigma*N1),fftLength(sigma*N2),m,nfft_flags,fftw_flags});
+    nfftmex('set_x',plan,tr);
+    nfftmex('precompute_psi',plan);
   end
-  
-  % set rotations as nodes in plan
-  nfftmex('set_x',plan,tr);
 
-  % node-dependent precomputation
-  nfftmex('precompute_psi',plan);
+  if check_option(varargin,'createPlan')
+    keepPlanNFFT = plan;
+    f=[];
+    return
+  end
 
-end
+  % the function is f = F_0 + 2 Re sum_k F_k(theta) exp(i k rho), where F_k is
+  % even or odd in theta as k is and its Fourier coefficients come from N+2 rings
+  F = sphericalHarmonicTrafomex(N,fhat,N+1);
+  F(:,1,:) = F(:,1,:)/2;
+  F = cat(1,F,(-1).^(0:N).*F(N+1:-1:2,:,:));
+  F = conj(fft(F,[],1))/N1;
 
-if check_option(varargin,'createPlan')
-  keepPlanNFFT = plan;
-  f=[];
-  return
-end
-
-% If sF is real valued we have the symmetry properties (*) and (**) for
-% the Fourier coefficients. We will use this to speed up computation.
-flags = 2^0+2^1;
-if isReal
-  flags = flags + 2^2;
-end
-if sF.antipodal
-  flags = flags + 2^3;
-end
-
-f = zeros([length(v) size(sF)]);
-for k = 1:length(sF)
-
-  % coefficient transform
-  ghat = sphericalHarmonicTrafo(sF.subSet(k),flags,'bandwidth',N); % ghat ist genau gleich
-  % set Fourier coefficients
-  nfftmex('set_f_hat',plan,double(ghat(:)));
-
-  if direct
-    % direct Fourier transform
-    nfftmex('trafo_direct',plan);
-  else
-    % Fast Fourier transform
+  f = zeros(M,size(F,3));
+  for k = 1:size(F,3)
+    ghat = [zeros(N1,N2-N-1),F([N+2:end,1:N+1],:,k)].';
+    nfftmex('set_f_hat',plan,ghat(:));
     nfftmex('trafo',plan);
-  end
-
-  % get function values from plan
-  if isReal
-    % use (**) and shift summation in 2nd index
     f(:,k) = 2*real(shift .* nfftmex('get_f',plan));
+  end
+  f(isBadNode,:) = NaN;
+
+  % keep or kill plan
+  if check_option(varargin,'keepPlan')
+    keepPlanNFFT = plan;
   else
-    f(:,k) = nfftmex('get_f',plan);
+    nfftmex('finalize',plan);
   end
-end
-if realF, f = real(f); end
-
-
-% kill plan
-if check_option(varargin,'keepPlan')
-  keepPlanNFFT = plan;
-else
-  nfftmex('finalize',plan);
-end
-
-% restore the non finite nodes
-f(isBadNode,:) = NaN;
 
 end
 
-
-
-function f = directEval(sF,v,varargin)
-
-N = sF.bandwidth;
-[theta,rho] = polar(v);
-flags = 0;
-
-for k=1:length(sF)
-  if sF.subSet(k).isReal, flags = flags + 2^2; end
-  if sF.subSet(k).antipodal, flags = flags + 2^3; end
-  ghat = sphericalHarmonicTrafo(sF.subSet(k),2^0+flags,'bandwidth',N);
-  for m=1:length(v)
-    if sF.isReal
-      f(m,k) = sum(ghat.*exp(-1i*theta(m)*(-N:N)-1i*rho(m)*(0:N)'),"all");
-    else
-      f(m,k) = sum(ghat.*exp(-1i*theta(m)*(-N:N)-1i*rho(m)*(-N:N)'),"all");
-    end
-  end
-end
-
-if sF.isReal
-  f = 2*real(f);
-end
+% real and imaginary part of complex valued functions
+if size(f,2) > numel(sF), f = complex(f(:,1:end/2),f(:,end/2+1:end)); end
+f = reshape(f,[M size(sF)]);
 
 end

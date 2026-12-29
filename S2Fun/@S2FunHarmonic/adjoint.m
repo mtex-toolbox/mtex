@@ -2,11 +2,9 @@ function sF = adjoint(v,y, varargin)
 % Compute the adjoint S2-Fourier transform of given evaluations on a 
 % specific quadrature grid.
 % 
-% This method uses an adjoint bivariate nfft/fft and an adjoint coefficient 
-% transform which is based on a representation property of the Wigner-d 
-% functions.
-% Hence it do not use the NFSFT (which includes a fast polynom transform) 
-% as in the older method |S2FunHarmonic.adjointNFSFT|.
+% This method sums over the nodes, by FFTs along the rings of an equispaced
+% grid or by an adjoint NFFT for high bandwidth and many nodes. It does not
+% use the NFSFT as the older method |S2FunHarmonic.adjointNFSFT| does.
 %
 % Syntax
 %   sF = S2FunHarmonic.adjoint(vec,values)
@@ -103,48 +101,46 @@ if isempty(v)
   if applyFrame, sF = setFrame(sF,fr); end
   return
 end
-if N==0
-  sF = S2FunHarmonic(sum(W(:).*y,1)/sqrt(4*pi));
-  if applyFrame, sF = setFrame(sF,fr); end
-  return
-end
+% real and imaginary part of complex values
+y = double(W(:).*y);
+if ~isreal(y) && ~isalmostreal(y,'precision',10,'norm',1), y = [real(y),imag(y)]; else, y = real(y); end
 
-% -------------------- (2) Adjoint trivariate NFFT/FFT --------------------
+% -------------------- (2) Adjoint spherical transform --------------------
 
-% create plan
-if check_option(varargin,'keepPlan')
-  plan = keepPlanNFFT;
+if isa(v,'quadratureS2Grid') && isEquispaced(v)
+
+  % the FFT along the rings of the grid, then the sum over the rings
+  fhat = sphericalHarmonicTrafoAdjointmex(N,fft(reshape(y,size(v.x,1),size(v.x,2),[]),[],2));
+
+elseif check_option(varargin,'directComputation') || sumAtNodes(length(v),N)
+
+  % sum over the nodes
+  if check_option(varargin,'createPlan'), sF = []; return; end
+  fhat = sphericalHarmonicTrafoAdjointmex(N,y,double(v.x),double(v.y),double(v.z));
+
 else
-  plan = [];
-end
-
-% initialize nfft plan
-isCC = isa(v,'quadratureS2Grid') && isEquispaced(v);
-if isempty(plan) && ~isCC && ~check_option(varargin,'directComputation')
-
-  % nfft size
-    NN = 2*N+2;
-  % {FFTW_ESTIMATE} or 64 - Specifies that, instead of actual measurements of different algorithms, 
-  %                         a simple heuristic is used to pick a (probably sub-optimal) plan quickly. 
-  %                         It is the default value
-  % {FFTW_MEASURE} or 0   - tells FFTW to find an optimized plan by actually computing several FFTs and 
-  %                         measuring their execution time. This can take some time (often a few seconds).
-    fftw_flags = int8(64);
-    nfft_flags = 1+2^12+2^10+2^13; % PRE_PHI_HUT | NFFT_OMP_BLOCKWISE_ADJOINT | FFTW_INIT | NFFT_PRUNED_FFT
-  % nfft cutoff and oversampling, the pair S2FunHarmonic/eval uses
-    m = get_option(varargin,'cutoffParameter',6);
-    sigma = get_option(varargin,'oversampling',2);
-    fftw_size = fftLength(sigma*NN);
-  % initialize nfft plan
-  plan = nfftmex('init_guru',{2,NN,NN,length(v),fftw_size,fftw_size,m,nfft_flags,fftw_flags});
 
   % set vector3d as nodes in plan, a non finite one as 0 with value 0
-  [tr,isBadNode] = nfftNodesmex(double(v.x),double(v.y),double(v.z));
+  [tr,isBadNode,shift] = nfftNodesmex(double(v.x),double(v.y),double(v.z),-ceil(N/2));
   y(isBadNode,:) = 0;
-  nfftmex('set_x',plan,tr);
 
-  % node-dependent precomputation
-  nfftmex('precompute_psi',plan);
+  % the lattice of a real valued function, orders k2 >= 0 (-1 for even N)
+  N1 = 2*N+2;
+  N2 = N+1+mod(N+1,2);
+
+  if check_option(varargin,'keepPlan')
+    plan = keepPlanNFFT;
+  else
+    % {FFTW_ESTIMATE} or 64 - plan by a heuristic instead of measurements
+    fftw_flags = int8(64);
+    nfft_flags = 1+2^12+2^10+2^13; % PRE_PHI_HUT | NFFT_OMP_BLOCKWISE_ADJOINT | FFTW_INIT | NFFT_PRUNED_FFT
+    % nfft cutoff and oversampling, the pair S2FunHarmonic/eval uses
+    m = get_option(varargin,'cutoffParameter',6);
+    sigma = get_option(varargin,'oversampling',2);
+    plan = nfftmex('init_guru',{2,N1,N2,length(v),fftLength(sigma*N1),fftLength(sigma*N2),m,nfft_flags,fftw_flags});
+    nfftmex('set_x',plan,tr);
+    nfftmex('precompute_psi',plan);
+  end
 
   if check_option(varargin,'createPlan')
     keepPlanNFFT = plan;
@@ -152,81 +148,30 @@ if isempty(plan) && ~isCC && ~check_option(varargin,'directComputation')
     return
   end
 
-end
+  % the adjoint of the steps of S2FunHarmonic/eval
+  F = zeros(N1,N+1,size(y,2));
+  for k = 1:size(y,2)
+    nfftmex('set_f',plan,y(:,k).*conj(shift));
+    nfftmex('adjoint',plan);
+    h = reshape(nfftmex('get_f_hat',plan),N2,N1);
+    F(:,:,k) = h(N2-N:end,[N+2:end,1:N+1]).';
+  end
+  F = conj(fft(F,[],1))/N1;
+  F(2:N+1,:,:) = F(2:N+1,:,:) + (-1).^(0:N).*F(N1:-1:N+3,:,:);
+  fhat = sphericalHarmonicTrafoAdjointmex(N,F(1:N+2,:,:));
 
-% use trivariate inverse equispaced fft in case of Clenshaw Curtis
-% quadrature grid and nfft otherwise 
-% TODO: Do FFT × NFFT × FFT in case of GaussLegendre-Quadrature
-if isCC
-
-  % every inverse FFT keeps only the frequencies -N:N, rho first
-  ghat = ifft((4*N*(2*N+2)) * W .* reshape(y,[size(W),len]),2*N+2,2);
-  ghat = ifft(ghat(:,mod(-N:N,2*N+2)+1,:),4*N,1);
-  ghat = permute(ghat(mod(-N:N,4*N)+1,:,:),[2,1,3]);
-
-elseif check_option(varargin,'directComputation')
-
-  % Do adjoint nsoft directly by evaluating the sum
-  [theta,rho] = polar(v(:));
-  ghat = pagemtimes(exp(1i*(-N:N).'*rho.'), reshape(W(:).*y,[],1,len) .* exp(1i*theta*(-N:N)));
-
-else
-
-  ghat = zeros(2*N+1,2*N+1,len);
-  for m=1:len
-    nfftmex('set_f', plan, double(W(:) .* y(:,m)));
-    nfftmex('adjoint', plan);
-    % adjoint Fourier transform
-    h = reshape(nfftmex('get_f_hat', plan),2*N+2,2*N+2);
-    ghat(:,:,m) = h(2:end,2:end);
+  % keep or kill plan
+  if check_option(varargin,'keepPlan')
+    keepPlanNFFT = plan;
+  else
+    nfftmex('finalize',plan);
   end
 
 end
 
-% shift grid
-% as in sphericalHarmonicTrafo: the exact i^k, not exp(k*log(1i))
-ipow = [1;1i;-1;-1i];
-z = ipow(mod((-N:N).',4)+1);
-ghat = z .* ghat;
+if size(fhat,2) > len, fhat = fhat(:,1:end/2) + 1i*fhat(:,end/2+1:end); end
 
-
-% --------------------- (3) adjoint Wigner transform ----------------------
-
-
-% set flags
-flags = [1,0,0,0,0]; % use L2-normalized Wigner-D functions
-
-% TODO: Probably use limit 1e-5 because this is precision m of nfft
-if isreal(W) && (isreal(y) || isalmostreal(y,'precision',10,'norm',1))
-  flags(3) = 1; % f real valued
-end
-if v.antipodal || check_option(varargin,'antipodal')
-  flags(4) = 1;% f antipodal
-end
-
-% use adjoint Wigner transform
-fhat = zeros((N+1)^2,len);
-flagsMEX = bin2dec(sprintf('%d',flip(flags)));
-for m = 1:len
-  fhat(:,m) = sphericalHarmonicTrafoAdjointmex(N,double(ghat(:,:,m)),flagsMEX,[1,1]);
-end
-
-% the zeros of a real valued function from fhat(n,k) = conj(fhat(n,-k))
-if flags(3)
-  d = (0:N+1).^2;
-  rev = repelem(d(1:end-1)+d(2:end)+1,diff(d)).' - (1:d(end)).';
-  fhat = fhat + (fhat==0).*conj(fhat(rev,:));
-end
-
-
-% kill plan
-if check_option(varargin,'keepPlan')
-  keepPlanNFFT = plan;
-elseif ~isempty(plan)
-  nfftmex('finalize', plan);
-end
-
-% ------------------- (4) Construct S2FunHarmonic ------------------------
+% ------------------- (3) Construct S2FunHarmonic ------------------------
 
 sF = S2FunHarmonic(fhat,varargin{:});
 sF = reshape(sF,sz(2:end));
