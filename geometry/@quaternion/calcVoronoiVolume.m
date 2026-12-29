@@ -12,12 +12,13 @@ function w = calcVoronoiVolume(rot,V,C,varargin)
 % See also
 % quaternion\calcVoronoi voronoin vector3d/calcVoronoiArea
 
+% maybe voronoi decomposition has already been computed
+if nargin < 3, [V,C] = calcVoronoi(rot,'struct'); end
+
+% the cells belong to the projected orientations
 if isa(rot,'orientation')
   rot = rot.project2FundamentalRegion;
 end
-
-% maybe voronoi decomposition has already been computed
-if nargin < 3, [V,C] = calcVoronoi(rot,'struct'); end
 
 % project everything to the tangential space
 q = reshape(quaternion(rot.subSet(C.center)),[],1);
@@ -39,7 +40,7 @@ for k=1:length(last)-1
   
 end
 
-% generators that are one and the same rotation share a cell and its volume
+% equivalent generators and the symmetries that fix one share a cell and its volume
 w = w ./ C.mult;
 
 end
