@@ -195,9 +195,9 @@ dSRot = ebsd.orientations * dS;
 % curvature components while minimizing
 % $\sum_j u_j\lvert\rho_j\rvert$ over the candidate systems.
 %
-% The Optimization Toolbox function |linprog| is required. The result |rho|
-% has one row per EBSD pixel and one column per dislocation system. Its signs
-% distinguish the two line senses represented internally during the fit.
+% The result |rho| has one row per EBSD pixel and one column per dislocation
+% system. Its signs distinguish the two line senses represented internally
+% during the fit.
 
 [rhoWorked,factor] = fitDislocationSystems(kappaMeasured,dSRot);
 size(rhoWorked)
