@@ -111,8 +111,8 @@ function job = calcParentFromRegionEnergy(job,varargin)
 %
 % References
 %
-% * R. Hielscher, Parent grain reconstruction by energy minimisation, arXiv,
-% 2026
+% * R. Hielscher, <https://arxiv.org/abs/2612.43864 Parent grain
+% reconstruction by energy minimisation>, arXiv, 2026
 %
 % See also
 % parentGrainReconstructor.calcParentFromNeighborEnergy parentGrainReconstructor.calcTwinPixels

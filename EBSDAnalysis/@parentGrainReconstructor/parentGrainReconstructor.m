@@ -39,8 +39,8 @@ classdef parentGrainReconstructor < handle
 %
 % References
 %
-% * R. Hielscher, Parent grain reconstruction by energy minimisation, arXiv,
-% 2026
+% * R. Hielscher, <https://arxiv.org/abs/2612.43864 Parent grain
+% reconstruction by energy minimisation>, arXiv, 2026
 % * <https://arxiv.org/abs/2201.02103 The variant graph approach to
 % improved parent grain reconstruction>, arXiv, 2022,
 % * <https://doi.org/10.1107/S1600576721011560 Parent grain reconstruction

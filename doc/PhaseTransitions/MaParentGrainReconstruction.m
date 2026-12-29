@@ -321,10 +321,10 @@ hold off
 
 %% References
 %
-% * R. Hielscher, Parent grain reconstruction by energy minimisation,
-% _arXiv_ (2026), introduces the neighbour energy and the pixel step used
-% here and compares them with the variant graph on 249 maps with a known
-% reference.
+% * R. Hielscher, <https://arxiv.org/abs/2612.43864 Parent grain
+% reconstruction by energy minimisation>, _arXiv_ (2026), introduces the
+% neighbour energy and the pixel step used here and compares them with the
+% variant graph on 249 maps with a known reference.
 % * F. Niessen, T. Nyyssönen, A. A. Gazder, and R. Hielscher,
 % <https://doi.org/10.1107/S1600576721011560 Parent grain reconstruction
 % from partially or fully transformed microstructures in MTEX>, _Journal

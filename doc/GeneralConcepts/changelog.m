@@ -150,8 +150,9 @@
 %
 % <MaParentGrainReconstruction.html Martensite Parent Grain
 % Reconstruction> explains the method on a martensite map.
-% This and the next method are introduced in R. Hielscher, Parent grain
-% reconstruction by energy minimisation, _arXiv_ (2026).
+% This and the next method are introduced in R. Hielscher,
+% <https://arxiv.org/abs/2612.43864 Parent grain reconstruction by energy
+% minimisation>, _arXiv_ (2026).
 %
 % *Parent grains with one host orientation*
 %
