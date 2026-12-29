@@ -313,6 +313,7 @@ checkAbsorbDistorted(cs, thr);
 checkNotIndexedKinds(cs, thr);
 checkWideCrack(cs, thr);
 checkVariational();
+checkMeanOrientation();
 checkDistortedHex(cs, thr);
 checkDistortedHoles(cs, thr);
 
@@ -442,6 +443,27 @@ for hex = [false true]
       'equivalent a pixel stores'], class(ebsd));
   end
 
+end
+
+end
+
+% ===========================================================================
+function checkMeanOrientation()
+% the mean orientation of a grain is the one of its many pixels, also if the
+% last one is misindexed by 45 degree about a fourfold axis, halfway between
+% two symmetric equivalents of the others
+
+cs = crystalSymmetry('m-3m','mineral','test');
+o0 = orientation.byEuler(20*degree,35*degree,10*degree,cs);
+[x,y] = meshgrid(0:4,0:4);
+w = (-1).^(1:25).'; w(end) = 45;
+ebsd = EBSD(vector3d(x(:),y(:),0),o0 .* rotation.byAxisAngle(zvector,w*degree), ...
+  ones(25,1),{cs},struct());
+
+grains = calcGrains(gridify(ebsd),'angle',100*degree);
+if length(grains) ~= 1 || angle(grains.meanOrientation,o0) > 3*degree
+  error('%d grains, mean orientation %.1f degree off, expected one within 3', ...
+    length(grains), max(angle(grains.meanOrientation,o0))/degree);
 end
 
 end

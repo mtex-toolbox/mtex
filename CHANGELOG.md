@@ -25,6 +25,16 @@ including 6.1 have one combined list there and no entry here.
   true ones on maps with notIndexed patches fitted to forsterite and peridotite, and as
   close as the bisectors on maps with notIndexed lines along the boundaries.
   `'straighten',false` gives the bisectors
+- `meanOrientation` and `GOS` of a grain were computed from the symmetric equivalents
+  closest to its last pixel. In a grain wider than half the angle between two equivalents
+  that pixel may lie far from the others, which tears the average apart. The equivalents
+  closest to each of four pixels of the grain and then to the mean itself are averaged, and
+  the tightest average is kept (`@EBSD/grainMeanRotation.m`, for 2D and 3D maps). With
+  `'variational'` at 1.5 degree and minPixel 10 the mean of 110 of the 347 grains of
+  ferrite with one dominant orientation was more than 1 degree from the tightest average
+  of 25 further starts, now of 3; on martensite 687 of 4298, now 51. The means of
+  forsterite with the default settings and of martensite at 3 degree are bit identical.
+  0.4 s on the 10425 grains of martensite
 - The closing counted the raster outside the map as empty, so the erosion opened every
   edge cell between two indexed edge pixels whatever alpha was. Outside the convex hull
   of the indexed pixels the material counts as present: sparse ferrite of EBSDFilling,

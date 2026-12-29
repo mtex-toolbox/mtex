@@ -130,28 +130,9 @@ mori = rotation.nan(numel(a),1);
 mori(b>0) = inv(ebsd.rotations(b(b>0))) .* ebsd.rotations(a(b>0));
 grains.boundary.misrotation = mori;
 
-% calc mean orientations, GOS and mis2mean
-% ----------------------------------------
-
-[d,g] = find(I_DG);
-
-grainRange    = [0;cumsum(grains.numPixel)];
-firstD        = d(grainRange(2:end));
-q             = quaternion(ebsd.rotations);
-meanRotation  = q(firstD);
-
-% choose between equivalent orientations in one grain such that all are
-% close together
-for pId = grains.indexedPhasesId
-  ndx = ebsd.phaseId(d) == pId;
-  if ~any(ndx), continue; end
-  q(d(ndx)) = project2FundamentalRegion(q(d(ndx)),ebsd.CSList(pId),meanRotation(g(ndx)));
-end
-
-[meanRotation, GOS] = accumarray(grainId,q(:));
-
-grains.prop.GOS = GOS;
-grains.prop.meanRotation = reshape(meanRotation,[],1);
+% mean orientations and GOS
+[meanRotation, grains.prop.GOS] = grainMeanRotation(ebsd,grainId);
+grains.prop.meanRotation = meanRotation;
 
 if nargout > 1, ebsd.grainId = grainId; end
 

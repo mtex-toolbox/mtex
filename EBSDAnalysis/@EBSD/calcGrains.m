@@ -207,35 +207,15 @@ if qAdded > 0, mergeQuadrupleGrains; end
 % rotate grains back
 grains = inv(ebsd.rot2Plane) * grains; %#ok<MINV>
 
-% calc mean orientations, GOS and mis2mean
-% ----------------------------------------
-
-[d,g] = find(I_DG);
-
-grainRange    = [0;cumsum(grains.numPixel)];        %
-firstD        = d(grainRange(2:end));
-phaseId       = ebsd.phaseId;
-q             = quaternion(ebsd.rotations);
-meanRotation  = q(firstD);
-
-% choose between equivalent orientations in one grain such that all are
-% close together
-for pId = grains.indexedPhasesId
-  ndx = phaseId(d) == pId;
-  if ~any(ndx), continue; end
-  q(d(ndx)) = project2FundamentalRegion(q(d(ndx)),ebsd.CSList(pId),meanRotation(g(ndx)));
-end
-
-% compute mean orientation and GOS
-[meanRotation, GOS] = accumarray(grainId(grainId>0),q(grainId>0));
-
-% save 
-grains.prop.GOS = GOS;
-grains.prop.meanRotation = reshape(meanRotation,[],1);
+% mean orientations and GOS
+[meanRotation, grains.prop.GOS] = grainMeanRotation(ebsd,grainId);
+grains.prop.meanRotation = meanRotation;
 
 % assign variant and parent Ids for variant-based grain computation
 if check_option(varargin,'variants')
   variantId = get_option(varargin,'variants');
+  [d,~]     = find(I_DG);
+  firstD    = d(cumsum(grains.numPixel));
   grains.prop.variantId = variantId(firstD,1);
   grains.prop.parentId = variantId(firstD,2);
 end
