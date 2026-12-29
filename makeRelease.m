@@ -38,7 +38,7 @@ ver = strrep(lower(ver),' ','-');
 % commit and push new version file
 system("git commit VERSION -m """ + ver + """");
 system("git tag -a " + ver + " -m ""Release of " + ver + """");
-system("git push --tags")
+system("git push origin " + ver)
 
 rDir = fullfile(mtex_path,'..','releases',ver);
 zipName = [rDir,'.zip'];
@@ -60,7 +60,7 @@ end
 % what the tag does not track but a user of the zip needs: chebfun for
 % calcGBND and S2Kernel.quadrature, and the Neper output the NeperInterface
 % page loads where neper is not installed
-unix(['cp -r ' fullfile(mtex_path,'extern','chebfun') ' ' fullfile(rDir,'extern')]);
+unix(['git -C extern/chebfun archive --prefix=extern/chebfun/ HEAD | tar -x -C ' rDir]);
 unix(['cp -r ' fullfile(mtex_path,'data','Neper') ' ' fullfile(rDir,'data')]);
 
 % of what is tracked, what a user of the zip has no use for: the datasets, which
