@@ -18,7 +18,7 @@ checkHoldOnOverlays
 checkSelectionIsConsumed
 checkUnselectedPlotReplacesFigure
 checkHemispheresDoNotSelect
-checkPolePlotsShareTheFigure
+checkPlotsShareTheFigure
 
 disp('check_nextAxis: passed');
 
@@ -94,14 +94,18 @@ end
 end
 
 % =========================================================================
-function checkPolePlotsShareTheFigure
-% a pole figure plotted into the next axes lies beside the first one
+function checkPlotsShareTheFigure
+% a plot into the next axes does not cover the first one
 
 ori = orientation.byEuler(0.1,0.2,0.3,crystalSymmetry('m-3m'));
 h = Miller(1,0,0,ori.CS);
+sF = S2FunHandle(@(v) 1 + v.z.^2); sVF = S2VectorFieldHandle(@(v) v);
 cmd = {@() plotPDF(ori,h),@() plotIPDF(ori,xvector), ...
   @() plotPDF(unimodalODF(ori),h),@() plotIPDF(unimodalODF(ori),xvector), ...
-  @() plotPDF(fibre(h,zvector),h),@() plotIPDF(fibre(h,zvector),xvector)};
+  @() plotPDF(fibre(h,zvector),h),@() plotIPDF(fibre(h,zvector),xvector), ...
+  @() plotSection(sF,zvector),@() quiverSection(sF,sVF,zvector), ...
+  @() plotSection(sVF,zvector),@() quiverSection(sVF,sVF,zvector), ...
+  @() surf(sF),@() plotAngleDistribution(ori.CS)};
 
 for k = 1:numel(cmd)
   close all
@@ -109,7 +113,7 @@ for k = 1:numel(cmd)
 
   f = gcm;
   p1 = getpixelposition(f.children(1)); p2 = getpixelposition(f.children(2));
-  if p2(1) < p1(1) + p1(3)
+  if rectint(p1,p2) > 0
     error('check_nextAxis: %s overlaps the plot before it',func2str(cmd{k}));
   end
 end
