@@ -308,6 +308,14 @@
 % * the olivine CIF file is |olivine.cif|
 % * |rotation.fit| raises an error when the vectors are given as four
 % arguments instead of two lists
+% * the misorientation distribution <SO3Fun.calcMDF.html |calcMDF|> and the
+% M index <SO3Fun.calcMIndex.html |calcMIndex|> change for ODFs with specimen
+% symmetry that consist of at most 100 radial components, e.g. those of
+% |unimodalODF|, as does |conv| of two such functions that share a symmetry.
+% ODFs with more components, e.g. computed from pole figures or from many
+% orientations, keep their values
+% * |angle| of a harmonic spherical vector field returns an |S2FunHandle|,
+% previously an |S2FunHarmonic|
 %
 % *Corrections to analysis results and data handling*
 %
@@ -360,6 +368,20 @@
 % |'reconsiderAll'| ends in a state that no single grain can improve.
 % Previously, a group of grains could alternate between two variants
 % * |round2Miller| keeps the indices within |maxHKL|
+% * |calcMDF| and |calcMIndex| of an ODF with few radial components include
+% its specimen symmetry. For a cubic unimodal ODF with a halfwidth of 20
+% degrees and specimen symmetry mmm the M index is 0.06, previously 0.21.
+% Both work for a uniform ODF as well
+% * an ODF with a very wide kernel, e.g. |SO3AbelPoissonKernel(0.1)|, no
+% longer evaluates to 0
+% * powers |r.^n| of a list of rotations are right, and |-1*r| inverts every
+% rotation of a list
+% * |angle| of spherical vector fields that are not of unit length returns
+% the angle between the vectors, and triangulated vector fields can be scaled
+% and combined with other fields
+% * |plot(grains,'parent',ax)|, |plotHKL| and |plotUVW| draw into axes
+% outside an MTEX figure, and fibres and tangent vectors can be added to an
+% inverse pole figure
 % * zooming a map with widened y-limits no longer fails
 %
 %% MTEX 7.2 10/2026

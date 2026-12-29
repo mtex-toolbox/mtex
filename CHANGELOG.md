@@ -539,7 +539,8 @@ including 6.1 have one combined list there and no entry here.
   applied an improper element to the orientations; it turns an improper image into a
   rotation (-s followed by a half turn about an axis normal to s*h), so that an arc
   keeps its length, and counts (h,r) and (-h,-r) as one fibre: 48 for (124)||z in
-  m-3m, 192 with specimen symmetry mmm
+  m-3m, 192 with specimen symmetry mmm. The inversion flags of a derived Laue or proper
+  group are logical, as this needs for `cs.Laue`
 - `fibre/angle` of a list of orientations with crystal and specimen symmetry returned
   one angle for all, the least over every symmetric copy of every orientation: the
   minimum ran over the flattened list. It runs over the copies of each orientation
@@ -637,6 +638,33 @@ including 6.1 have one combined list there and no entry here.
   unchanged. `rotation.fit` errors when the vectors come as four arguments instead of
   two lists, where the second pair was ignored, and its `'kabsch'` method is right for
   fewer than three vectors
+- `conv` of two `SO3FunRBF` multiplied the centers without averaging over the symmetry
+  the two functions share, lost the outer symmetries if both are specimen symmetries, and
+  dropped negative weights with the small ones (#2585, item 1). For a unimodal ODF of 20
+  degree halfwidth, m-3m with specimen symmetry mmm, `calcMDF` was off by 91 percent of its
+  maximum, `calcMIndex` gave 0.214 for 0.057, and the error of `conv(odf,inv(odf))` was 24
+  times the maximum. They agree with the harmonic route to 3e-7 now. `calcMDF` of an ODF
+  without specimen symmetry was right, and so were functions of more than 100 centers
+  each, which are convolved by their Fourier coefficients
+- `inv` of a uniform `SO3FunRBF` exchanges the symmetries, so `calcMDF` and `calcMIndex`
+  of a uniform ODF run; they stopped with a frame mismatch
+- The halfwidth of an `SO3Kernel` that never falls to half its maximum is 180 degree, as
+  for `S2Kernel`. It was 0, and an `SO3FunRBF` with such a kernel, e.g.
+  `SO3AbelPoissonKernel(0.1)`, evaluated to 0 everywhere (#2585, item 8)
+- `r.^n` used `*` in place of `.*`: it stopped for a list of rotations and gave wrong ones
+  for a square matrix of them. `-1*r` inverts every rotation of the list; a single
+  rotation came back unchanged and a list as the inversion alone
+- `angle` of `S2VectorField` and `S2VectorFieldTri` took the arccos of the inner product,
+  which is the angle for unit vectors only: 0.02 degree for 41.5 in one direction of a
+  harmonic field. It is computed from the vectors, returns an `S2FunHandle` for a harmonic
+  field in place of an `S2FunHarmonic`, and works for `S2VectorFieldHandle`
+- `S2VectorFieldTri`: `times`, and `dot` and `cross` with a field, read undefined
+  variables, `plus` did with a direction or a field that is not triangulated
+- Calls that could only raise an error run again: `dot_outer(...,'all')` for point groups
+  neither proper nor Laue, `perturbe`, `spinTensor` of a misorientation, `bingham_test`
+  with `'chat'`, `transform2PolarRefernceFrame`, `char` of an `SO3FunComposition` and
+  reading its `antipodal` after setting it, `crystalShape.tourmaline`, `expquat` of skew
+  symmetric matrices, `noverk` with one scalar argument
 
 ### Interfaces
 
@@ -732,6 +760,11 @@ including 6.1 have one combined list there and no entry here.
 - `mtexTitle` shows `||` as a parallel sign; LaTeX made a long dash of it
 - `showOverbars` and `plot_spectra` ask `desktop('-inuse')`, since `usejava('desktop')`
   warns from R2027a on
+- `plot(grains,'parent',ax)`, `plotHKL` and `plotUVW` on axes outside an MTEX figure
+  failed after drawing with "Unrecognized field name "drawNow"": `newMtexFigure` returns
+  a struct there, which has a `drawNow` without effect now
+- A fibre or tangent vectors added to existing inverse pole figures, and tangent vectors
+  added to a scatter plot, failed at an undefined variable
 
 ### Toolboxes
 
