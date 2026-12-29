@@ -26,7 +26,7 @@
 #pragma GCC diagnostic ignored "-Wpsabi"
 
 #define NN 64                        /* nodes per block */
-#define NS 65536                     /* nodes sorted at once */
+#define NS 65536                     /* most nodes sorted at once */
 #define WM 12                        /* the longest window */
 
 typedef long long vl __attribute__((vector_size(8*VL),aligned(8)));
@@ -183,14 +183,17 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
   const double work = (double)M*G.w*G.w*(G.so3 ? G.w : 1), mem = fmax(4.0*M,268435456)/S;
   int nt = threads_for(4*work);
   nt = (int)fmax(1,fmin(nt,fmin(mem,1+work/(4.0*S))));
+  /* pieces of the nodes, not too few for the lattice as sorting them would be in vain */
+  const int ns = (int)fmin(NS,fmax(M/(4.0*nt),S/25.0)+NN)/NN*NN;
+  nt = (int)fmin(nt,M/ns+1);
   double **T = mxCalloc(nt,sizeof(double*));
   int failed = 0;
   #pragma omp parallel num_threads(nt)
   {
     const int id = omp_get_thread_num(), used = omp_get_num_threads();
     double *h = T[id] = malloc(S*sizeof(double));
-    node *x = malloc(2*NS*sizeof(node));
-    unsigned *key = malloc((NS+tiles)*sizeof(unsigned));
+    node *x = malloc(2*(size_t)ns*sizeof(node));
+    unsigned *key = malloc((ns+tiles)*sizeof(unsigned));
     #pragma omp atomic
     failed |= !h || !x || !key;
     #pragma omp barrier
@@ -198,12 +201,12 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     {
       memset(h,0,S*sizeof(double));
       #pragma omp for schedule(dynamic)
-      for (long long j = 0; j < (long long)M; j += NS)
+      for (long long j = 0; j < (long long)M; j += ns)
       {
-        const int m = M-j < NS ? (int)(M-j) : NS;
+        const int m = M-j < (size_t)ns ? (int)(M-j) : ns;
         for (int i = 0; i < m; i += NN) locate(&G,j+i,m-i < NN ? m-i : NN,v+f*M,x+i);
-        sort_nodes(&G,x,m,x+NS,key,key+NS);
-        for (int i = 0; i < m; i += NN) spread(&G,x+NS+i,m-i < NN ? m-i : NN,h);
+        sort_nodes(&G,x,m,x+ns,key,key+ns);
+        for (int i = 0; i < m; i += NN) spread(&G,x+ns+i,m-i < NN ? m-i : NN,h);
       }
       #pragma omp for schedule(static) collapse(2)
       for (long long c = 0; c < (long long)n3; c++) for (long long b = 0; b < (long long)G.p2; b++)
