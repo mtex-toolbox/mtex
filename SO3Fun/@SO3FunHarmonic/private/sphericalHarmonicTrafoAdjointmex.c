@@ -112,9 +112,10 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
         {
           const mxComplexDouble g = F[t+ld*m], h = F[n-t+ld*m];
           const int mid = 2*t == n;
-          double p = s[t];
-          q[t] = cm;
-          for (int j = m; j; j >>= 1, p *= p) if (j & 1) q[t] *= p;
+          /* s^m by its half a, since s^m alone can underflow */
+          double p = s[t], a = 1;
+          for (int j = m/2; j; j >>= 1, p *= p) if (j & 1) a *= p;
+          q[t] = cm*a*a*(m & 1 ? s[t] : 1);
           zr[t] = mid ? g.real : g.real+h.real; zi[t] = mid ? g.imag : g.imag+h.imag;
           yr[t] = c[t]*(g.real-h.real); yi[t] = c[t]*(g.imag-h.imag);
           if (order_limit(N,s[t]) < m) first = t+1;
