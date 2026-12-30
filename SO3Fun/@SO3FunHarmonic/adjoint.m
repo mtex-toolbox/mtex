@@ -119,7 +119,7 @@ end
 isCC = isa(rot,'quadratureSO3Grid') && strcmp(rot.scheme,'ClenshawCurtis');
 rZ = [1,1];
 if (SRight.id~=0 && SLeft.id~=0) || isCC, rZ = [SRight.multiplicityZ,SLeft.multiplicityZ]; end
-[few,many] = sumAtNodes(length(rot),N,rZ);
+[few,many] = sumAtNodes(length(rot),N,rZ,'adjoint');
 
 if isCC
 
@@ -130,7 +130,7 @@ if isCC
   F = fft(reshape(values,n(1),n(2),n(3),[]),[],1);
   fhat = wignerTrafoAdjointmex(N,fft(F(1:floor(N/rZ(1))+1,:,:,:),[],3),rZ);
 
-elseif check_option(varargin,'directComputation') || (few && ~many)
+elseif check_option(varargin,'directComputation') || few
 
   % sum over the nodes
   fhat = wignerTrafoAdjointmex(N,values,rZ,double(rot.a),double(rot.b),double(rot.c),double(rot.d));
