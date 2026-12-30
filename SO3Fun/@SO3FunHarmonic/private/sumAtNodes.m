@@ -17,7 +17,7 @@ if out, return; end
 
 steps = (1+ispc) * (N+1)*(N+2)*(2*N+3)/6 * (2/prod(r) - 1/lcm(r(1),r(2))^2);
 points = (N+1)^3/prod(r);
-lattice = sqrt(maxNumCompThreads)*points;
+lattice = sqrt(nfftmex('get_num_threads'))*points;
 t = [M*steps, 3.5e3*M + 1600*lattice];
 if nargin > 3, t = [M*steps, 4.4e3*M + 660*lattice, (75+0.0135*points)*M + 1450*lattice]; end
 if N > 3*getMTEXpref('maxSO3Bandwidth'), t(2:end) = inf; end
