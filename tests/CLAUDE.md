@@ -107,6 +107,7 @@ budget, trim from outside these first.
 | `rotate` on `SO3Fun` subclasses | `core/check_SO3FunRotate` |
 | kernel halfwidth | `core/check_kernelHalfwidth` |
 | ODF gradients | `core/check_odfGrad` |
+| child ODF of a parent ODF, with a variant selection | `core/check_transformODF` |
 | axis distribution, and the `minAngle`/`maxAngle` window | `core/check_axisDistribution` |
 | `volume`, `fibreVolume` — the region as the union of the symmetric copies of the ball or the tube; `fibre/angle` with both symmetries; the reuse of an `equispacedSO3Grid` about another center | `core/check_volume`, every case in `slow/check_volumeFull` (both through `lib/checkVolumeCases`) |
 | `fibre/angle`, `fibre/symmetrise`, `fibre/multiplicity` — the fibre as every pair of images of h and r under the point groups, the improper elements included | `core/check_fibreSymmetry` |
