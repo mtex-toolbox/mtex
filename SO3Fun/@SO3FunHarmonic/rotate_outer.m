@@ -7,7 +7,7 @@ function SO3F = rotate_outer(SO3F,rot,varargin)
 %
 % Input
 %  SO3F - @SO3FunHarmonic
-%  rot  - @rotation
+%  rot  - @rotation, @orientation
 %
 % Output
 %  SO3F - @SO3FunHarmonic
@@ -16,25 +16,14 @@ function SO3F = rotate_outer(SO3F,rot,varargin)
 % SO3FunHandle/rotate_outer
 
 if check_option(varargin,'right')
-  
-  if isa(rot,'orientation') 
-    assert(rot.SS == SO3F.CS,'symmetry missmatch');
-    SO3F.CS = rot.CS;
-  else
   SO3F.CS = dropSymmetry(SO3F.CS,rot,'crystal','ODF');
-  end
-  
 else
-  if isa(rot,'orientation') 
-    assert(rot.CS == SO3F.SS,'symmetry missmatch');
-    SO3F.SS = rot.SS;
-  else
   SO3F.SS = dropSymmetry(SO3F.SS,rot,'specimen','ODF');
-  end
 end
 
+% WignerD of an orientation is the mean over all symmetrically equivalent ones
 L = SO3F.bandwidth;
-D = conj(WignerD(rot,'bandwidth',L,'normalize'));
+D = conj(WignerD(rotation(rot),'bandwidth',L,'normalize'));
 D = reshape(D,[],length(rot));
 
 if check_option(varargin,'right')  

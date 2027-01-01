@@ -12,7 +12,7 @@ function SO3F = rotate(SO3F,rot,varargin)
 %
 % Input
 %  SO3F - @SO3FunCBF
-%  rot  - @rotation
+%  rot  - @rotation, @orientation
 %
 % Output
 %  SO3F - @SO3FunCBF
@@ -20,29 +20,29 @@ function SO3F = rotate(SO3F,rot,varargin)
 % See also
 % SO3FunHandle/rotate_outer
 
+CS = SO3F.CS; SS = SO3F.SS;
+h = reshape(vector3d(SO3F.h),1,[]);
+r = reshape(vector3d(SO3F.r),1,[]);
+
+% the copies of h or r under a lost symmetry become components of their own
 if check_option(varargin,'right')
-  if isa(rot,'orientation')
-    assert(rot.SS == SO3F.CS,'symmetry missmatch')    
-  else
-  SO3F.CS = dropSymmetry(SO3F.CS,rot,'crystal','ODF');
-  end
-
-  for k = 1:length(SO3F)
-    newH{k} = unique(inv(rot) .* SO3F.h.symmetrise('unique'));
-  end
-  numH(k) = cellfun(@numel,newH);
-  SO3F.h = vertcat(newH{:});
-  SO3F.r = repelem(SO3F.r,numH,1);  
-  SO3F.weights = repelem(SO3F.weights ./ numH,numH,1);
- 
+  CS = dropSymmetry(CS,rot,'crystal','ODF');
+  if numProper(CS) < numProper(SO3F.CS), h = symmetrise(h,SO3F.CS); end
+  n = size(h,1);
+  r = repmat(r,n,1);
+  h = inv(rotation(rot)) * h;
 else
-  if isa(rot,'orientation')
-    assert(rot.CS == SO3F.SS,'symmetry missmatch')    
-  else
-  SO3F.SS = dropSymmetry(SO3F.SS,rot,'specimen','ODF');
-  end
-
-  SO3F.r = rot * SO3F.r;
+  SS = dropSymmetry(SS,rot,'specimen','ODF');
+  if numProper(SS) < numProper(SO3F.SS), r = SO3F.SS.properGroup.rot * r; end
+  n = size(r,1);
+  h = repmat(h,n,1);
+  r = rotation(rot) * r;
 end
-    
+
+SO3F.h = h(:);
+SO3F.r = r(:);
+SO3F.weights = repelem(SO3F.weights ./ n,n,1);
+SO3F.CS = CS;
+SO3F.SS = SS;
+
 end

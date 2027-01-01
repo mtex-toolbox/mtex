@@ -176,7 +176,7 @@ if isa(rot,'quadratureSO3Grid')
     else
       GC = groupcounts(rot.iuniqueGrid(:));
     end
-    W = rot.weights(rot.ifullGrid).*GC;
+    W = reshape(rot.weights(rot.ifullGrid),[],1).*GC;
   end
 else
   N = get_option(varargin,'bandwidth', getMTEXpref('maxSO3Bandwidth'));

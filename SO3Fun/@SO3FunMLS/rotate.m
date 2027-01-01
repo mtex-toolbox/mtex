@@ -19,24 +19,13 @@ function SO3F = rotate(SO3F,rot,varargin)
 %
 % See also
 % SO3FunHandle/rotate_outer
-    
-if check_option(varargin,'right')
 
-  if isa(rot,'orientation')
-    assert(rot.SS == SO3F.CS,'symmetry missmatch')    
-  else
-  SO3F.CS = dropSymmetry(SO3F.CS,rot,'crystal','ODF');
-  end
+[SO3F.nodes,n] = rotateNodes(SO3F.nodes,rot,varargin{:});
+SO3F.values = repmat(SO3F.values,n,1);
+SO3F.vor_weights = repmat(SO3F.vor_weights(:),n,1);
+SO3F.outlierIndicators = repmat(SO3F.outlierIndicators,n,1);
 
-  SO3F.nodes = orientation(SO3F.nodes * rot);
-else
-  if isa(rot,'orientation')
-    assert(rot.CS == SO3F.SS,'symmetry missmatch')    
-  else
-  SO3F.SS = dropSymmetry(SO3F.SS,rot,'specimen','ODF');
-  end
-
-  SO3F.nodes = orientation(rot * SO3F.nodes);
-end
+% the auxiliary grid has the symmetry of the nodes
+if ~isempty(SO3F.auxgrid), SO3F = SO3F.init_auxgrid; end
 
 end

@@ -105,6 +105,7 @@ budget, trim from outside these first.
 | SO3 vector fields — tangent spaces, curl, div, antiderivative, rotate, quadrature | `core/check_SO3TangentVectors` |
 | SO3 vector field approximation — `interpolate`, `SO3VectorFieldRBF` | `slow/check_SO3VectorFieldApprox` |
 | `rotate` on `SO3Fun` subclasses | `core/check_SO3FunRotate` |
+| `SO3FunBingham`, `SO3FunCBF` — improper symmetries, several components: `eval`, `calcFourier`, `discreteSample` | `core/check_SO3FunEval` |
 | kernel halfwidth | `core/check_kernelHalfwidth` |
 | ODF gradients | `core/check_odfGrad` |
 | axis distribution, and the `minAngle`/`maxAngle` window | `core/check_axisDistribution` |

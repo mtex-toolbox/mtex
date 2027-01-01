@@ -20,4 +20,7 @@ end
 % exchange the nodes
 SO3F.nodes = inv(SO3F.nodes);
 
+% the auxiliary grid has the symmetry of the nodes
+if ~isempty(SO3F.auxgrid), SO3F = SO3F.init_auxgrid; end
+
 end

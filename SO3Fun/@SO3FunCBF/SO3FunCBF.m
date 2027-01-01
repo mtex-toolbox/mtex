@@ -54,10 +54,13 @@ classdef SO3FunCBF < SO3Fun
         SO3F.r = varargin{2};
       end
 
+      % one h, one r and one weight for each component
+      n = max(numel(SO3F.h),numel(SO3F.r));
+      SO3F.h = repmat(SO3F.h(:),n/numel(SO3F.h),1);
+      SO3F.r = repmat(SO3F.r(:),n/numel(SO3F.r),1);
       if nargin>=wPos && isnumeric(varargin{wPos})
-        SO3F.weights = varargin{wPos};
+        SO3F.weights = varargin{wPos}(:);
       else
-        n = max(numel(SO3F.h),numel(SO3F.r));
         SO3F.weights = ones(n,1) / n;
       end
 

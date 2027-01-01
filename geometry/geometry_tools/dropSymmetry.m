@@ -12,12 +12,13 @@ function sym = dropSymmetry(sym,rot,side,what)
 %
 % Input
 %  sym  - @symmetry
-%  rot  - @rotation, one or many
+%  rot  - @rotation, @orientation, one or many
 %  side - 'crystal' or 'specimen', for the warning
 %  what - what is being rotated, for the warning, e.g. 'ODF'
 %
 % Output
-%  sym - @symmetry, the trivial group on the same frame when it was dropped
+%  sym - @symmetry, the trivial group on the same frame when it was dropped,
+%        for an orientation the symmetry of the frame it leads to
 %
 % Description
 %
@@ -33,6 +34,11 @@ function sym = dropSymmetry(sym,rot,side,what)
 % |all(any(rot(:).' == sym.rot(:)))| reduces to |any(rot == sym.rot(:))| when
 % |rot| is scalar, which is what rotate needs and rotate_outer generalises.
 %
+% An orientation leads into another frame and brings the symmetry of that
+% frame with it. The rotated function has this symmetry only if the
+% orientation maps it into the symmetry of the function, as a change of the
+% reference frame does and most orientation relationships do not.
+%
 % It also gates the products in @orientation/private/ensureSym: a rotation
 % applied on the left acts in the specimen frame and can destroy the
 % specimen symmetry, on the right it acts in the crystal frame. That guard
@@ -44,7 +50,22 @@ function sym = dropSymmetry(sym,rot,side,what)
 % See also
 % symmetry.symmetry SO3Fun/rotate SO3VectorField/rotate orientation/mtimes
 
-if numSym(sym.Laue) > 2 && ~all(any(rot(:).' == sym.rot(:)))
+if isa(rot,'orientation')
+
+  if strcmp(side,'specimen'), rot = inv(rot); end
+  assert(rot.SS == sym,'symmetry missmatch');
+
+  % the symmetries c of the new frame for which rot * c * inv(rot) is one of the old frame
+  c = rotation(rot(:)) * rot.CS.properGroup.rot(:).';
+  c = c .* repmat(inv(rotation(rot(:))),1,size(c,2));
+  isSym = any(c(:).' == sym.properGroup.rot(:),1);
+  sym = rot.CS;
+
+else
+  isSym = any(rot(:).' == sym.rot(:),1);
+end
+
+if numSym(sym.Laue) > 2 && ~all(isSym)
 
   warning('Rotating an %s with %s symmetry will remove the %s symmetry', ...
     what,side,side);

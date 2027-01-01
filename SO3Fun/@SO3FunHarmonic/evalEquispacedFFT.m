@@ -104,8 +104,7 @@ if any(H<sz)
   B = zeros(dim.*H);
   B(1:size(ghat,1),1:2*N+1,1:size(ghat,3)) = ghat;
   B = reshape(B,H(1),dim(1),H(2),dim(2),H(3),dim(3));
-  % Note that H(1) and H(2) should be biger than 1 to avoid errors by squeezing
-  ghat = squeeze(sum(B,[2,4,6]));
+  ghat = reshape(sum(B,[2,4,6]),H);
   clear B;
 end
 
@@ -127,7 +126,7 @@ end
 
 % output is only the unique part of f
 if isa(rot,'quadratureSO3Grid')
-  f = f(rot.ifullGrid);
+  f = reshape(f(rot.ifullGrid),[],1);
 end
 
 end
