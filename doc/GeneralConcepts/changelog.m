@@ -8,6 +8,36 @@
 % |CHANGELOG.md| in the MTEX folder contains the technical details, numerical
 % checks and related issues.
 %
+%% MTEX 7.3.1 01/2027
+%
+% *Corrections to analysis results and data handling*
+%
+% * ODFs of phases with point group 32 or -3m whose a axis lies along x,
+% e.g. of maps imported from DREAM.3D, have the right values. Previously,
+% |calcDensity| of such a phase gave too low a maximum, 159 instead of 244
+% for a single sharp component. Phases in the default alignment, with the a*
+% axis along x, were not affected
+% * |calcKernelODF| of more than 1000 misorientations places them correctly
+% if the second symmetry has a 3, 4 or 6 fold axis. Previously, the density
+% could vanish at the center of a cluster: for hexagonal misorientations
+% within 5 degrees of one center it was 0 instead of 19
+% * <equispacedSO3Grid.html |equispacedSO3Grid|> covers the whole fundamental
+% region for every pair of symmetries. Previously, it left gaps for some
+% pairs, e.g. of 10 degrees between 432 and 622 at a resolution of 5 degrees
+% * |find| of such a grid returns a node that is at most about a quarter of
+% the resolution farther than the nearest one. Previously, it could be far off
+% for cubic symmetries and for misorientations, and |gridify| moved some
+% orientations by up to 18 degrees on a cubic grid of 5 degrees
+% * the pole figure inversion with the option |'regularisation'| and
+% orthorhombic specimen symmetry compares every orientation with its
+% neighbours. Previously, most of the neighbours were missing
+%
+% *Changes that may affect existing scripts*
+%
+% * |equispacedSO3Grid| has other nodes, and a few more or less, for the pairs
+% of symmetries with gaps
+% * the nodes of a |quadratureSO3Grid| are other symmetric equivalents
+%
 %% MTEX 7.3 12/2026
 %
 % *Grain boundaries through cracks and pores*

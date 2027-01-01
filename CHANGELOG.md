@@ -8,6 +8,56 @@ The changelog for users is `doc/GeneralConcepts/changelog.m`, published as
 [Changelog](https://mtex-toolbox.github.io/changelog.html). Releases up to and
 including 6.1 have one combined list there and no entry here.
 
+## MTEX 7.3.1 - 01/2027
+
+### Spherical and Orientation Functions
+
+- The harmonic code took the direction of the two-fold axis perpendicular to Z from the
+  point group id, which fits the default alignment of 321 and 312 only. For a trigonal
+  group with X||a the symmetry relations of the coefficients were those of another group:
+  5000 orientations of -3m1 within 5 degree of one center, halfwidth 10 degree, gave a
+  maximum of 159 by `calcDensity` for 244.8 by the direct kernel sum, now 244.4, and
+  `SO3FunHarmonic.quadrature` returned half of the maximum. `symmetry/rhoPerpZ` gives the
+  polar angle of the axis from the group elements, and `symmetriseFourierCoefficients`,
+  `symmetriseWignerCoefficients`, `wignerTrafo` and `adjoint` hold for any angle
+- `fundamentalRegionEuler` had the same defect: for 321 with X||a on both sides and
+  `'ABG'` its box held 49 percent of the orientations, now all. For 121 or 321 with 211 or
+  312 the box is another one of the same size in the default alignment as well
+- `uniqueQuadratureSO3Grid` identifies the nodes by the action of the two-fold axes on the
+  Euler angles, in place of one case per pair of groups. The unique nodes of a
+  `quadratureSO3Grid` are other representatives and slightly fewer, and some pairs of
+  groups need a smaller bandwidth
+
+### Orientation Grids
+
+- `equispacedSO3Grid` left gaps for some pairs of groups with two-fold axes perpendicular
+  to Z on both sides. These reflect alpha at the normal to the axis of SS, where the halved
+  interval of alpha has to start; it started at 0. Largest distance to a node at 5 degree
+  resolution: 321 with X||a on both sides 26.8 -> 4.7 degree, 211 with 211 45.9 -> 4.8
+- For CS 23 or 432 and SS no subgroup of it the nodes were cut by the region about the
+  identity, which the rotations of SS do not map onto itself: 23 with 3 30.5 -> 4.4 degree,
+  432 with 622 9.9 -> 4.9. These pairs are cut by the four-fold axis closest to Z
+- `'maxAngle'` without `'center'` cut gamma to the radius as well, which left gaps and put
+  nodes outside of the ball (1 with 112, 100 degree: gap of 65 degree)
+- `SO3Grid/find` returned a far node as the nearest. It folded alpha with the wrong period
+  for 3, 4 and 6 fold axes in SS, left out a third of the symmetric copies for SS 432 and a
+  sixth for 23, and took the nearest gamma in a single column, which has a hole where the
+  nodes outside of a cubic region are cut. The period follows `multiplicityZ`, the copies
+  are the inverses of `rotation_special`, and points farther than 0.8 times the resolution
+  from their node are searched again by region. Largest distance to the node returned, 1000
+  orientations at 5 degree: 321 twice 59.8 -> 5.4, 422 twice 45.9 -> 5.5, 622 twice
+  30.1 -> 5.2, 432 twice 14.6 -> 3.5, 432 alone 18.5 -> 5.3. 1e5 orientations take 0.2 s
+  more with 432 and 0.4 s more with 432 and 622
+- `gridify` uses this lookup, and with it `calcKernelODF` and `doHClustering` for more than
+  1000 orientations. 2000 misorientations within 5 degree of one center, halfwidth 10
+  degree, density at the center: 622 twice 0.0 -> 19.4 for 20.4 without the grid, 422 twice
+  6.8 -> 22.3 for 23.0
+- `dot_outer(S3G,ori,'epsilon',r)` mixed up the orientations if SS has rotations other
+  than those about Z: for 432 with 222 99 percent of the entries were wrong. The
+  regularisation of `MLSSolver` builds its Laplacian from it, where 86 percent of the
+  neighbours were missing; the evaluation of an `SO3FunRBF` handles the specimen
+  symmetry itself and was right
+
 ## MTEX 7.3 - 12/2026
 
 ### Grain Reconstruction
