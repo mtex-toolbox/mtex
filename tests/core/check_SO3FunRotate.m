@@ -19,7 +19,7 @@ function check_SO3FunRotate
 % See also
 % SO3Fun/rotate SO3FunHandle
 
-% Everything here uses trivial symmetry, deliberately.
+% The comparison of the subclasses uses trivial symmetry, deliberately.
 %
 % Rotating a CS-symmetric function by an arbitrary rotation conjugates its
 % symmetry group, and MTEX and the plain handle then disagree by 5 to 9
@@ -32,7 +32,8 @@ function check_SO3FunRotate
 %
 % With trivial symmetry all four subclasses agree to machine precision - 4e-14
 % or better - so this file pins the rotation arithmetic itself and leaves the
-% symmetry question to #2585.
+% symmetry question to #2585. checkFrameChange rotates by orientations between
+% two cubic crystals.
 rng(0)
 
 CS = crystalSymmetry('1');
@@ -77,7 +78,69 @@ end
 SBF = SO3FunSBF.example;
 checkRotate('SO3FunSBF',SBF,SBF.SS,SBF.CS,SBF.SS,tol,'left');
 
+checkFrameChange(tol)
+checkSmallBandwidth
+
 disp('check_SO3FunRotate: passed');
+
+end
+
+% =========================================================================
+function checkFrameChange(tol)
+% rotating by an orientation is f(g * inv(rot)), not a mean over the symmetries,
+% and the result has the symmetry of the new frame only if f provides it
+
+cP = crystalSymmetry('432',[3.6 3.6 3.6],'mineral','parent');
+cC = crystalSymmetry('432',[2.9 2.9 2.9],'mineral','child');
+psi = SO3DeLaValleePoussinKernel('halfwidth',20*degree);
+r = rotation.rand(200);
+
+FR = SO3FunHarmonic(SO3FunRBF(orientation.rand(5,cP),psi));
+FL = SO3FunHarmonic(SO3FunRBF(orientation.rand(5,crystalSymmetry('1'),cP),psi));
+
+state = warning('off','all'); restore = onCleanup(@() warning(state));
+
+p2c = {orientation.NishiyamaWassermann(cP,cC), orientation.byAxisAngle(zvector,90*degree,cP,cC)};
+id = [1,cC.id];
+
+for k = 1:2
+
+  ref = FR.eval(r * rotation(p2c{k}));
+  for F = {FR,SO3FunHandle(@(x) FR.eval(x),FR.CS,FR.SS)}
+    G = rotate(F{1},inv(p2c{k}),'right');
+    assert(max(abs(G.eval(r) - ref)) < tol*max(abs(ref)), ...
+      'check_SO3FunRotate: %s, right sided rotation by orientation %d',class(G),k)
+    assert(G.CS.id == id(k) && G.CS.frame == cC.frame, ...
+      'check_SO3FunRotate: %s, crystal symmetry after the rotation by orientation %d',class(G),k)
+  end
+
+  ref = reshape(FL.eval(inv(rotation(p2c{k})) * r(:).'),[],1);
+  for F = {FL,SO3FunHandle(@(x) FL.eval(x),FL.CS,FL.SS)}
+    G = rotate(F{1},p2c{k});
+    assert(max(abs(reshape(G.eval(r),[],1) - ref)) < tol*max(abs(ref)), ...
+      'check_SO3FunRotate: %s, left sided rotation by orientation %d',class(G),k)
+    assert(G.SS.id == id(k) && G.SS.frame == cC.frame, ...
+      'check_SO3FunRotate: %s, specimen symmetry after the rotation by orientation %d',class(G),k)
+  end
+
+end
+
+end
+
+% =========================================================================
+function checkSmallBandwidth
+% the quadrature grid of a high symmetry has a single node in some directions
+
+for cs = {crystalSymmetry('222'),crystalSymmetry('432'),crystalSymmetry('622')}
+  F = SO3FunHarmonic(2,cs{1},cs{1});
+  for scheme = {'ClenshawCurtis','GaussLegendre'}
+    for N = 0:1
+      Q = SO3FunHarmonic.quadrature(@(x) F.eval(x),cs{1},cs{1},'bandwidth',N,scheme{1});
+      assert(abs(Q.fhat(1) - 2) < 1e-6 && norm(Q.fhat(2:end)) < 1e-6, ...
+        'check_SO3FunRotate: quadrature with bandwidth %d, symmetry %s, %s',N,cs{1}.pointGroup,scheme{1})
+    end
+  end
+end
 
 end
 

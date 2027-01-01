@@ -38,8 +38,10 @@ MirrorA = false;
 MirrorB = false;
 MirrorG = 0;
 [a,b,g] = fundamentalRegionEuler(SRight,SLeft,'ABG');
-[ae,~,ge] = Euler(u(end,2,end),'nfft');
-[~,be,~] = Euler(u(2,end,2),'nfft');
+% the largest Euler angles of the grid
+ae = (size(u,3)-1)*pi/(N+1);
+ge = (size(u,1)-1)*pi/(N+1);
+[~,be,~] = Euler(u(1,end,1),'nfft');
 if abs(2*pi/a - SLeft.multiplicityZ) > 1e-3
   MirrorA = true;
 end

@@ -155,7 +155,7 @@ methods
     SO3G.i = u.i; SO3G.antipodal = nodes.antipodal;    
     SO3G.iuniqueGrid = iu;
     SO3G.ifullGrid = inodes;
-    s = size(nodes);
+    s = [size(nodes) 1];
   
     % Construct Weights
     if check_option(varargin,'GaussLegendre')
