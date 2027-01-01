@@ -40,7 +40,7 @@ else
 
   if nargin == 2 && (isempty(SO3G.center) || angle(SO3G.center) < 1e-6)
     % the rotations about Z only shift alpha, the nearest node has the nearest alpha
-    qss = quaternion(rotation_special(SO3G.SS));
+    qss = inv(quaternion(rotation_special(SO3G.SS)));
     palpha = 2*pi / SO3G.SS.multiplicityZ;
   elseif ~isempty(SO3G.center)
     qss = inv(SO3G.center) * qss; %#ok<MINV>
@@ -75,7 +75,16 @@ else
             
       end
     end    
-    
+
+    % the nearest column of gamma may have a hole at the point, search the other columns as well
+    far = find(d < cos(0.4*SO3G.resolution));
+    if ~isempty(far)
+      [dFar,indFar] = max(dot_outer(SO3G,q(far),'epsilon',1.5*SO3G.resolution),[],1);
+      isBetter = full(dFar(:)) > d(far);
+      ind(far(isBetter)) = indFar(isBetter);
+      d(far(isBetter)) = dFar(isBetter);
+    end
+
   else % search for environment    
     
     ind = logical(sparse(length(SO3G),length(q)));

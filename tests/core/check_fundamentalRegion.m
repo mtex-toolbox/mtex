@@ -178,14 +178,15 @@ S321 = crystalSymmetry('321',abc,'X||a');
 S312 = crystalSymmetry('312',abc,'X||a*');
 sym = @(varargin) cellfun(@crystalSymmetry,varargin,'UniformOutput',false);
 pairs = {sym('211','211'), {crystalSymmetry('121'),S321}, {S321,S312}, sym('1','222'), ...
-  sym('622','622'), sym('23','3'), sym('432','622'), sym('432','222')};
+  sym('622','622'), sym('23','3'), sym('432','622'), sym('432','222'), ...
+  sym('432','1')};
 
 res = 15*degree;
 for k = 1:numel(pairs)
 
   [cs,ss] = deal(pairs{k}{:});
   lbl = sprintf('%s x %s (%d)',cs.pointGroup,ss.pointGroup,k);
-  ori = orientation.rand(100,cs,ss);
+  ori = orientation.rand(500,cs,ss);
 
   S3G = equispacedSO3Grid(cs,ss,'resolution',res);
   checkLookup(S3G,ori,res,lbl);
@@ -196,6 +197,10 @@ for k = 1:numel(pairs)
     'equispacedSO3Grid: %s has %.2f times the nodes the region needs',lbl,ratio);
 
 end
+
+% a cubic symmetry on the left, the grid covers the region three times
+cs = crystalSymmetry('432');
+checkLookup(equispacedSO3Grid(cs,cs,'resolution',res),orientation.rand(500,cs,cs),res,'432 x 432');
 
 % the ball about the identity, where alpha covers only a part of the circle
 [cs,ss] = deal(crystalSymmetry('1'),crystalSymmetry('112'));
@@ -227,8 +232,9 @@ assert(max(abs(dGrid(:) - d(:).*isNear(:))) < 1e-6, 'check_fundamentalRegion:gri
 
 id = find(S3G,ori);
 dist = angle(S3G(id),ori);
-assert(max(dist(:)) < 2*res, 'check_fundamentalRegion:gridNearest', ...
-  'SO3Grid/find: %s takes a node in %.0f degree distance for the nearest',lbl,max(dist)/degree);
+excess = max(dist(:) - gap(:));
+assert(excess < 0.35*res, 'check_fundamentalRegion:gridNearest', ...
+  'SO3Grid/find: %s takes a node %.1f degree farther than the nearest',lbl,excess/degree);
 
 end
 
