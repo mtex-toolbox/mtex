@@ -33,16 +33,21 @@ else
   
   q = quaternion(o);
   
-  % rotate q according to SO3Grid.center
-  if ~isempty(SO3G.center), q = inv(SO3G.center) * q; end %#ok<MINV>
-    
-  % correct for crystal and specimen symmetry
+  % all rotations of SS, as alpha covers only a part of the full circle
   qcs = quaternion(rotation_special(SO3G.CS));
-  qss = quaternion(rotation_special(SO3G.SS));
+  qss = quaternion(SO3G.SS);
+  palpha = 2*pi;
+
+  if nargin == 2 && (isempty(SO3G.center) || angle(SO3G.center) < 1e-6)
+    % the rotations about Z only shift alpha, the nearest node has the nearest alpha
+    qss = quaternion(rotation_special(SO3G.SS));
+    palpha = 2*pi / SO3G.SS.multiplicityZ;
+  elseif ~isempty(SO3G.center)
+    qss = inv(SO3G.center) * qss; %#ok<MINV>
+  end
   
   % extract SO3Grid
-  [ybeta,yalpha,ialphabeta,palpha] = getdata(SO3G.alphabeta);
-  palpha = max(palpha,pi);
+  [ybeta,yalpha,ialphabeta] = getdata(SO3G.alphabeta);
   ygamma = double(SO3G.gamma);
   igamma = cumsum([0,GridLength(SO3G.gamma)]);
   sgamma = [SO3G.gamma.min];

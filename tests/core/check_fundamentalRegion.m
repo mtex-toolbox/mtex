@@ -50,6 +50,7 @@ end
 checkMemo;
 checkVoronoi;
 checkEulerRegion;
+checkSO3Grid;
 
 disp('check_fundamentalRegion: passed')
 
@@ -164,6 +165,70 @@ for i = 1:numel(S)
     end
   end
 end
+
+end
+
+% =========================================================================
+function checkSO3Grid
+% equispacedSO3Grid leaves no gap in the fundamental region and covers it
+% once, and the lookups on the grid agree with the full search
+
+abc = [1 1 2];
+S321 = crystalSymmetry('321',abc,'X||a');
+S312 = crystalSymmetry('312',abc,'X||a*');
+sym = @(varargin) cellfun(@crystalSymmetry,varargin,'UniformOutput',false);
+pairs = {sym('211','211'), {crystalSymmetry('121'),S321}, {S321,S312}, sym('1','222'), ...
+  sym('622','622'), sym('23','3'), sym('432','622'), sym('432','222')};
+
+res = 15*degree;
+for k = 1:numel(pairs)
+
+  [cs,ss] = deal(pairs{k}{:});
+  lbl = sprintf('%s x %s (%d)',cs.pointGroup,ss.pointGroup,k);
+  ori = orientation.rand(100,cs,ss);
+
+  S3G = equispacedSO3Grid(cs,ss,'resolution',res);
+  checkLookup(S3G,ori,res,lbl);
+
+  % a single point has the volume res^3 in units of 8*pi^2
+  ratio = length(S3G) * numSym(cs.properGroup) * numSym(ss.properGroup) * res^3 / (8*pi^2);
+  assert(ratio > 0.75 && ratio < 1.45, 'check_fundamentalRegion:gridSize', ...
+    'equispacedSO3Grid: %s has %.2f times the nodes the region needs',lbl,ratio);
+
+end
+
+% the ball about the identity, where alpha covers only a part of the circle
+[cs,ss] = deal(crystalSymmetry('1'),crystalSymmetry('112'));
+S3G = equispacedSO3Grid(cs,ss,'maxAngle',100*degree,'resolution',res);
+ori = orientation.byAxisAngle(vector3d.rand(100),85*degree*rand(100,1).^(1/3),cs,ss);
+checkLookup(S3G,ori,res,'ball, 1 x 112');
+assert(max(angle(S3G(:),orientation.id(cs,ss))) < 100*degree + 1e-6, ...
+  'check_fundamentalRegion:gridBall','equispacedSO3Grid: nodes outside of the ball');
+
+end
+
+% -------------------------------------------------------------------------
+function checkLookup(S3G,ori,res,lbl)
+% the nearest node, and all nodes within a radius
+
+d = dot_outer(orientation(S3G),ori);
+gap = 2*acos(min(max(d,[],1),1));
+assert(max(gap) < 1.2*res, 'check_fundamentalRegion:gridGap', ...
+  'equispacedSO3Grid: %s leaves a gap of %.0f degree',lbl,max(gap)/degree);
+
+radius = 1.5*res;
+isNear = d > cos(radius/2);
+assert(isequal(full(find(S3G,ori,radius)),isNear), 'check_fundamentalRegion:gridFind', ...
+  'SO3Grid/find: %s misses nodes within the radius',lbl);
+
+dGrid = full(dot_outer(S3G,ori,'epsilon',radius));
+assert(max(abs(dGrid(:) - d(:).*isNear(:))) < 1e-6, 'check_fundamentalRegion:gridDot', ...
+  'SO3Grid/dot_outer: %s differs from the dot product of the orientations',lbl);
+
+id = find(S3G,ori);
+dist = angle(S3G(id),ori);
+assert(max(dist(:)) < 2*res, 'check_fundamentalRegion:gridNearest', ...
+  'SO3Grid/find: %s takes a node in %.0f degree distance for the nearest',lbl,max(dist)/degree);
 
 end
 

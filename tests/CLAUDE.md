@@ -61,7 +61,7 @@ budget, trim from outside these first.
 | rotation representations (Euler, axis–angle, matrix, Rodrigues) | `core/check_eulerquat` |
 | homochoric coordinates | `core/check_homochoric` |
 | misorientation distance, antipodal flag | `core/check_antipodalDistance` |
-| fundamental region projection, and that the Voronoi cells of orientations fill the region; the Euler angle region is complete | `core/check_fundamentalRegion` |
+| fundamental region projection, and that the Voronoi cells of orientations fill the region; the Euler angle region is complete; `equispacedSO3Grid` leaves no gap and its lookups agree with the full search | `core/check_fundamentalRegion` |
 | plotting grids of a `sphericalRegion` — that they cover it, stay inside it, and split into hole-free strips | `core/check_plotS2Grid` |
 | `orientation/find`, k-nearest and epsilon | `core/check_find` |
 | orientation embedding | `core/check_embedding` |

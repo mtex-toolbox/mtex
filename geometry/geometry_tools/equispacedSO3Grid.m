@@ -61,7 +61,12 @@ end
 % get fundamental region
 [maxAlpha,maxBeta,maxGamma] = fundamentalRegionEuler(CS,SS,'SO3Grid',varargin{:},'equispacedSO3Grid');
 maxGamma = maxGamma/2; % we will consider the interval -maxGamma/2 .. maxGamma/2
-if ~check_option(varargin,'center'), maxGamma = min(maxGamma,maxAngle);end
+
+% 2-fold axes perpendicular to Z on both sides reflect alpha at the normal to the one in SS
+minAlpha = 0;
+if ~isempty(rhoPerpZ(CS)) && ~isempty(rhoPerpZ(SS))
+  minAlpha = mod(rhoPerpZ(SS) - pi/2, pi/SS.multiplicityZ);
+end
 
 % determine resolution
 if check_option(varargin,'points')
@@ -93,7 +98,7 @@ else
 end
 
 alphabeta = equispacedS2Grid('resolution',res,...
-  'maxTheta',maxBeta,'minRho',0,'maxRho',maxAlpha,...
+  'maxTheta',maxBeta,'minRho',minAlpha,'maxRho',minAlpha+maxAlpha,...
   no_center(res),'restrict2minmax');
 
 ap2 = round(2*maxGamma/res);
@@ -121,7 +126,7 @@ res = 2 * maxGamma / ap2;
 
 % eliminate 3 fold symmetry axis of cubic symmetries
 % TODO: this should be done better!!
-ind = checkOutsideFR(ori,CS,specimenSymmetry.default);
+ind = checkOutsideFR(ori,CS,SS);
 
 if nnz(ind) ~= 0
   % eliminate those rotations
@@ -161,39 +166,28 @@ end
 
 % ---------------------------------------------------------------
 function ind = checkOutsideFR(q,cs,ss)
+% the Euler angles cover the fundamental region of cubic symmetries three times
 
-if isempty(q), ind = []; return; end
+ind = false(length(q),1);
+if ~any(strcmp(cs.LaueName,{'m-3m','m-3'})), return; end
 
-c = {};
+if all(any(abs(dot_outer(quaternion(ss),quaternion(cs))) > 1-1e-6,2))
 
-% eliminate 3 fold symmetry axis of cubic symmetries
-switch cs.LaueName
-
-  case   {'m-3m','m-3'}
-
-    c{end+1}.v = vector3d([1 1 1 1 -1 -1 -1 -1],[1 1 -1 -1 1 1 -1 -1],[1 -1 1 -1 1 -1 1 -1]);
-    c{end}.h = sqrt(3)/3;
-
-    if strcmp(cs.LaueName,'m-3m')
-      c{end+1}.v = vector3d([1 -1 0 0 0 0],[0 0 1 -1 0 0],[0 0 0 0 1 -1]);
-      c{end}.h = sqrt(2)-1;
-    end
-end
-
-switch ss.LaueName
-  case 'mmm'
-   c{end+1}.v = vector3d([-1 0],[0 -1],[0 0]);
-   c{end}.h = 0;
-end
-
-% find rotation not part of the fundamental region
-rodrigues = Rodrigues(q); clear q;
-ind = false(length(rodrigues),1);
-for i = 1:length(c)
-  for j = 1:length(c{i}.v)
-    p = dot(rodrigues,1/norm(c{i}.v(j)) * c{i}.v(j));
-    ind = ind | (p(:)>c{i}.h);
+  % the symmetries of ss map the region about the identity onto itself
+  n = vector3d([1 1 1 1 -1 -1 -1 -1],[1 1 -1 -1 1 1 -1 -1],[1 -1 1 -1 1 -1 1 -1]);
+  h = sqrt(3)/3 * ones(1,8);
+  if strcmp(cs.LaueName,'m-3m')
+    n = [n,xvector,-xvector,yvector,-yvector,zvector,-zvector];
+    h = [h,(sqrt(2)-1) * ones(1,6)];
   end
+  ind = any(dot_outer(Rodrigues(q),normalize(n)) > h,2);
+
+else
+
+  % otherwise take the 4 fold axis closest to the specimen Z direction
+  r = inv(q) * zvector;
+  ind(:) = max(abs(r.x(:)),abs(r.y(:))) > r.z(:) + 1e-10;
+
 end
 
 end
