@@ -12,6 +12,29 @@
 %
 % *Corrections to analysis results and data handling*
 %
+% * <SO3Fun.rotate.html |rotate|> of an ODF returns the rotated ODF also when
+% the rotation breaks its crystal or specimen symmetry. Previously, ODFs made
+% of radial, fibre or Bingham components lost their symmetric copies: a
+% cubic |unimodalODF| of halfwidth 10 degrees turned by
+% |rotate(odf,rot,'right')| had the maximum 1016 instead of 64. Harmonic ODFs,
+% e.g. those of |calcDensity|, were not affected
+% * |rotate| of any ODF by an orientation, e.g. by an orientation relationship
+% or a twin misorientation, returns the rotated ODF. Previously, a harmonic
+% ODF was averaged over the symmetric copies of the orientation, with a
+% maximum of 11 instead of 64 for a similar example, and the twins of a
+% $\gamma$ fibre had the fibres {111} and {115} in equal parts instead of 1:3
+% * <transformODF.html |transformODF|> accepts the option
+% |'variantSelection'| with a function, a list of weights or the number of a
+% variant. Previously, the option stopped with an error, and a selection
+% function given as third argument led to a child ODF that is not the texture
+% of the selected variants and has a mean other than 1
+% * Bingham ODFs of point groups with mirror planes or an inversion, e.g.
+% m-3m, mmm or -43m, have the mean 1, previously 0.5
+% * an |SO3FunCBF| of several fibres with crystal directions of different
+% multiplicity, e.g. {111} and {100}, has the right values
+% * |SO3FunMLS| of odd degree with a specimen symmetry and no crystal symmetry
+% returns correct values
+% * |SO3FunHarmonic.quadrature| works with bandwidth 0 and 1 for all symmetries
 % * ODFs of phases with point group 32 or -3m whose a axis lies along x,
 % e.g. of maps imported from DREAM.3D, have the right values. Previously,
 % |calcDensity| of such a phase gave too low a maximum, 159 instead of 244
@@ -34,6 +57,13 @@
 %
 % *Changes that may affect existing scripts*
 %
+% * |rotate(odfParent,inv(p2c),'right')| does not average over the symmetry of
+% the child phase any more. The result has no crystal symmetry, except if |p2c|
+% is a mere change of the reference frame, and can not be added to an ODF of
+% the child phase. Use |transformODF(odfParent,p2c)| for the texture of the
+% child phase or of twins
+% * a rotated ODF that loses its symmetry has more components, 24 times as many
+% for 432, and a Bingham ODF becomes an |SO3FunHandle|
 % * |equispacedSO3Grid| has other nodes, and a few more or less, for the pairs
 % of symmetries with gaps
 % * the nodes of a |quadratureSO3Grid| are other symmetric equivalents

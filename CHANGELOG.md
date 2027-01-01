@@ -27,6 +27,37 @@ including 6.1 have one combined list there and no entry here.
   Euler angles, in place of one case per pair of groups. The unique nodes of a
   `quadratureSO3Grid` are other representatives and slightly fewer, and some pairs of
   groups need a smaller bandwidth
+- `rotate` of an `SO3FunRBF`, `SO3FunCBF`, `SO3FunBingham` or `SO3FunMLS` dropped a symmetry
+  the rotation breaks, but kept the single center, fibre or axis that had stood for all its
+  copies. The copies are now components of their own (`geometry_tools/rotateNodes`), 24 per
+  center for 432, and an `SO3FunBingham` that loses its symmetry becomes an `SO3FunHandle`.
+  Maximum after `rotate(f,rot,'right')` with 432, old -> new, which is the value of
+  `f.eval(ori * inv(rot))`: RBF of halfwidth 10 degree 1016 -> 63.6, gamma fibre
+  91.9 -> 11.5, Bingham 85.3 -> 3.8
+- `SO3FunHarmonic/rotate_outer` by an orientation used `WignerD` of the orientation, the
+  mean over its symmetric copies; it takes the plain rotation now. For an RBF of halfwidth 10
+  degree and the inverse of Nishiyama-Wassermann the maximum was 11.1 for 64.0. The other
+  classes turned one copy only and stayed in the old frame. Scripts that used the mean as
+  the child texture need `transformODF`
+- `dropSymmetry` takes orientations: the group of the frame an orientation leads to is kept
+  only if the orientation maps it into the group of the function, as a change of the
+  reference frame does and most orientation relationships do not
+- `transformODF(odfP,p2c,'variantSelection',vSel)` stopped with too many input arguments.
+  The form `transformODF(odfP,p2c,vSel)` divided the chances by their mean over the parents of a
+  child instead of their sum over the variants of a parent, and the mean of the child ODF
+  was 0.96 in an example. The option takes an `SO3Fun`, weights or a number, in the order of
+  `orientation/variants`, and the child ODF agrees with drawn variants. It is expanded up to
+  `maxSO3Bandwidth` unless `'bandwidth'` is given. Without a selection the parent ODF is
+  rotated in harmonic form: 0.08 s for 0.43 s
+- `SO3FunBingham/eval` counted improper symmetry elements as copies, the mean was 0.5 for
+  m-3m, mmm and -43m
+- `SO3FunCBF/eval` mixed up the weights of crystal directions of different multiplicity:
+  {111} and {100} in equal parts had the maximum 6.6 for 7.7. One h with several r, or
+  several h with one r, is one component each, and `discreteSample` works for them
+- `SO3FunMLS` of odd degree with a symmetry on the left only did not align the sign of the
+  quaternions with the reference
+- `SO3FunHarmonic.quadrature`, `adjoint` and `evalEquispacedFFT` work at bandwidth 0 and 1,
+  where the grid of a high symmetry has a single node in some directions
 
 ### Orientation Grids
 
