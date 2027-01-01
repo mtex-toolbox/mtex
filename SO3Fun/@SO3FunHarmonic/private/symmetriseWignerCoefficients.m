@@ -28,26 +28,16 @@ for n=2:N
   ind = deg2dim(n)+1:deg2dim(n+1);
   A = reshape(fhat(ind,:),2*n+1,2*n+1,[]);
   
-  if sym(1)+sym(3)~=2
-    % There is a 2-fold crystal symmetry Y-axis
-    if ismember(CS.id,3:5) || ...
-        (ismember(CS.id,19:21) && isa(CS,'specimenSymmetry')) || ...
-        (ismember(CS.id,22:24) && isa(CS,'crystalSymmetry'))
-      A(n+2:end,:,:) = (-1).^(n+(1:n)').*flip(A(1:n,:,:),1);
-    elseif CS.multiplicityPerpZ~=1
-      A(n+2:end,:,:) = (-1)^n *flip(A(1:n,:,:),1);
-    end
-  
-    % There is a 2-fold specimen symmetry Y-axis
-    if ismember(SS.id,3:5) ||...
-        (ismember(SS.id,19:21) && isa(SS,'specimenSymmetry')) || ...
-        (ismember(SS.id,22:24) && isa(SS,'crystalSymmetry'))      
-      A(:,n+2:end,:) = (-1).^(n+(1:n)) .* flip(A(:,1:n,:),2);
-    elseif SS.multiplicityPerpZ~=1
-      A(:,n+2:end,:) = (-1)^n * flip(A(:,1:n,:),2);
-    end
+  % 2-fold crystal symmetry axis perpendicular to Z
+  if sym(1)==2
+    A(n+2:end,:,:) = (-1).^(n+(1:n)') .* exp(-2i*rhoPerpZ(CS)*(1:n)') .* flip(A(1:n,:,:),1);
   end
-  
+
+  % 2-fold specimen symmetry axis perpendicular to Z
+  if sym(3)==2
+    A(:,n+2:end,:) = (-1).^(n+(1:n)) .* exp(2i*rhoPerpZ(SS)*(1:n)) .* flip(A(:,1:n,:),2);
+  end
+
   % f is real valued
   if flags(3), A = A + (A==0).*conj(flip(flip(A,1),2)); end
 

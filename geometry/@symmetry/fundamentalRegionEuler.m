@@ -30,19 +30,16 @@ end
 
 if nargin == 1, ss = specimenSymmetry.default; end
 
-% phi1
-maxPhi1 = 2*pi/ss.multiplicityZ;
-if cs.multiplicityPerpZ >= 2 && ss.multiplicityPerpZ >= 2 
-  %maxPhi1 = max(pi/2,maxPhi1/2);
-  maxPhi1 = maxPhi1/2;
-end
+% are there 2-fold axes perpendicular to Z
+isPerpZ = ~[isempty(rhoPerpZ(ss)),isempty(rhoPerpZ(cs))];
 
-%phi2
+maxPhi1 = 2*pi/ss.multiplicityZ;
+if all(isPerpZ), maxPhi1 = maxPhi1/2; end
+
 maxPhi2 = 2*pi/cs.multiplicityZ;
 
-% Phi
-maxPhi = pi / min(2,max(cs.multiplicityPerpZ, ss.multiplicityPerpZ));
-
+maxPhi = pi;
+if any(isPerpZ), maxPhi = pi/2; end
 
 if check_option(varargin,'equispacedSO3Grid')
 
@@ -56,57 +53,19 @@ if check_option(varargin,'equispacedSO3Grid')
 
 end
 
-if check_option(varargin,{'ABG','Matthies','ZYZ','nfft'})
- 
-  % correct if left symmetry is '211'
-  if ss.properGroup.id == 3
-    if ismember(cs.properGroup.id,[12,28,36,41,43])
-      maxPhi = pi;
-      maxPhi2 = maxPhi2/2;
-    elseif ismember(cs.properGroup.id,[3,6,19,22])
-      maxPhi1 = 2*pi;
-      maxPhi2 = pi/cs.multiplicityZ/2;
-      maxPhi = pi;
-    end
-  end
-  % correct if left symmetry is '312' or  '321'
-  if (ss.properGroup.id == 22 && isa(ss,'crystalSymmetry')) || ...
-      (ss.properGroup.id == 19 && isa(ss,'specimenSymmetry'))
-    if ismember(cs.properGroup.id,[12,28,36,41,43])
-      maxPhi = pi;
-      maxPhi2 = maxPhi2/2;
-    elseif ismember(cs.properGroup.id,[3,6,19,22])
-      maxPhi1 = 2*pi/ss.multiplicityZ;
-      maxPhi2 = pi/(2*cs.multiplicityZ);
-      maxPhi = pi;
-    end
-  end
+% a 2-fold axis of polar angle rho0 reflects the first and the third Euler angle at zero
+rho0 = pi/2 * check_option(varargin,{'ABG','Matthies','ZYZ','nfft'});
+isReflection = @(s) abs(sin(s.multiplicityZ*(rhoPerpZ(s)-rho0))) < 1e-3;
 
-else
-
-  % correct if left symmetry is '121'
-  if ss.properGroup.id == 6
-    if ismember(cs.properGroup.id,[3,12,22,28,36,41,43])
-      maxPhi = pi;
-      maxPhi2 = maxPhi2/2;
-    elseif ismember(cs.properGroup.id,[6,19])
-      maxPhi1 = 2*pi;
-      maxPhi2 = pi/(2*cs.multiplicityZ);
-      maxPhi = pi;
-    end
+% without such an axis in ss we can not reduce phi1 and Phi at the same time
+if all(isPerpZ) && ~isReflection(ss)
+  maxPhi = pi;
+  if isReflection(cs)
+    maxPhi2 = maxPhi2/2;
+  else
+    maxPhi1 = 2*maxPhi1;
+    maxPhi2 = maxPhi2/4;
   end
-  % correct if left symmetry is '321'
-  if ss.properGroup.id == 19 && isa(ss,'crystalSymmetry')
-    if ismember(cs.properGroup.id,[3,12,22,28,36,41,43])
-      maxPhi = pi;
-      maxPhi2 = maxPhi2/2;
-    elseif ismember(cs.properGroup.id,[6,19])
-      maxPhi1 = 2*pi/ss.multiplicityZ;
-      maxPhi2 = pi/(2*cs.multiplicityZ);
-      maxPhi = pi;
-    end
-  end
-
 end
 
 % for antipodal symmetry we can reduce either phi1 or phi2 to one half

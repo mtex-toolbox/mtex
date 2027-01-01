@@ -56,8 +56,8 @@ end
 cs = SO3F.SRight;
 ss = SO3F.SLeft;
 if bitand(flags,2^4) && cs.id~=0 && ss.id~=0
-  sym = [min(cs.multiplicityPerpZ,2),cs.multiplicityZ,...
-         min(ss.multiplicityPerpZ,2),ss.multiplicityZ];
+  sym = [2-isempty(rhoPerpZ(cs)),cs.multiplicityZ,...
+         2-isempty(rhoPerpZ(ss)),ss.multiplicityZ];
 else
   flags = flags - bitand(flags,2^4);
   sym = [1,1,1,1];

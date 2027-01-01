@@ -49,6 +49,7 @@ end
 
 checkMemo;
 checkVoronoi;
+checkEulerRegion;
 
 disp('check_fundamentalRegion: passed')
 
@@ -135,6 +136,34 @@ function f = fpRegion(oR)
 f = {sortrows(round([oR.N.a(:),oR.N.b(:),oR.N.c(:),oR.N.d(:)],9)), ...
   sortrows(round([oR.V.a(:),oR.V.b(:),oR.V.c(:),oR.V.d(:)],9)), ...
   sort(cellfun(@numel,oR.F)), oR.antipodal};
+
+end
+
+% =========================================================================
+function checkEulerRegion
+% every orientation has an equivalent one in the region of Euler angles, for
+% every direction of the 2-fold axes
+
+S = {crystalSymmetry('211'), crystalSymmetry('121'), crystalSymmetry('222'), ...
+  crystalSymmetry('321',[1 1 2],'X||a*'), crystalSymmetry('321',[1 1 2],'X||a'), ...
+  crystalSymmetry('312',[1 1 2],'X||a*'), crystalSymmetry('312',[1 1 2],'X||a'), ...
+  crystalSymmetry('432')};
+
+for i = 1:numel(S)
+  for j = 1:numel(S)-1
+    for conv = {'Bunge','ABG'}
+
+      s = symmetrise(orientation.rand(50,S{i},S{j}));
+      [maxPhi1,maxPhi,maxPhi2] = fundamentalRegionEuler(S{i},S{j},conv{1});
+      euler = mod(Euler(s(:),conv{1}),2*pi);
+      isIn = reshape(all(euler <= [maxPhi1,maxPhi,maxPhi2] + 1e-6,2),size(s));
+
+      assert(all(any(isIn,1)), ...
+        'check_fundamentalRegion: the %s region of %s (%d) x %s (%d) is not complete', ...
+        conv{1},S{i}.pointGroup,i,S{j}.pointGroup,j)
+    end
+  end
+end
 
 end
 

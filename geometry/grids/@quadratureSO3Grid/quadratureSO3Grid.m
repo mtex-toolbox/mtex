@@ -127,44 +127,22 @@ methods
     % check whether it is suitable
     quadratureSO3Grid.check_bandwidth(N,SRight,SLeft,scheme);
   
-    % Do not use 'antipodal' for evaluation or quadrature grid
-    varargin = delete_option(varargin,'antipodal');
-   
-    % The quadrature method itself only uses Z-fold rotational symmetry axis
-    % (only use cyclic symmetry axis)
-    sym = {'1','112','3','4','','6'};
-    if isa(SRight,'crystalSymmetry')
-      SRightNew = crystalSymmetry(sym{SRight.multiplicityZ});
-    else
-      SRightNew = specimenSymmetry(sym{SRight.multiplicityZ});
-    end
-    if isa(SLeft,'crystalSymmetry')
-      SLeftNew = crystalSymmetry(sym{SLeft.multiplicityZ});
-    else
-      SLeftNew = specimenSymmetry(sym{SLeft.multiplicityZ});
-    end
-  
     % Construct quadrature nodes
-    nodes = regularSO3Grid(scheme,'bandwidth',2*N,SRightNew,SLeftNew,varargin{:},'ABG');
-    nodes.CS = SRight; nodes.SS = SLeft;
-    [u,inodes,iu] = quadratureSO3Grid.uniqueQuadratureSO3Grid(N,scheme,nodes.CS,nodes.SS);
+    [u,inodes,iu] = quadratureSO3Grid.uniqueQuadratureSO3Grid(N,scheme,SRight,SLeft);
     SO3G.CS = SRight;
     SO3G.SS = SLeft;
     SO3G.a = u.a; SO3G.b = u.b;
     SO3G.c = u.c; SO3G.d = u.d;
-    SO3G.i = u.i; SO3G.antipodal = nodes.antipodal;    
+    SO3G.i = u.i; SO3G.antipodal = false;
     SO3G.iuniqueGrid = iu;
     SO3G.ifullGrid = inodes;
-    s = size(nodes);
+    s = size(iu,1:3);
   
     % Construct Weights
     if check_option(varargin,'GaussLegendre')
       [~,w] = legendreNodesWeights(N+1,-1,1);
     else
       w = quadratureSO3Grid.fclencurt2(2*N+1);
-      if s(2) == 1+N
-        w = w(1:size(nodes,2));
-      end
     end
     % W = normalized volume * 2xGauß-quadrature-weights * Clenshaw-Curtis-quadrature-weights
     % W =     1/sqrt(8*pi^2)    *      (2*pi/(2*N+2))^2     *              w_b^N
@@ -206,8 +184,7 @@ methods (Static = true, Hidden = true)
     % compute the nearest bandwidth that is suitable to the symmetries for 
     % fast computations of the adjoint SO3-Fourier/Wigner transform inside 
     % of the SO3FunHarmonic.quadrature method
-    [~,~,g] = fundamentalRegionEuler(SRight,SLeft,'ABG');
-    LCM = lcm((1+double(round(2*pi/g/SRight.multiplicityZ) == 4))*SRight.multiplicityZ,SLeft.multiplicityZ);
+    LCM = lcm(SRight.multiplicityZ,SLeft.multiplicityZ);
     bwSmall = N;
     while mod(2*bwSmall+2,LCM)~=0
       bwSmall = bwSmall-1;

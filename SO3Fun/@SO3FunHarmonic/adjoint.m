@@ -308,8 +308,8 @@ end
 if isalmostreal(values,'precision',10,'norm',1) % real valued
   flags = flags+2^2;
 end
-sym = [min(SRight.multiplicityPerpZ,2),SRight.multiplicityZ,...
-       min(SLeft.multiplicityPerpZ,2),SLeft.multiplicityZ];
+sym = [2-isempty(rhoPerpZ(SRight)),SRight.multiplicityZ,...
+       2-isempty(rhoPerpZ(SLeft)),SLeft.multiplicityZ];
 % if random samples the symmetry properties do not fit
 if ~isa(rot,'quadratureSO3Grid') || strcmp(rot.scheme,'GaussLegendre')
   sym([1,3]) = 1;

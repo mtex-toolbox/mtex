@@ -48,6 +48,9 @@ classdef symmetry < matlab.mixin.Copyable
     % group, and the Wigner transform asks for it on every single call.
     % Cleared by set.rot, since the multiplicity follows the group elements
     multiplicityZRef = []
+
+    % cache for rhoPerpZ, cleared by set.rot as well
+    rhoPerpZRef = {}
   end
     
   properties (Constant = true)
@@ -90,6 +93,7 @@ classdef symmetry < matlab.mixin.Copyable
       % replacing the group elements invalidates everything derived from them
       s.rot = rot;
       s.multiplicityZRef = [];
+      s.rhoPerpZRef = {};
     end
 
 

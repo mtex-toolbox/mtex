@@ -23,6 +23,8 @@ check_unimodal('m-3m','mmm',90)
 check_multimodal('6/mmm',5)
 check_multimodal('m-3',15)
 
+check_symmetries
+
 disp('WignerD: ok')
 
 end
@@ -75,5 +77,43 @@ odf = SO3FunRBF(ori,psi,ones(numel(ori),1)./length(ori));
 Cm = mean(C,2);
 assert(abs(calc_err(odf,Cm)) < 1e-10,'WignerD:',...
     'WignerD:multimodal: FAILED') % ~< 1e-12
+
+end
+
+function check_symmetries
+% evaluation and quadrature with symmetries against the same coefficients
+% without, for every direction of the 2-fold axes and on both sides
+
+rng(0)
+c1 = crystalSymmetry('1');
+S = {c1, crystalSymmetry('211'), crystalSymmetry('622'), ...
+  crystalSymmetry('321',[1 1 2],'X||a*'), crystalSymmetry('321',[1 1 2],'X||a'), ...
+  crystalSymmetry('-31m',[1 1 2],'X||a')};
+
+r = rotation.rand(60);
+
+for p = [1 1 5 6 4 5 3; 5 6 1 2 5 5 6]
+  for isReal = [false,true]
+
+    F = SO3FunHarmonic(randn(deg2dim(9),2)*[1;1i],S{p(1)},S{p(2)});
+    if isReal, F.isReal = true; end
+    lbl = sprintf('%d, %d, real %d',p,isReal);
+
+    F0 = F; F0.CS = c1; F0.SS = c1;
+    v = F0.eval(r); tol = 1e-5*max(abs(v));
+
+    assert(max(abs(F.eval(r) - v)) < tol,'WignerD:symmetries: eval %s FAILED',lbl)
+    assert(max(abs(F.eval(r(1:9)) - v(1:9))) < tol,'WignerD:symmetries: direct eval %s FAILED',lbl)
+
+    % the grid evaluation of F itself, and the unique nodes of the grid
+    Q = {SO3FunHarmonic.quadrature(F), SO3FunHarmonic.quadrature(...
+      @(x) reshape(F0.eval(rotation(x)),[],1),F.CS,F.SS,'bandwidth',8,'GaussLegendre')};
+    for k = 1:2
+      Q{k}.CS = c1; Q{k}.SS = c1;
+      assert(max(abs(Q{k}.eval(r) - v)) < tol,'WignerD:symmetries: quadrature %d %s FAILED',k,lbl)
+    end
+
+  end
+end
 
 end

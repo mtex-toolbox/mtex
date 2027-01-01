@@ -53,42 +53,24 @@ if ~flags(5)
   return;
 end
 
-% An 2-fold rotation around Y-axis in right symmetry yields
-%     ghat(k,j,l) = (-1)^(j) * ghat(-k,j,l)
-% Note that in case of '211', '321', '312' this property changes slightly
+% A 2-fold axis perpendicular to Z with polar angle rho in right symmetry yields
+%     ghat(k,j,l) = (-1)^(k+j) * exp(-2i*k*rho) * ghat(-k,j,l)
 if sym(1)==2
-  if ismember(CS.id,3:5) || (ismember(CS.id,22:24) && isa(CS,'crystalSymmetry')) || (ismember(CS.id,19:21) &&(isa(CS,'specimenSymmetry')))
-    ind = (-1).^((-N:N)+(-N:-1)');
-  elseif ismember(CS.id,22:24) && isa(CS,'specimenSymmetry')
-    ind = (-1).^(-N:N).*1i.^(-N:-1)';
-  else
-    ind = (-1).^(-N:N);
-  end
+  ind = (-1).^((-N:N)+(-N:-1)') .* exp(-2i*rhoPerpZ(CS)*(-N:-1)');
   ghat((1:N)+flags(2),1+flags(2):end,1+shift:end) = ind .* flip(ghat(flags(2)+(N+2):end,1+flags(2):end,1+shift:end),1) ;
 end
 
-% An 2-fold rotation around Y-axis in left symmetry yields
-%     ghat(k,j,l) = (-1)^(j) * ghat(k,j,-l)
+% A 2-fold axis perpendicular to Z with polar angle rho in left symmetry yields
+%     ghat(k,j,l) = (-1)^(j+l) * exp(2i*l*rho) * ghat(k,j,-l)
 % in case of an real valued function this reads as
-%     ghat(k,j,l) = (-1)^(k+j) * ghat(-k,j,l)
-% Note that in case of '211', '321', '312' this properties change slightly
+%     ghat(k,j,l) = (-1)^(k+j) * exp(2i*l*rho) * conj(ghat(-k,j,l))
 if sym(3)==2 && ~flags(3)
-  if ismember(SS.id,3:5) || (ismember(SS.id,22:24) && isa(SS,'crystalSymmetry')) || (ismember(SS.id,19:21) && isa(SS,'specimenSymmetry'))
-    ind = (-1).^((-N:N)+reshape(-N:-1,1,1,[]));
-  elseif (ismember(SS.id,22:24) && isa(SS,'specimenSymmetry'))
-    ind = (-1).^(-N:N).*(1i).^(reshape(-N:-1,1,1,[]));
-  else
-    ind = (-1).^(-N:N);
-  end
+  l = reshape(-N:-1,1,1,[]);
+  ind = (-1).^((-N:N)+l) .* exp(2i*rhoPerpZ(SS)*l);
   ghat(1+flags(2):end,1+flags(2):end,(1:N)+flags(2)) = ind .* flip(ghat(1+flags(2):end,1+flags(2):end,flags(2)+(N+2):end),3) ;
 elseif sym(3)==2 && flags(3) && sym(1)~=2
-  if ismember(SS.id,6:9) ||  (ismember(SS.id,19:21) && isa(SS,'crystalSymmetry'))
-    ind = (-1).^((-N:N)+(-N:-1)'+reshape(0:N,1,1,[]));
-  elseif ismember(SS.id,22:24) && isa(SS,'specimenSymmetry')
-    ind = (-1).^((-N:-1)'+(-N:N)).*(1i).^(-reshape(0:N,1,1,[]));
-  else
-    ind = (-1).^((-N:N)+(-N:-1)');
-  end
+  l = reshape(0:N,1,1,[]);
+  ind = (-1).^((-N:N)+(-N:-1)') .* exp(2i*rhoPerpZ(SS)*l);
   ghat((1:N)+flags(2),1+flags(2):end,1+shift:end) = ind .* conj(flip(ghat(flags(2)+(N+2):end,1+flags(2):end,1+shift:end),1)) ;
 end
 return

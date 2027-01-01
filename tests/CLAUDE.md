@@ -61,7 +61,7 @@ budget, trim from outside these first.
 | rotation representations (Euler, axis–angle, matrix, Rodrigues) | `core/check_eulerquat` |
 | homochoric coordinates | `core/check_homochoric` |
 | misorientation distance, antipodal flag | `core/check_antipodalDistance` |
-| fundamental region projection, and that the Voronoi cells of orientations fill the region | `core/check_fundamentalRegion` |
+| fundamental region projection, and that the Voronoi cells of orientations fill the region; the Euler angle region is complete | `core/check_fundamentalRegion` |
 | plotting grids of a `sphericalRegion` — that they cover it, stay inside it, and split into hole-free strips | `core/check_plotS2Grid` |
 | `orientation/find`, k-nearest and epsilon | `core/check_find` |
 | orientation embedding | `core/check_embedding` |
@@ -112,7 +112,7 @@ budget, trim from outside these first.
 | `fibre/angle`, `fibre/symmetrise`, `fibre/multiplicity` — the fibre as every pair of images of h and r under the point groups, the improper elements included | `core/check_fibreSymmetry` |
 | `optimalSample` on SO(3) and on S2 — that the L-BFGS memory is used, weights on the simplex | `core/check_optimalSample` |
 | Clebsch–Gordan coefficients | `core/check_clebschGordan` |
-| Wigner D, and the `'kernel'` option against the harmonic transform | `core/check_WignerD` |
+| Wigner D, and the `'kernel'` option against the harmonic transform; `SO3FunHarmonic` evaluation and quadrature with symmetries against the same coefficients without | `core/check_WignerD` |
 | `calcDensity` edge cases | `core/check_calcDensityEmpty` |
 | S2 kernel normalization | `core/check_S2KernelNormalization` |
 | `S1Fun` arithmetic | `core/check_S1Fun` |
