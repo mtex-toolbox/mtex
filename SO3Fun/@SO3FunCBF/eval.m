@@ -9,16 +9,18 @@ function f = eval(SO3F,rot,varargin)
 % end
 
 s = size(rot);
-rot = rot(:);
+rot = rotation(rot(:));
 
-h = symmetrise(SO3F.h.normalize,'unique');
+% one column for each symmetrically equivalent h
+[h,l] = symmetrise(SO3F.h.normalize,'unique');
+r = repelem(SO3F.r.normalize,l,1);
+w = repelem(SO3F.weights./l,l,1);
 
-% rot × SS × CS × h
-gh = reshape((SO3F.SS.properGroup * rot).' * h, length(rot),[],length(SO3F.h));
+% (rot × SS) × h
+gh = (SO3F.SS.properGroup * rot).' * h;
 
-f = mean(SO3F.psi.eval(dot(gh,reshape(normalize(SO3F.r),1,1,[]),'noSymmetry')),2);
-
-f = reshape(reshape(f,length(rot),[]) * SO3F.weights,s);
+f = SO3F.psi.eval(dot(gh,r.','noSymmetry')) * w;
+f = reshape(mean(reshape(f,length(rot),[]),2),s);
 
 if isalmostreal(f)
   f = real(f);

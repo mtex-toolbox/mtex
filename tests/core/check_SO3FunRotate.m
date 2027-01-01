@@ -19,26 +19,11 @@ function check_SO3FunRotate
 % See also
 % SO3Fun/rotate SO3FunHandle
 
-% The comparison of the subclasses uses trivial symmetry, deliberately.
-%
-% Rotating a CS-symmetric function by an arbitrary rotation conjugates its
-% symmetry group, and MTEX and the plain handle then disagree by 5 to 9
-% percent - measured with CS 2, SS 3 and a rotation out of 4, where the
-% result's CS becomes 4. That is the SO3Fun symmetry handling recorded in
-% https://github.com/mtex-toolbox/mtex/issues/2585 (its items 1 and 2 are
-% the same disagreement reached through conv and radon), not a defect in
-% rotate. Forcing a non-trivial CS onto SO3FunBingham.example makes it fail
-% the same way, which is item 5 of that issue.
-%
-% With trivial symmetry all four subclasses agree to machine precision - 4e-14
-% or better - so this file pins the rotation arithmetic itself and leaves the
-% symmetry question to #2585. checkFrameChange rotates by orientations between
-% two cubic crystals.
+state = warning('off','all'); restore = onCleanup(@() warning(state));
 rng(0)
 
 CS = crystalSymmetry('1');
 SS = crystalSymmetry('1');
-A  = crystalSymmetry('1');
 
 RBF = SO3FunRBF(orientation.rand(200,CS,SS), ...
   SO3DeLaValleePoussinKernel('halfwidth',20*degree));
@@ -55,22 +40,19 @@ end
 assert(~isa(quadratureSO3Grid(9,CS,CS).^2,'quadratureSO3Grid'), ...
   'check_SO3FunRotate: the powers of the nodes are no grid')
 
-% one representative of every SO3Fun subclass that implements rotate
-F1 = SO3FunHarmonic(RBF); F1.isReal = 1;
-F2 = SO3FunBingham.example; F2.CS = CS; F2.SS = SS;
-F4 = SO3FunCBF.example;     F4.CS = CS; F4.SS = SS;
+% one representative of every SO3Fun subclass that implements rotate, the
+% rotation leads from the symmetries 2 and 3 to the symmetry 4
+CS = crystalSymmetry('2');
+SS = crystalSymmetry('3');
+A  = crystalSymmetry('4');
 
-cases = { ...
-  'SO3FunHarmonic', F1; ...
-  'SO3FunBingham',  F2; ...
-  'SO3FunRBF',      RBF; ...
-  'SO3FunCBF',      F4};
+F = symmetricFunctions(CS,SS);
 
 % 1e-6, not machine precision: SO3FunHarmonic evaluates through NFSOFT
 tol = 1e-6;
 
-for k = 1:size(cases,1)
-  checkRotate(cases{k,1},cases{k,2},A,CS,SS,tol,'both');
+for k = 1:numel(F)
+  checkRotate(class(F{k}),F{k},A,CS,SS,tol,'both');
 end
 
 % SO3FunSBF only on the left, the right sided case raises 'Not implemented yet' -
@@ -87,43 +69,70 @@ end
 
 % =========================================================================
 function checkFrameChange(tol)
-% rotating by an orientation is f(g * inv(rot)), not a mean over the symmetries,
-% and the result has the symmetry of the new frame only if f provides it
+% rotating a symmetric function is f(g * inv(rot)) and f(inv(rot) * g), not a mean over
+% the symmetries, and the result has the symmetry of the new frame only if f provides it
 
+c1 = crystalSymmetry('1');
 cP = crystalSymmetry('432',[3.6 3.6 3.6],'mineral','parent');
 cC = crystalSymmetry('432',[2.9 2.9 2.9],'mineral','child');
-psi = SO3DeLaValleePoussinKernel('halfwidth',20*degree);
 r = rotation.rand(200);
+right = symmetricFunctions(cP,c1);
+left = symmetricFunctions(c1,cP);
 
-FR = SO3FunHarmonic(SO3FunRBF(orientation.rand(5,cP),psi));
-FL = SO3FunHarmonic(SO3FunRBF(orientation.rand(5,crystalSymmetry('1'),cP),psi));
+% a plain rotation, an orientation relationship and a change of the reference frame
+p2c = {rotation.byAxisAngle(vector3d(1,2,3),40*degree), ...
+  orientation.NishiyamaWassermann(cP,cC), orientation.byAxisAngle(zvector,90*degree,cP,cC)};
+id = [1,1,cC.id];
+frame = {cP.frame,cC.frame,cC.frame};
 
-state = warning('off','all'); restore = onCleanup(@() warning(state));
+for k = 1:3
 
-p2c = {orientation.NishiyamaWassermann(cP,cC), orientation.byAxisAngle(zvector,90*degree,cP,cC)};
-id = [1,cC.id];
-
-for k = 1:2
-
-  ref = FR.eval(r * rotation(p2c{k}));
-  for F = {FR,SO3FunHandle(@(x) FR.eval(x),FR.CS,FR.SS)}
+  for F = right
+    ref = F{1}.eval(r * rotation(p2c{k}));
     G = rotate(F{1},inv(p2c{k}),'right');
     assert(max(abs(G.eval(r) - ref)) < tol*max(abs(ref)), ...
-      'check_SO3FunRotate: %s, right sided rotation by orientation %d',class(G),k)
-    assert(G.CS.id == id(k) && G.CS.frame == cC.frame, ...
-      'check_SO3FunRotate: %s, crystal symmetry after the rotation by orientation %d',class(G),k)
+      'check_SO3FunRotate: %s, right sided rotation %d',class(F{1}),k)
+    assert(G.CS.id == id(k) && G.CS.frame == frame{k}, ...
+      'check_SO3FunRotate: %s, crystal symmetry after the rotation %d',class(F{1}),k)
   end
 
-  ref = reshape(FL.eval(inv(rotation(p2c{k})) * r(:).'),[],1);
-  for F = {FL,SO3FunHandle(@(x) FL.eval(x),FL.CS,FL.SS)}
+  for F = left
+    ref = reshape(F{1}.eval(inv(rotation(p2c{k})) * r(:).'),[],1);
     G = rotate(F{1},p2c{k});
     assert(max(abs(reshape(G.eval(r),[],1) - ref)) < tol*max(abs(ref)), ...
-      'check_SO3FunRotate: %s, left sided rotation by orientation %d',class(G),k)
-    assert(G.SS.id == id(k) && G.SS.frame == cC.frame, ...
-      'check_SO3FunRotate: %s, specimen symmetry after the rotation by orientation %d',class(G),k)
+      'check_SO3FunRotate: %s, left sided rotation %d',class(F{1}),k)
+    assert(G.SS.id == id(k) && G.SS.frame == frame{k}, ...
+      'check_SO3FunRotate: %s, specimen symmetry after the rotation %d',class(F{1}),k)
   end
 
 end
+
+% an antipodal function
+rot = p2c{1};
+F = SO3FunRBF(orientation.rand(5,cP,cP),SO3DeLaValleePoussinKernel('halfwidth',20*degree));
+F.antipodal = true;
+ref = F.eval(r * inv(rot)); %#ok<MINV>
+assert(max(abs(eval(rotate(F,rot,'right'),r) - ref)) < tol*max(abs(ref)), ...
+  'check_SO3FunRotate: antipodal SO3FunRBF')
+
+end
+
+% =========================================================================
+function F = symmetricFunctions(CS,SS)
+% one function of every class
+
+E = eye(4);
+RBF = SO3FunRBF(orientation.rand(5,CS,SS),SO3DeLaValleePoussinKernel('halfwidth',20*degree));
+A = orientation(rotation.rand * quaternion(E(1,:),E(2,:),E(3,:),E(4,:)),CS,SS);
+CBF = SO3FunCBF(Miller({1,2,3},{0,0,1},CS),vector3d.rand(2),[.3;.7]);
+CBF.SS = SS;
+
+% a smooth support radius depends on the position of its auxiliary grid
+ori = orientation.rand(600,CS,SS);
+MLS = SO3FunMLS(ori,RBF.eval(ori),'degree',2,'oF',3,'use_smooth_delta',false,'regularize',false);
+
+F = {SO3FunHarmonic(RBF),SO3FunHandle(@(x) RBF.eval(x),CS,SS),RBF, ...
+  SO3FunBingham([20 10 5 0],A),CBF,MLS,RBF + CBF};
 
 end
 

@@ -48,6 +48,10 @@ end
 q = times(times(reshape(CS2.rot.subSet(ics2),size(q)), q, 1), ...
   reshape(CS1.rot.subSet(ics1),size(q)),0);
 
+% ensure correct sign
+s = 1 - 2*reshape(quat_dot(reshape(q,[],1),reshape(q_ref,[],1)) < 0,size(q));
+q.a = s .* q.a; q.b = s .* q.b; q.c = s .* q.c; q.d = s .* q.d;
+
 end
 
 % some testing code

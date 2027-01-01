@@ -6,7 +6,7 @@ function f = eval(SO3F,rot,varargin)
 %   ensureCompatibleSymmetries(SO3F,rot)
 % end
 
-ASym = symmetrise(SO3F.A);
+ASym = symmetrise(SO3F.A,'proper');
 
 f = zeros(size(rot));
 

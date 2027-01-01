@@ -136,6 +136,18 @@ F = SO3FunMLS(ori,q2(ori),'degree',2,opt{:});
 F.degree = 3;
 assert(F.centered,'SO3FunMLS: setting an odd degree has to switch to centered coordinates')
 
+% a symmetry on either side
+w = rotation(w);
+cs = crystalSymmetry('222');
+c1 = crystalSymmetry('1');
+f = SO3FunRBF(orientation.id(cs,cs),SO3DeLaValleePoussinKernel('halfwidth',45*degree));
+for sym = {{cs,c1},{c1,cs}}
+  ori = orientation.rand(1500,sym{1}{:});
+  F = SO3FunMLS(ori,f.eval(ori),'degree',3,opt{:});
+  assert(max(abs(F.eval(w) - f.eval(w))) < 5e-2, ...
+    'SO3FunMLS: odd degree fit is off for the symmetries %s and %s',F.CS.pointGroup,F.SS.pointGroup)
+end
+
 end
 
 % -------------------------------------------------------------------------
@@ -157,6 +169,13 @@ cs = crystalSymmetry('432');
 F = SO3FunMLS(orientation.rand(500),rand(500,1),cs,'degree',2, ...
   'regularize',false,'use_smooth_delta',false,'use_vor_weights',false);
 assert(F.CS == cs,'SO3FunMLS ignores a crystal symmetry passed positionally')
+
+% the inverse function, whose auxiliary grid has the exchanged symmetries
+f = SO3FunRBF(orientation.id(cs,cs),SO3DeLaValleePoussinKernel('halfwidth',30*degree));
+ori = orientation.rand(500,cs,crystalSymmetry('1'));
+F = SO3FunMLS(ori,f.eval(ori),'degree',2,'regularize',false,'use_vor_weights',false);
+w = rotation.rand(20);
+assert(max(abs(eval(inv(F),inv(w)) - F.eval(w))) < 1e-2*max(F.values),'inv(SO3FunMLS) is off')
 
 end
 

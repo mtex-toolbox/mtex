@@ -12,28 +12,21 @@ function SO3F = rotate(SO3F,rot,varargin)
 %
 % Input
 %  SO3F - @SO3FunBingham
-%  rot  - @rotation
+%  rot  - @rotation, @orientation
 %
 % Output
-%  SO3F - @SO3FunBingham
+%  SO3F - @SO3FunBingham, @SO3FunHandle if the symmetry is lost
 %
 % See also
 % SO3FunHandle/rotate_outer
-    
-if check_option(varargin,'right')
-  if isa(rot,'orientation')
-    assert(rot.SS == SO3F.CS,'symmetry missmatch')    
-  else
-  SO3F.CS = dropSymmetry(SO3F.CS,rot,'crystal','ODF');
-  end
 
-  SO3F.A = orientation(SO3F.A * rot);
+G = rotate_outer(SO3F,rot,varargin{:});
+
+% the copies of the axes under a lost symmetry do not form a Bingham function
+if numProper(G.CS) < numProper(SO3F.CS) || numProper(G.SS) < numProper(SO3F.SS)
+  SO3F = G;
 else
-  if isa(rot,'orientation')
-    assert(rot.CS == SO3F.SS,'symmetry missmatch')    
-  else
-  SO3F.SS = dropSymmetry(SO3F.SS,rot,'specimen','ODF');
-  end
+  SO3F.A = rotateNodes(SO3F.A,rot,varargin{:});
+end
 
-  SO3F.A = orientation(rot * SO3F.A);
 end

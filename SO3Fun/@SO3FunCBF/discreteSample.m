@@ -17,10 +17,16 @@ rho   = 2*pi*rand(npoints,1);
 % take random position on the sphere
 angle = 2*pi*rand(npoints,1);
 
-q0 = hr2quat(SO3F.h,SO3F.r);
+% take random components
+id = ones(npoints,1);
+if numel(SO3F.weights) > 1
+  id = discretesample(SO3F.weights / sum(SO3F.weights),npoints);
+end
+h = reshape(SO3F.h(id),[],1);
+r = reshape(SO3F.r(id),[],1);
 
-ori =  orientation(axis2quat(SO3F.r,rho) .* axis2quat(orth(SO3F.r),theta) ...
-  .* axis2quat(SO3F.r,angle) .* q0, SO3F.CS, SO3F.SS);
+ori =  orientation(axis2quat(r,rho) .* axis2quat(orth(r),theta) ...
+  .* axis2quat(r,angle) .* hr2quat(h,r), SO3F.CS, SO3F.SS);
 
 % random symmetry elements
 % (force a column, indexing the row vector SO3F.CS.rot would keep it a row)
